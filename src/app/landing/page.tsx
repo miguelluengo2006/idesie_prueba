@@ -97,7 +97,6 @@ const FAQS = [
 
 /** Cifras del anuncio de Meta (texto de la campaña del Máster BIM). Si cambian allí, se cambian aquí. */
 const HERO_FACTS = [
-  { value: '11.000 €', label: 'aprox. de nómina mientras estudias' },
   { value: '95 %', label: 'de empleo en 6 meses' },
   { value: '+3.600', label: 'alumnos formados desde 2012' },
 ];
@@ -166,7 +165,7 @@ export default function LandingPage() {
                 </a>
               </div>
               {/* Las mismas cifras que el anuncio: quien hace clic encuentra lo que le prometieron */}
-              <dl className="mt-12 grid grid-cols-3 gap-x-4 md:gap-x-10 max-w-[620px] rise" style={{ ['--d' as string]: '140ms' }}>
+              <dl className="mt-12 grid grid-cols-2 gap-x-6 md:gap-x-10 max-w-[440px] rise" style={{ ['--d' as string]: '140ms' }}>
                 {HERO_FACTS.map((f) => (
                   <div key={f.label} className="border-t border-white/25 pt-3">
                     <dt className="sr-only">{f.label}</dt>
