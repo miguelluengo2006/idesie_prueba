@@ -6,6 +6,7 @@ import { Maximize2 } from 'lucide-react';
 import type { Lead } from '@/app/portal/leads/context';
 import type { Cohort } from '@/lib/admissions';
 import { statusMeta, leadInterest, timeAgo } from '@/components/portal/leadMeta';
+import { phoneFlag } from '@/lib/leadActions';
 import { PHASES, URGENT_RING, buildGraph, type GraphNode, type GroupBy, type LeadNode, type Range } from './buildGraph';
 
 // El lienzo usa canvas y window: solo en el navegador
@@ -29,6 +30,100 @@ const INK_2 = '#5b6575';
 const LINE = 'rgba(13,21,34,0.10)';
 const PERSON_LINE = '#1b64be';
 const R = 5; // radio del punto: 10 px de diámetro (≥ 8 px)
+
+
+/* ── Tarjetas flotantes ─────────────────────────────────────────────────── */
+// Con pocos leads (o de cerca) cada uno es una tarjeta; con muchos y de lejos, un punto.
+const CARD_W = 156;
+const CARD_H = 52;
+/** Hasta cuántos leads se reparten como tarjetas (por encima, la nube de puntos se lee mejor). */
+const CARD_LIMIT = 60;
+/** Por debajo de este zoom las tarjetas serían ilegibles: se dibujan como puntos. */
+const CARD_MIN_SCALE = 0.35;
+
+/** Fuerza de choque: separa las tarjetas para que no se monten (sin dependencias extra). */
+function collide(radius: (n: any) => number) {
+  let nodes: any[] = [];
+  const force = (alpha: number) => {
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const dx = (b.x ?? 0) - (a.x ?? 0);
+        const dy = (b.y ?? 0) - (a.y ?? 0);
+        const min = radius(a) + radius(b);
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0 && d2 < min * min) {
+          const d = Math.sqrt(d2);
+          const push = ((min - d) / d) * 0.5 * Math.min(1, alpha * 4);
+          a.x -= dx * push; a.y -= dy * push;
+          b.x += dx * push; b.y += dy * push;
+        }
+      }
+    }
+  };
+  force.initialize = (ns: any[]) => { nodes = ns; };
+  return force;
+}
+
+function waitingText(n: LeadNode, now = Date.now()): string {
+  const l = n.lead;
+  if (l.status === 'new') {
+    const h = Math.floor((now - new Date(l.created_at).getTime()) / 3600000);
+    return h < 24 ? `Sin atender · ${Math.max(h, 0)} h` : `Sin atender · ${Math.floor(h / 24)} d`;
+  }
+  if (n.urgent && l.next_action_at) return `Atrasado · ${Math.floor((now - new Date(l.next_action_at).getTime()) / 86400000)} d`;
+  return statusMeta(l.status, l.kind).label;
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+function drawCard(ctx: CanvasRenderingContext2D, n: LeadNode, x: number, y: number, color: string) {
+  const left = x - CARD_W / 2;
+  const top = y - CARD_H / 2;
+  const lost = n.phase === 'lost';
+  ctx.save();
+  if (lost) ctx.globalAlpha = 0.6;
+  // Papel blanco con una sombra suave: parece que flota sobre el lienzo
+  ctx.shadowColor = 'rgba(13,21,34,0.14)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 4;
+  ctx.beginPath();
+  ctx.roundRect(left, top, CARD_W, CARD_H, 12);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = n.urgent ? 2 : 1;
+  ctx.strokeStyle = n.urgent ? URGENT_RING : 'rgba(13,21,34,0.12)';
+  if (lost) ctx.setLineDash([4, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Franja de la fase a la izquierda (la etapa también va escrita: el color nunca va solo)
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(left, top, CARD_W, CARD_H, 12);
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(left, top, 5, CARD_H);
+  ctx.restore();
+
+  const pad = 14;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 12.5px Inter, system-ui, sans-serif';
+  ctx.fillStyle = INK;
+  const flag = phoneFlag(n.lead.phone);
+  ctx.fillText(fit(ctx, `${flag ? `${flag} ` : ''}${n.lead.name}`, CARD_W - pad - 10), left + pad, top + 18);
+  ctx.font = `${n.urgent ? 600 : 500} 11px Inter, system-ui, sans-serif`;
+  ctx.fillStyle = n.urgent ? URGENT_RING : INK_2;
+  ctx.fillText(fit(ctx, waitingText(n), CARD_W - pad - 10), left + pad, top + 36);
+  ctx.restore();
+}
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -55,9 +150,31 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
   const [size, setSize] = useState({ w: 800, h: 620 });
   const boxRef = useRef<HTMLDivElement>(null);
   const fgRef = useRef<any>(null);
+  // El lienzo se carga aparte (import dinámico): las fuerzas se configuran cuando ya existe
+  const [fg, setFg] = useState<any>(null);
+  useEffect(() => {
+    if (fg) return;
+    const id = setInterval(() => {
+      if (fgRef.current) {
+        setFg(fgRef.current);
+        clearInterval(id);
+      }
+    }, 50);
+    return () => clearInterval(id);
+  }, [fg]);
 
   const data = useMemo(() => buildGraph(leads, { groupBy, range, cohorts }), [leads, groupBy, range, cohorts]);
   const leadCount = data.nodes.filter((n) => n.kind === 'lead').length;
+  const cards = leadCount <= CARD_LIMIT;
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    // Sin vaivén si el sistema pide reducir el movimiento
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setCalm(mq.matches);
+    const on = () => setCalm(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const urgentCount = data.nodes.filter((n) => n.kind === 'lead' && (n as LeadNode).urgent).length;
 
   useEffect(() => {
@@ -70,14 +187,24 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
 
   // Las anclas se separan más que los puntos entre sí; al cambiar de agrupación se reencuadra todo
   useEffect(() => {
-    const fg = fgRef.current;
     if (!fg) return;
-    fg.d3Force('charge')?.strength((n: GraphNode) => (n.kind === 'hub' ? -260 : -18));
-    fg.d3Force('link')?.distance((l: any) => (l.kind === 'person' ? 14 : 62)).strength((l: any) => (l.kind === 'person' ? 0.9 : 0.35));
+    if (cards) {
+      fg.d3Force('charge')?.strength((n: GraphNode) => (n.kind === 'hub' ? -140 : -25));
+      fg.d3Force('link')?.distance((l: any) => (l.kind === 'person' ? 70 : 85)).strength((l: any) => (l.kind === 'person' ? 0.5 : 0.7));
+      fg.d3Force('collide', collide((n: GraphNode) => (n.kind === 'hub' ? 50 : CARD_W / 2 + 4)));
+    } else {
+      fg.d3Force('charge')?.strength((n: GraphNode) => (n.kind === 'hub' ? -260 : -18));
+      fg.d3Force('link')?.distance((l: any) => (l.kind === 'person' ? 14 : 62)).strength((l: any) => (l.kind === 'person' ? 0.9 : 0.35));
+      fg.d3Force('collide', null);
+    }
     fg.d3ReheatSimulation?.();
-    const t = setTimeout(() => fg.zoomToFit?.(600, 60), 900);
+    const t = setTimeout(() => {
+      fg.zoomToFit?.(600, cards ? 30 : 60);
+      // Con tarjetas, nunca tan lejos que no se lean (se puede arrastrar para ver el resto)
+      if (cards) setTimeout(() => (fg.zoom?.() ?? 1) < 0.8 && fg.zoom?.(0.8, 400), 650);
+    }, cards ? 1800 : 900);
     return () => clearTimeout(t);
-  }, [data]);
+  }, [fg, data, cards]);
 
   // El estilo de seleccionado lo da aria-pressed (igual que el resto de chips del panel)
   const chip = (_active: boolean) => 'pn-chip';
@@ -125,7 +252,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
           <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke={PERSON_LINE} strokeWidth="2" strokeDasharray="3 3" /></svg>
           Misma persona
         </span>
-        <span className="ml-auto text-white/45">{leadCount} leads · arrastra para moverte, rueda para acercar, pulsa un punto para abrir su ficha</span>
+        <span className="ml-auto text-white/45">{leadCount} leads · arrastra para moverte, rueda para acercar, pulsa una tarjeta o un punto para abrir su ficha</span>
       </div>
 
       <div ref={boxRef} className="relative bg-white" style={{ height: size.h }}>
@@ -138,7 +265,8 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
             height={size.h}
             graphData={data as any}
             backgroundColor="#ffffff"
-            cooldownTicks={180}
+            cooldownTicks={cards ? 260 : 180}
+            autoPauseRedraw={!(cards && !calm)}
             minZoom={0.2}
             maxZoom={12}
             nodeLabel={(n: any) => tooltip(n)}
@@ -156,13 +284,17 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
               // Zona de clic más grande que el punto
               ctx.fillStyle = color;
               ctx.beginPath();
+              if (n.kind === 'lead' && cards && (fgRef.current?.zoom?.() ?? 1) >= CARD_MIN_SCALE) {
+                ctx.fillRect(n.x - CARD_W / 2, n.y - CARD_H / 2, CARD_W, CARD_H);
+                return;
+              }
               ctx.arc(n.x, n.y, n.kind === 'hub' ? 16 : R + 5, 0, 2 * Math.PI);
               ctx.fill();
             }}
             nodeCanvasObject={(n: any, ctx: CanvasRenderingContext2D, scale: number) => {
               if (n.kind === 'hub') {
                 // Etiqueta del grupo en una pastilla blanca, centrada en el ancla: se lee encima de puntos y líneas
-                const fs = Math.max(12 / scale, 3);
+                const fs = cards && scale >= CARD_MIN_SCALE ? 13 : Math.max(12 / scale, 3);
                 const text = `${n.label} · ${n.count}`;
                 ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
                 const w = ctx.measureText(text).width + fs * 1.4;
@@ -183,6 +315,13 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
                 return;
               }
               const phase = PHASES.find((p) => p.id === n.phase)!;
+              if (cards && scale >= CARD_MIN_SCALE) {
+                // Vaivén suave y desfasado por tarjeta, para que la nube respire
+                const seed = (n.index ?? 0) * 1.7;
+                const dy = calm ? 0 : Math.sin(performance.now() / 1600 + seed) * 2.2;
+                drawCard(ctx, n, n.x, n.y + dy, phase.color);
+                return;
+              }
               ctx.beginPath();
               ctx.arc(n.x, n.y, R, 0, 2 * Math.PI);
               if (n.phase === 'lost') {
