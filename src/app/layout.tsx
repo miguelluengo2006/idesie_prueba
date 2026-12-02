@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import CookieConsent from '@/components/CookieConsent';
 import MetaPixel from '@/components/MetaPixel';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
+import Clarity from '@/components/Clarity';
 import WebAnalytics from '@/components/WebAnalytics';
 import JsonLd from '@/components/JsonLd';
 import { OG_IMAGES, SITE_URL, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
@@ -67,6 +68,7 @@ export default function RootLayout({
         <CookieConsent />
         <MetaPixel />
         <GoogleAnalytics />
+        <Clarity />
         <WebAnalytics />
       </body>
     </html>
