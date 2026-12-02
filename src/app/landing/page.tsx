@@ -320,7 +320,7 @@ export default function LandingPage() {
               <div>
                 <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
                 <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
-                  {['Admisiones te contacta por WhatsApp o por teléfono.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
+                  {['Eliges día y hora para una llamada de 30 minutos con admisiones.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
                     <li key={t} className="flex gap-3">
                       <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
                       <span>{t}</span>

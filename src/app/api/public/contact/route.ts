@@ -2,12 +2,15 @@ import { getClientIp, reportSuspicious } from '@/lib/security';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit, isValidEmail, sanitizeString } from '@/lib/validation';
-import { resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
+import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { leadAlertText, sendTelegram } from '@/lib/telegram';
-import { leadEmail } from '@/lib/emailTemplates';
+import { leadAckEmail, leadEmail } from '@/lib/emailTemplates';
 import { VAT_LABEL, WELCOME_PACK, welcomeSpots } from '@/lib/packs';
 import { sanitizeAnswers } from '@/lib/booking';
 import { upsertContacts } from '@/lib/crmServer';
+import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
+import { calendlyUrl } from '@/lib/calendly';
+import { CONTACT } from '@/lib/bim';
 
 const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
 
@@ -186,6 +189,26 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Meta API de conversiones: el mismo Lead que el píxel (mismo event_id), por si el navegador lo bloqueó.
+    // Solo con consentimiento de publicidad, que el navegador nos indica.
+    const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+    const pagePath = typeof body.page === 'string' && /^\/[\w\-/]{0,119}$/.test(body.page) ? body.page : source === 'landing' ? '/landing' : '/';
+    if (lead?.id && body.consent?.marketing === true) {
+      await sendCapiEvent({
+        eventName: 'Lead',
+        eventId: `lead-${lead.id}`,
+        sourceUrl: `${siteOrigin}${pagePath}`,
+        email: email || null,
+        phone: phone || null,
+        name,
+        ip,
+        userAgent: req.headers.get('user-agent'),
+        fbp: typeof body.fbp === 'string' ? body.fbp : null,
+        fbc: typeof body.fbc === 'string' ? body.fbc : null,
+        customData: { content_name: landingNeeds?.[0] || (kind === 'call' ? 'Llamada' : 'Propuesta') },
+      });
+    }
+
     // Best-effort Telegram alert (needs TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID) — never blocks the lead.
     const siteBase = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
     await sendTelegram(
@@ -210,11 +233,29 @@ export async function POST(req: NextRequest) {
       } catch (emailError) {
         console.error('Contact form: lead saved but email notification failed:', emailError);
       }
+      // Respuesta inmediata a quien se inscribe desde la landing: confirma y le da el siguiente paso (reservar llamada).
+      if (email && source === 'landing' && kind === 'proposal' && !pack && lead?.id) {
+        try {
+          const interest = landingNeeds?.[0] || 'Máster BIM';
+          const waText = `Hola, soy ${name}. Acabo de inscribirme al ${interest} en la web de IDESIE. ¿Me contáis los siguientes pasos?`;
+          const ack = leadAckEmail({
+            name,
+            interest,
+            calendlyUrl: calendlyUrl({ name, email }),
+            whatsappUrl: `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`,
+            brand: owner.business_name || undefined,
+          });
+          const admissionsReplyTo = process.env.LEAD_REPLY_TO?.trim() || CONTACT.email;
+          await sendLeadMail(mailerFor(mailer, email), { ...ack, replyTo: admissionsReplyTo, idempotencyKey: `ack-${lead.id}` });
+        } catch (ackError) {
+          console.error('Contact form: lead saved but the confirmation to the lead failed:', ackError);
+        }
+      }
     } else {
       console.warn('Contact form: no email configured (RESEND_API_KEY) — lead saved, no email sent.');
     }
 
-    return NextResponse.json({ success: true, id: lead?.id });
+    return NextResponse.json({ success: true, id: lead?.id, token: lead?.id ? leadToken(lead.id) : undefined });
   } catch (error: any) {
     console.error('Contact form error:', error);
     return NextResponse.json({ error: 'No se pudo enviar. Inténtalo de nuevo.' }, { status: 500 });

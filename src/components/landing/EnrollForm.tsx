@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Loader2, MessageCircle } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Loader2, MessageCircle } from 'lucide-react';
 import { CONTACT } from '@/lib/bim';
-import { metaTrack } from '@/lib/metaPixel';
+import { metaMatchData, metaTrack } from '@/lib/metaPixel';
+import { calendlyUrl, isCalendlyScheduled } from '@/lib/calendly';
 import { gaEvent } from '@/lib/googleAnalytics';
 
 export const PROGRAMS = {
@@ -61,6 +62,12 @@ export default function EnrollForm() {
   const [honey, setHoney] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [serverError, setServerError] = useState<string | null>(null);
+  // Tras enviar: el lead (id + firma) para avisar al servidor cuando reserve la llamada en Calendly
+  const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
+  const [booked, setBooked] = useState(false);
+  const [calendarLoaded, setCalendarLoaded] = useState(false);
+  const [embedDomain, setEmbedDomain] = useState('');
+  useEffect(() => setEmbedDomain(window.location.hostname), []);
 
   const errors = validate(values);
   const show = (k: keyof Errors) => (touched[k] ? errors[k] : undefined);
@@ -110,11 +117,13 @@ export default function EnrollForm() {
           message: `Inscripción desde la landing: ${p.interest}.`,
           utm: readUtm(),
           website: honey,
+          ...metaMatchData(),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar. Inténtalo de nuevo.');
       metaTrack('Lead', { content_name: p.short }, data.id ? `lead-${data.id}` : undefined);
+      if (data.id && data.token) setLead({ id: data.id, token: data.token });
       gaEvent('generate_lead', { form: 'landing_inscripcion', program: p.short });
       setStatus('sent');
     } catch (err: any) {
@@ -125,6 +134,31 @@ export default function EnrollForm() {
 
   const p = PROGRAMS[program];
   const firstName = values.name.trim().split(/\s+/)[0];
+  const calendarSrc = useMemo(
+    () => calendlyUrl({ name: values.name.trim(), email: values.email.trim(), embedDomain }),
+    [values.name, values.email, embedDomain]
+  );
+
+  // Calendly avisa desde su iframe cuando la persona termina de reservar: lo medimos y lo apuntamos en el CRM
+  useEffect(() => {
+    if (status !== 'sent') return;
+    const onMessage = (e: MessageEvent) => {
+      if (!isCalendlyScheduled(e.origin, e.data) || booked) return;
+      setBooked(true);
+      metaTrack('Schedule', { content_name: p.short }, lead ? `call-${lead.id}` : undefined);
+      gaEvent('call_booked', { form: 'landing_inscripcion', program: p.short });
+      if (lead) {
+        fetch('/api/public/contact/booked', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: lead.id, token: lead.token, ...metaMatchData() }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [status, booked, lead, p.short]);
   const waText = `Hola, soy ${values.name.trim()}. Acabo de enviar mi inscripción al ${p.short} desde la web de IDESIE y me interesa mucho la formación. ¿Me contáis los siguientes pasos?`;
   const waHref = `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`;
 
@@ -135,27 +169,58 @@ export default function EnrollForm() {
           <Check className="w-6 h-6" strokeWidth={3} />
         </span>
         <h3 ref={doneRef} tabIndex={-1} className="display text-[clamp(1.5rem,2.4vw,2.25rem)] mt-6 outline-none">
-          Inscripción recibida, {firstName}.
+          {booked ? `Llamada reservada, ${firstName}.` : `Inscripción recibida, ${firstName}.`}
         </h3>
         <p className="mt-4 text-lg leading-relaxed text-white">
-          Ya está en manos de admisiones para el {p.short}. Avísanos por WhatsApp y te atendemos antes: el mensaje va escrito, solo tienes que enviarlo.
+          {booked
+            ? `Te llega la confirmación a ${values.email.trim()}. Admisiones te llamará a esa hora para hablar de tu perfil y del ${p.short}.`
+            : 'Último paso: elige día y hora para tu llamada de 30 minutos con admisiones. Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.'}
         </p>
-        <a
-          href={waHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            metaTrack('Contact', { content_name: `WhatsApp · ${p.short}` });
-            gaEvent('whatsapp_click', { place: 'tras_inscripcion', program: p.short });
-          }}
-          className="btn-slab on-blue mt-8 w-full sm:w-auto self-start text-lg min-h-16 px-8"
-        >
-          <MessageCircle className="w-6 h-6" aria-hidden="true" />
-          Avisar de mi interés por WhatsApp
-        </a>
-        <p className="mt-4 text-[15px] text-[#e6efff]">
-          Se abrirá WhatsApp con el {CONTACT.whatsapp}. Si prefieres esperar, te escribimos nosotros.
-        </p>
+
+        {!booked && (
+          <div className="relative mt-6 bg-white cut overflow-hidden min-h-[640px]">
+            {!calendarLoaded && (
+              <div className="absolute inset-0 flex items-center justify-center gap-2 text-[15px] text-[var(--blue-deep)]" aria-hidden="true">
+                <Loader2 className="w-5 h-5 animate-spin" /> Cargando el calendario…
+              </div>
+            )}
+            {embedDomain && (
+              <iframe
+                src={calendarSrc}
+                title="Calendario para elegir el día y la hora de la llamada con admisiones"
+                onLoad={() => setCalendarLoaded(true)}
+                className="relative w-full h-[700px] border-0"
+              />
+            )}
+          </div>
+        )}
+        {!booked && (
+          <a
+            href={calendlyUrl({ name: values.name.trim(), email: values.email.trim() })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex items-center gap-1.5 text-[15px] text-[#e6efff] underline underline-offset-4 self-start"
+          >
+            ¿No se ve bien? Abrir el calendario en otra pestaña <ExternalLink className="w-4 h-4" aria-hidden="true" />
+          </a>
+        )}
+
+        <div className="mt-8 border-t border-white/25 pt-6">
+          <p className="text-[15px] text-[#e6efff]">{booked ? '¿Quieres adelantar alguna duda?' : '¿Prefieres hablar por WhatsApp? El mensaje va escrito, solo tienes que enviarlo.'}</p>
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              metaTrack('Contact', { content_name: `WhatsApp · ${p.short}` });
+              gaEvent('whatsapp_click', { place: 'tras_inscripcion', program: p.short });
+            }}
+            className="btn-slab on-blue mt-4 w-full sm:w-auto self-start text-base min-h-14 px-6"
+          >
+            <MessageCircle className="w-5 h-5" aria-hidden="true" />
+            Escribir a admisiones por WhatsApp
+          </a>
+        </div>
       </div>
     );
   }

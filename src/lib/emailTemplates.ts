@@ -393,3 +393,51 @@ export function customerUpdateEmail(d: CustomerUpdateData): RenderedEmail {
   );
   return { subject: d.title, html, text: `${d.title}\n\n${d.body}\n\n${d.ctaLabel}: ${d.ctaUrl}` };
 }
+
+export interface LeadAckData {
+  name: string;
+  /** Programa que ha pedido («Máster BIM Presencial (Madrid)»…) */
+  interest: string;
+  /** Calendario para reservar la llamada, ya con su nombre y email */
+  calendlyUrl: string;
+  /** Chat de WhatsApp de admisiones con el mensaje escrito */
+  whatsappUrl: string;
+  brand?: string;
+}
+
+/**
+ * Respuesta inmediata a quien se inscribe desde la landing: confirma que lo tenemos y le da el siguiente paso
+ * (reservar la llamada de 30 minutos), sin esperar a que admisiones le escriba.
+ */
+export function leadAckEmail(d: LeadAckData): RenderedEmail {
+  const brand = d.brand || 'IDESIE';
+  const first = d.name.trim().split(/\s+/)[0] || '';
+  const hello = first ? `Hola ${first},` : 'Hola,';
+  const subject = `${first ? `${first}, ` : ''}hemos recibido tu inscripción al ${d.interest}`;
+
+  const html = customerShell(
+    brand,
+    `<h1 style="margin:0;font:800 26px/1.15 ${FONT};letter-spacing:-.02em;color:${C.ink};">Tu inscripción ya está en admisiones</h1>
+      <p style="margin:12px 0 0;font:400 16px/1.5 ${FONT};color:${C.muted};">${esc(hello)} gracias por tu interés en el <strong style="color:${C.ink};">${esc(d.interest)}</strong>.</p>
+      <div style="margin:22px 0;background:${C.soft};border:1px solid ${C.line};border-radius:14px;padding:18px 20px;">
+        <div style="font:700 12px/1 ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${C.muted};">Siguiente paso</div>
+        <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">Una llamada de 30 minutos con admisiones</div>
+        <p style="margin:8px 0 0;font:400 15px/1.6 ${FONT};color:${C.ink};">Hablamos de tu perfil, resolvemos tus dudas (empresa, horarios, título, visado si vienes de fuera) y, si encajas, te explicamos cómo reservar tu plaza. Sin compromiso.</p>
+      </div>
+      <div style="margin:22px 0 8px;">${button(d.calendlyUrl, 'Elegir día y hora', true)}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
+      <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Si prefieres no reservar, te escribimos nosotros por WhatsApp o te llamamos en las próximas horas laborables. Puedes responder a este correo con cualquier duda.</p>`,
+    subject
+  );
+
+  const text = [
+    `${hello} gracias por tu interés en el ${d.interest}.`,
+    '',
+    'Siguiente paso: una llamada de 30 minutos con admisiones para hablar de tu perfil y resolver tus dudas, sin compromiso.',
+    `Elige día y hora: ${d.calendlyUrl}`,
+    `O escríbenos por WhatsApp: ${d.whatsappUrl}`,
+    '',
+    'Si prefieres no reservar, te escribimos nosotros en las próximas horas laborables.',
+  ].join('\n');
+
+  return { subject, html, text };
+}

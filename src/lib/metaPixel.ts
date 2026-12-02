@@ -5,7 +5,7 @@
  * El ID va en la variable de entorno NEXT_PUBLIC_META_PIXEL_ID (Vercel → Settings → Environment Variables).
  * También vale META_PIXEL_ID (next.config.ts la copia). Vacío = píxel apagado. Al ser NEXT_PUBLIC_, hay que volver a desplegar tras cambiarla.
  */
-import { whenConsented } from '@/lib/cookieConsent';
+import { hasConsent, whenConsented } from '@/lib/cookieConsent';
 
 export const META_PIXEL_ID = (process.env.NEXT_PUBLIC_META_PIXEL_ID || '').trim();
 
@@ -78,4 +78,30 @@ export function metaTrackOnce(key: string, event: string, params?: Record<string
     /* sin almacenamiento: mejor duplicar que perder la conversión */
   }
   metaTrack(event, params, key);
+}
+
+/**
+ * Lo que el servidor necesita para repetir el evento por la API de conversiones (src/lib/metaCapi.ts):
+ * si hay consentimiento de publicidad y las cookies del píxel (_fbp, _fbc). Sin consentimiento, no manda nada más.
+ */
+export function metaMatchData(): { consent: { marketing: boolean }; fbp?: string; fbc?: string } {
+  if (typeof window === 'undefined') return { consent: { marketing: false } };
+  const marketing = hasConsent('marketing');
+  if (!marketing) return { consent: { marketing } };
+  const cookie = (name: string) => document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))?.split('=')[1];
+  const fbp = cookie('_fbp');
+  let fbc = cookie('_fbc');
+  if (!fbc) {
+    // Llegó desde un anuncio y el píxel aún no ha creado _fbc: se arma con el fbclid, como hace Meta
+    let fbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (!fbclid) {
+      try {
+        fbclid = JSON.parse(sessionStorage.getItem('lx-utm') || '{}').fbclid || null;
+      } catch {
+        fbclid = null;
+      }
+    }
+    if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
+  }
+  return { consent: { marketing }, ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) };
 }
