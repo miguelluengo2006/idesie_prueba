@@ -5,6 +5,7 @@ import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidEmail, isValidUUID, sanitizeString } from '@/lib/validation';
 import { isLeadStatus } from '@/lib/admissions';
 import { upsertContacts } from '@/lib/crmServer';
+import { runAutoDiscard } from '@/lib/autoDiscard';
 
 async function authenticate(req: NextRequest) {
   const authHeader = req.headers.get('Authorization');
@@ -25,6 +26,9 @@ export async function GET(req: NextRequest) {
 
   const { ownerId } = await getEffectiveOwnerId(supabaseAdmin, user.id);
 
+  // Lo que lleva una semana sin moverse se descarta solo antes de enseñar la lista
+  const autoDiscarded = await runAutoDiscard(supabaseAdmin, ownerId);
+
   const { data, error } = await supabaseAdmin
     .from('leads')
     .select('*')
@@ -36,7 +40,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
   }
 
-  return NextResponse.json({ leads: data || [] });
+  return NextResponse.json({ leads: data || [], autoDiscarded });
 }
 
 // POST /api/leads - alta manual de un lead (te escribió por teléfono, en una feria, por WhatsApp…)

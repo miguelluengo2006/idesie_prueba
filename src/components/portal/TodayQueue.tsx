@@ -5,7 +5,7 @@ import { AlarmClock, CalendarCheck, Check, ChevronDown, Clock, Phone, PhoneOff, 
 import type { Lead } from '@/app/portal/leads/context';
 import type { Cohort } from '@/lib/admissions';
 import type { LeadAction } from '@/lib/leadActions';
-import { phoneFlag } from '@/lib/leadActions';
+import { daysUntilDiscard, phoneFlag } from '@/lib/leadActions';
 import { leadInterest, leadWaContext, statusMeta } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import { cn } from '@/lib/utils';
@@ -150,6 +150,14 @@ export default function TodayQueue({
                       <Clock className="w-3 h-3" aria-hidden="true" /> {w.text}
                     </span>
                     {(lead.contact_attempts ?? 0) > 0 && <span className="text-xs text-white/45">· {lead.contact_attempts} {lead.contact_attempts === 1 ? 'intento' : 'intentos'}</span>}
+                    {(() => {
+                      const left = daysUntilDiscard(lead);
+                      return left !== null && left <= 3 ? (
+                        <span className="text-xs font-semibold text-[var(--danger,#e5484d)]">
+                          · {left <= 1 ? 'Se descarta mañana' : `Se descarta en ${left} días`}
+                        </span>
+                      ) : null;
+                    })()}
                   </span>
                   <span className="block text-xs text-white/55 mt-1 truncate">
                     {interest || 'Sin programa'}

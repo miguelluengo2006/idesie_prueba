@@ -59,3 +59,36 @@ describe('leadActions', () => {
     expect(phoneKey('+34 600 11 22 33')).toBe(phoneKey('600112233'));
   });
 });
+
+import { AUTO_DISCARD_SINCE, autoDiscardNote, daysUntilDiscard, shouldAutoDiscard } from '@/lib/leadActions';
+
+describe('descarte automático a los 7 días sin actualización', () => {
+  const since = new Date(AUTO_DISCARD_SINCE).getTime();
+  const day = 86400000;
+  const open = (over: any = {}) => ({ status: 'contacted' as const, created_at: new Date(since + day).toISOString(), ...over });
+
+  it('cuenta desde la última actualización y descarta al llegar a 7 días', () => {
+    const l = open({ updated_at: new Date(since + 2 * day).toISOString() });
+    expect(daysUntilDiscard(l, since + 5 * day)).toBe(4);
+    expect(shouldAutoDiscard(l, since + 8.9 * day)).toBe(false);
+    expect(shouldAutoDiscard(l, since + 9.1 * day)).toBe(true);
+  });
+
+  it('lo antiguo tiene una semana de margen desde que empezó la regla', () => {
+    const old = open({ created_at: '2026-10-26T10:00:00Z', updated_at: '2026-10-27T10:00:00Z' });
+    expect(shouldAutoDiscard(old, since + 6 * day)).toBe(false);
+    expect(shouldAutoDiscard(old, since + 7.1 * day)).toBe(true);
+  });
+
+  it('no toca cerrados, pospuestos ni leads con una llamada por delante', () => {
+    const t = since + 30 * day;
+    expect(daysUntilDiscard(open({ status: 'enrolled' }), t)).toBeNull();
+    expect(daysUntilDiscard(open({ status: 'lost' }), t)).toBeNull();
+    expect(daysUntilDiscard(open({ next_action_at: new Date(t + day).toISOString() }), t)).toBeNull();
+    expect(daysUntilDiscard(open({ status: 'call', call_at: new Date(t + day).toISOString() }), t)).toBeNull();
+  });
+
+  it('deja una nota explicando por qué', () => {
+    expect(autoDiscardNote('Previa', new Date(since))).toMatch(/^Previa\n\[.*\] Descartado automáticamente: 7 días sin ninguna actualización/);
+  });
+});

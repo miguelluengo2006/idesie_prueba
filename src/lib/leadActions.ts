@@ -162,3 +162,53 @@ export function phoneKey(phone: string | null | undefined): string | null {
   const d = (phone || '').replace(/\D/g, '');
   return d.length >= 8 ? d.slice(-9) : null;
 }
+
+/* ── Descarte automático ──────────────────────────────────────────────────── */
+
+/** Días sin ninguna actualización tras los que un lead abierto se descarta solo. */
+export const AUTO_DISCARD_DAYS = 7;
+/**
+ * La regla empezó a contar el 2 de diciembre de 2026: lo que ya estaba parado antes tuvo una semana de margen
+ * en vez de descartarse de golpe el primer día.
+ */
+export const AUTO_DISCARD_SINCE = '2026-12-02T16:00:00Z';
+
+const OPEN: LeadStatus[] = ['new', 'contacted', 'admission', 'call', 'followup'];
+
+export interface DiscardCheck {
+  status: LeadStatus;
+  created_at: string;
+  updated_at?: string | null;
+  last_contact_at?: string | null;
+  next_action_at?: string | null;
+  call_at?: string | null;
+}
+
+/** Última vez que pasó algo con el lead (alta, cambio, nota o contacto), con el arranque de la regla como suelo. */
+export function lastActivity(l: DiscardCheck): number {
+  return Math.max(
+    new Date(l.created_at).getTime(),
+    l.updated_at ? new Date(l.updated_at).getTime() : 0,
+    l.last_contact_at ? new Date(l.last_contact_at).getTime() : 0,
+    new Date(AUTO_DISCARD_SINCE).getTime()
+  );
+}
+
+/** Días que le quedan antes de descartarse solo (null si no aplica: cerrado, pospuesto o con llamada por delante). */
+export function daysUntilDiscard(l: DiscardCheck, now = Date.now()): number | null {
+  if (!OPEN.includes(l.status)) return null;
+  // Pospuesto a propósito o con una llamada futura: no está abandonado
+  if (l.next_action_at && new Date(l.next_action_at).getTime() > now) return null;
+  if (l.call_at && new Date(l.call_at).getTime() > now) return null;
+  const left = AUTO_DISCARD_DAYS - (now - lastActivity(l)) / 86400000;
+  return Math.max(0, Math.ceil(left));
+}
+
+export function shouldAutoDiscard(l: DiscardCheck, now = Date.now()): boolean {
+  return daysUntilDiscard(l, now) === 0;
+}
+
+export function autoDiscardNote(notes: string | null, now = new Date()): string {
+  const line = `[${stamp(now)}] Descartado automáticamente: ${AUTO_DISCARD_DAYS} días sin ninguna actualización. Para recuperarlo, cámbialo de etapa.`;
+  return notes ? `${notes}\n${line}` : line;
+}
