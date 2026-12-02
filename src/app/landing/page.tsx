@@ -95,6 +95,21 @@ const FAQS = [
   },
 ];
 
+/** Cifras del anuncio de Meta (texto de la campaña del Máster BIM). Si cambian allí, se cambian aquí. */
+const HERO_FACTS = [
+  { value: '11.000 €', label: 'aprox. de nómina mientras estudias' },
+  { value: '95 %', label: 'de empleo en 6 meses' },
+  { value: '+3.600', label: 'alumnos formados desde 2012' },
+];
+
+/** Lo que pregunta quien viene de fuera de España, antes de dejar sus datos. Todo sale de las condiciones del máster. */
+const LATAM_POINTS = [
+  { title: 'Te acompañamos con el visado', text: 'Si vienes de fuera de la UE, admisiones te guía con el visado de estudiante: qué papeles hacen falta y cuándo empezar a pedirlos para llegar a tiempo.' },
+  { title: 'La empresa la pone IDESIE', text: 'No tienes que buscar trabajo desde tu país: te asignamos la empresa del sector desde el primer mes, según tu perfil y tus preferencias.' },
+  { title: 'La llamada, a tu hora', text: 'Al inscribirte eliges día y hora para hablar con admisiones; el calendario te enseña los huecos en tu zona horaria. Y si prefieres, por WhatsApp.' },
+  { title: 'Sin mudarte, en online', text: 'Si ahora no puedes venir a Madrid, el máster online es 100 % a distancia, con el mismo temario y la misma IA.' },
+];
+
 const NAV = [
   { href: '#experiencia', label: 'Experiencia' },
   { href: '#temario', label: 'Temario' },
@@ -137,19 +152,29 @@ export default function LandingPage() {
           <div className="relative mx-auto w-full max-w-[1440px] px-4 md:px-8 flex-1 flex flex-col justify-center pt-10 pb-6 md:py-16 lg:py-20">
             <div className="lg:max-w-[64%]">
               <h1 id="hero-title" className="display text-[8.2vw] md:text-[7.6vw] lg:text-[5.6vw] 2xl:text-[5.25rem] rise">
-                Máster BIM con experiencia
+                Cobras por la mañana. Aprendes por la tarde.
               </h1>
-              <p className="mt-8 text-[17px] md:text-[21px] leading-[1.5] text-[var(--ink)] max-w-[40ch] rise" style={{ ['--d' as string]: '90ms' }}>
-                Presencial en Madrid, trabajando en una empresa del sector con trabajo remunerado desde el primer mes, u online desde donde estés. En los dos, aprendes a modelar y dirigir proyectos BIM con IA.
+              <p className="mt-8 text-[17px] md:text-[21px] leading-[1.5] text-[var(--ink)] max-w-[44ch] rise" style={{ ['--d' as string]: '90ms' }}>
+                Máster BIM con IA en Madrid: por la mañana trabajas en una empresa del sector, con nómina desde el primer mes; por la tarde, clase con profesionales en activo. Sales BIM Manager. También online, desde donde estés.
               </p>
               <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4 rise" style={{ ['--d' as string]: '180ms' }}>
                 <ProgramButton place="hero" className="btn-slab min-h-14 px-7 text-[17px]">
                   Quiero inscribirme
                 </ProgramButton>
-                <a href="#modalidades" className="link text-[17px] font-semibold text-white min-h-11 inline-flex items-center">
-                  Comparar presencial y online
+                <a href="#latam" className="link text-[17px] font-semibold text-white min-h-11 inline-flex items-center">
+                  ¿Vienes de Latinoamérica?
                 </a>
               </div>
+              {/* Las mismas cifras que el anuncio: quien hace clic encuentra lo que le prometieron */}
+              <dl className="mt-12 grid grid-cols-3 gap-x-4 md:gap-x-10 max-w-[620px] rise" style={{ ['--d' as string]: '140ms' }}>
+                {HERO_FACTS.map((f) => (
+                  <div key={f.label} className="border-t border-white/25 pt-3">
+                    <dt className="sr-only">{f.label}</dt>
+                    <dd className="display text-[clamp(1.3rem,3.2vw,2.4rem)] text-white whitespace-nowrap">{f.value}</dd>
+                    <dd className="mt-1.5 text-[14px] md:text-[15px] leading-snug text-[var(--muted)]">{f.label}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
 
@@ -307,6 +332,31 @@ export default function LandingPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        {/* 6b · Para quien viene de Latinoamérica: las dudas que frenan la inscripción, justo antes del formulario */}
+        <section id="latam" aria-labelledby="latam-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48 scroll-mt-6">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-6">
+            <div className="lg:col-span-5 rise">
+              <h2 id="latam-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] max-w-[14ch]">
+                ¿Vienes de Latinoamérica?
+              </h2>
+              <p className="mt-5 text-[17px] md:text-[21px] leading-relaxed text-[var(--muted)] max-w-[40ch]">
+                Muchos de nuestros alumnos llegan desde México, Colombia y Argentina. Esto es lo que suelen preguntar antes de dar el paso.
+              </p>
+              <ProgramButton program="presencial" place="latam" className="btn-slab mt-8 min-h-14">
+                Quiero inscribirme
+              </ProgramButton>
+            </div>
+            <ul className="lg:col-span-7 grid sm:grid-cols-2 gap-x-8 gap-y-10">
+              {LATAM_POINTS.map((p, i) => (
+                <li key={p.title} className="border-t border-white/20 pt-5 rise" style={{ ['--d' as string]: `${i * 70}ms` }}>
+                  <h3 className="text-[19px] md:text-[21px] font-semibold text-white">{p.title}</h3>
+                  <p className="mt-2 text-[17px] leading-relaxed text-[var(--muted)] max-w-[40ch]">{p.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* 7 · Inscripción: un cupón para recortar */}

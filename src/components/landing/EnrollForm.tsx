@@ -243,7 +243,7 @@ export default function EnrollForm() {
         [
           { k: 'name', label: 'Nombre y apellidos', type: 'text', auto: 'name', ph: 'Cómo te llamas' },
           { k: 'email', label: 'Email', type: 'email', auto: 'email', ph: 'tu@email.com' },
-          { k: 'phone', label: 'Teléfono con WhatsApp', type: 'tel', auto: 'tel', ph: '+34 600 000 000' },
+          { k: 'phone', label: 'Teléfono con WhatsApp', type: 'tel', auto: 'tel', ph: 'Con el prefijo de tu país: +34, +52, +57…' },
         ] as const
       ).map((f) => {
         const err = show(f.k);
