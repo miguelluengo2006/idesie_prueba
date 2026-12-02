@@ -35,6 +35,7 @@ import CohortPanel, { COHORT_ALL, COHORT_NONE } from '@/components/portal/Cohort
 import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
 import { contactKeys, leadChannel, leadInterest, leadNote, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
+import TodayQueue from '@/components/portal/TodayQueue';
 import { EmptyState, Page, Skeleton } from '@/components/portal/ui';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
@@ -121,6 +122,17 @@ export default function LeadsPage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  // Al escribir por WhatsApp desde la lista, el contacto queda apuntado solo (etapa, nota y próximo contacto)
+  const logWhatsApp = async (lead: Lead, motivo: string) => {
+    if (!session?.access_token) return;
+    await fetch(`/api/leads/${lead.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ action: 'whatsapp', detail: motivo }),
+    }).catch(() => {});
+    refetch();
   };
 
   // Llamada próxima de cada persona: la suya propia o la de otra solicitud con el mismo email / teléfono
@@ -318,7 +330,7 @@ export default function LeadsPage() {
               )}
               {lead.phone && (
                 <div className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06]">
-                  <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} />
+                  <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} onSent={(m) => logWhatsApp(lead, m)} />
                 </div>
               )}
               {lead.email && (
@@ -415,7 +427,7 @@ export default function LeadsPage() {
                 <td className="px-3 py-3">
                   <div className="flex items-center justify-end gap-0.5">
                     {lead.phone && <a href={`tel:${lead.phone}`} aria-label={`Llamar a ${lead.name}`} title="Llamar" className={act}><Phone className="w-4 h-4" /></a>}
-                    <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} />
+                    <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} onSent={(m) => logWhatsApp(lead, m)} />
                     {lead.email && <a href={`mailto:${lead.email}`} aria-label={`Email a ${lead.name}`} title="Email" className={act}><Mail className="w-4 h-4" /></a>}
                   </div>
                 </td>
@@ -429,6 +441,8 @@ export default function LeadsPage() {
 
   return (
     <Page title="Leads" subtitle={`${leads.length} en total`} actions={actions}>
+      <TodayQueue leads={leads} cohorts={cohorts} token={session?.access_token} onChange={refetch} onOpen={setSelectedId} />
+
       <CohortPanel
         cohorts={cohorts}
         leads={leads}

@@ -9,6 +9,7 @@ import { VAT_LABEL, WELCOME_PACK, welcomeSpots } from '@/lib/packs';
 import { sanitizeAnswers } from '@/lib/booking';
 import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
+import { phoneKey } from '@/lib/leadActions';
 import { calendlyUrl } from '@/lib/calendly';
 import { CONTACT } from '@/lib/bim';
 
@@ -146,18 +147,7 @@ export async function POST(req: NextRequest) {
 
     const utm = source === 'landing' ? sanitizeUtm(body.utm) : null;
 
-    const { data: lead, error: insertError } = await supabaseAdmin
-      .from('leads')
-      .insert({
-        owner_id: owner.id,
-        name,
-        email,
-        company: company || null,
-        phone: phone || null,
-        message,
-        source,
-        kind,
-        answers:
+    const answersValue =
           answers ??
           (source === 'landing' && (utm || pack || landingNeeds)
             ? {
@@ -165,10 +155,66 @@ export async function POST(req: NextRequest) {
                 ...(pack ? { pack } : {}),
                 ...(utm ? { utm } : {}),
               }
-            : null),
-      })
-      .select('id')
-      .single();
+            : null);
+
+    // ¿Ya la tenemos? Misma persona (email o teléfono) con un lead abierto en los últimos 60 días:
+    // no se crea otro, se apunta en el que ya hay y vuelve a la cola de hoy. Así no hay duplicados que gestionar.
+    let duplicateOf: { id: string; notes: string | null; answers: any } | null = null;
+    {
+      const since = new Date(Date.now() - 60 * 86400000).toISOString();
+      const { data: recent } = await supabaseAdmin
+        .from('leads')
+        .select('id, email, phone, notes, answers, status')
+        .eq('owner_id', owner.id)
+        .neq('status', 'lost')
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      const pk = phoneKey(phone);
+      const em = email.toLowerCase();
+      duplicateOf =
+        (recent || []).find((r: any) => (em && r.email && r.email.toLowerCase() === em) || (pk && phoneKey(r.phone) === pk)) || null;
+    }
+
+    let lead: { id: string } | null = null;
+    let insertError: unknown = null;
+    if (duplicateOf) {
+      const stampNow = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const what = kind === 'call' ? 'Ha vuelto a pedir una llamada' : 'Se ha vuelto a inscribir';
+      const line = `[${stampNow}] ${what} (${source === 'landing' ? 'landing' : 'web'}): ${message.replace(/\s+/g, ' ').slice(0, 300)}`;
+      const prevAnswers = duplicateOf.answers || {};
+      const { error } = await supabaseAdmin
+        .from('leads')
+        .update({
+          notes: duplicateOf.notes ? `${duplicateOf.notes}\n${line}` : line,
+          next_action_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          // Se conserva la atribución del primer anuncio; si no tenía, se guarda la de ahora
+          ...(answersValue && !prevAnswers.utm && (answersValue as any).utm ? { answers: { ...prevAnswers, utm: (answersValue as any).utm } } : {}),
+        })
+        .eq('id', duplicateOf.id);
+      insertError = error;
+      lead = { id: duplicateOf.id };
+    } else {
+      const res = await supabaseAdmin
+        .from('leads')
+        .insert({
+          owner_id: owner.id,
+          name,
+          email,
+          company: company || null,
+          phone: phone || null,
+          message,
+          source,
+          kind,
+          answers: answersValue,
+          next_action_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single();
+      lead = res.data;
+      insertError = res.error;
+    }
 
     if (insertError) {
       console.error('Contact form: failed to save lead:', insertError);

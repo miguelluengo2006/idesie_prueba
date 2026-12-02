@@ -61,6 +61,8 @@ const isPaid = (l: Lead) => !!l.answers?.order && l.answers.order.livemode !== f
 export default function LeadDetailModal({ lead, onClose, accessToken, onChange, allLeads, onOpenLead, cohorts }: LeadDetailModalProps) {
   const [tab, setTab] = useState<Tab>('resumen');
   const [notes, setNotes] = useState('');
+  // Las acciones rápidas añaden notas solas: si no estás escribiendo, la caja se pone al día
+  const [notesDirty, setNotesDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -72,10 +74,15 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
   useEffect(() => {
     setTab('resumen');
     setNotes(lead?.notes || '');
+    setNotesDirty(false);
     setConfirmDelete(false);
     setError(null);
     setCopied(false);
   }, [lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!notesDirty) setNotes(lead?.notes || '');
+  }, [lead?.notes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Todo lo de la misma persona: solicitudes, llamadas y compras
   const related = useMemo(() => {
@@ -204,7 +211,18 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
               <a href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] hover:border-[var(--portal-line-strong)] py-2 text-xs font-medium"><Phone className="w-3.5 h-3.5" />Llamar</a>
             ) : <span className="rounded-xl border border-white/5 py-2 text-xs text-white/25 flex items-center justify-center gap-1.5"><Phone className="w-3.5 h-3.5" />Sin teléfono</span>}
             {lead.phone && phoneDigits.length >= 8 ? (
-              <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} variant="button" className="!h-auto !rounded-xl !py-2 !border-white/10 w-full" />
+              <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} variant="button" className="!h-auto !rounded-xl !py-2 !border-white/10 w-full"
+                onSent={(motivo) => {
+                  if (!accessToken) return;
+                  fetch(`/api/leads/${lead.id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+                    body: JSON.stringify({ action: 'whatsapp', detail: motivo }),
+                  })
+                    .then(() => onChange?.())
+                    .catch(() => {});
+                }}
+              />
             ) : <span className="rounded-xl border border-white/5 py-2 text-xs text-white/25 flex items-center justify-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" />WhatsApp</span>}
             {lead.email ? (
               <a href={`mailto:${lead.email}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] hover:border-[var(--portal-line-strong)] py-2 text-xs font-medium"><Mail className="w-3.5 h-3.5" />Email</a>
@@ -367,8 +385,14 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                 <textarea
                   id="lead-notes"
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  onBlur={() => { if (notes !== (lead.notes || '')) updateLead({ notes }); }}
+                  onChange={(e) => {
+                    setNotes(e.target.value);
+                    setNotesDirty(true);
+                  }}
+                  onBlur={() => {
+                    if (notes !== (lead.notes || '')) updateLead({ notes });
+                    setNotesDirty(false);
+                  }}
                   rows={3}
                   placeholder="Anotaciones para el equipo — solo visibles aquí"
                   className="w-full px-4 py-2.5 rounded-xl border border-white/15 text-white placeholder:text-gray-500 outline-none resize-none text-sm"

@@ -1,0 +1,158 @@
+/**
+ * Acciones rápidas del CRM: cada botón («WhatsApp enviado», «No contesta», «Interesado»…) decide solo
+ * la etapa, la nota y cuándo toca volver a contactar, para que nadie tenga que hacerlo a mano.
+ * Es lógica pura (sin base de datos) para poder probarla.
+ */
+import type { LeadStatus } from '@/lib/admissions';
+
+export const LEAD_ACTIONS = ['whatsapp', 'call', 'email', 'no_answer', 'interested', 'booked', 'not_fit', 'snooze', 'enrolled'] as const;
+export type LeadAction = (typeof LEAD_ACTIONS)[number];
+
+export function isLeadAction(v: unknown): v is LeadAction {
+  return typeof v === 'string' && (LEAD_ACTIONS as readonly string[]).includes(v);
+}
+
+export interface LeadActionInput {
+  action: LeadAction;
+  /** Motivo del WhatsApp («Agendar una llamada»…), del descarte, etc. */
+  detail?: string;
+  /** Para «snooze»: dentro de cuántos días */
+  days?: number;
+}
+
+export interface LeadActionState {
+  status: LeadStatus;
+  notes: string | null;
+  contact_attempts: number;
+}
+
+export interface LeadActionResult {
+  status: LeadStatus;
+  notes: string;
+  next_action_at: string | null;
+  last_contact_at?: string;
+  contact_attempts: number;
+}
+
+const TZ = 'Europe/Madrid';
+/** Tras tantos intentos sin respuesta pasa a «Seguimiento» y se espacia el contacto. */
+export const MAX_ATTEMPTS = 4;
+
+/** Mañana (o dentro de `days` días) a las 10:00 de Madrid, para que la cola salga a primera hora. */
+export function atTenMadrid(now: Date, days: number): Date {
+  const d = new Date(now.getTime() + days * 86400000);
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  // Diferencia de Madrid con UTC ese día (1 h en invierno, 2 h en verano)
+  const probe = new Date(`${ymd}T10:00:00Z`);
+  const madridHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(probe));
+  const offsetH = madridHour - 10;
+  return new Date(probe.getTime() - offsetH * 3600000);
+}
+
+function stamp(now: Date): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(now);
+}
+
+const LABEL: Record<LeadAction, string> = {
+  whatsapp: 'WhatsApp enviado',
+  call: 'Llamada hecha',
+  email: 'Email enviado',
+  no_answer: 'No contesta',
+  interested: 'Interesado: pasa a admisión',
+  booked: 'Llamada agendada',
+  not_fit: 'Descartado',
+  snooze: 'Pospuesto',
+  enrolled: 'Matriculado',
+};
+
+/** Estados en los que un primer contacto no debe hacer retroceder la etapa. */
+const ADVANCED: LeadStatus[] = ['admission', 'call', 'followup', 'enrolled', 'paid'];
+
+export function applyLeadAction(lead: LeadActionState, input: LeadActionInput, now = new Date()): LeadActionResult {
+  const attempts = lead.contact_attempts || 0;
+  const detail = input.detail?.trim().slice(0, 300);
+  let status = lead.status;
+  let next: Date | null = null;
+  let contacted = false;
+  let newAttempts = attempts;
+  let label = LABEL[input.action];
+
+  switch (input.action) {
+    case 'whatsapp':
+    case 'email':
+    case 'call':
+      contacted = true;
+      newAttempts = attempts + 1;
+      if (status === 'new' || status === 'lost') status = 'contacted';
+      // Si no responde, vuelve a la cola en 2 días
+      next = atTenMadrid(now, 2);
+      break;
+    case 'no_answer':
+      contacted = true;
+      newAttempts = attempts + 1;
+      if (status === 'new') status = 'contacted';
+      if (newAttempts >= MAX_ATTEMPTS) {
+        if (!ADVANCED.includes(status) || status === 'admission') status = 'followup';
+        next = atTenMadrid(now, 7);
+        label = `${label} (${newAttempts} intentos): pasa a seguimiento semanal`;
+      } else {
+        next = atTenMadrid(now, 1);
+        label = `${label} (intento ${newAttempts})`;
+      }
+      break;
+    case 'interested':
+      contacted = true;
+      if (!['call', 'enrolled', 'paid'].includes(status)) status = 'admission';
+      next = atTenMadrid(now, 2);
+      break;
+    case 'booked':
+      contacted = true;
+      if (!['enrolled', 'paid'].includes(status)) status = 'call';
+      next = atTenMadrid(now, 1);
+      break;
+    case 'not_fit':
+      status = 'lost';
+      next = null;
+      break;
+    case 'snooze': {
+      const days = Math.min(Math.max(Math.round(input.days || 1), 1), 60);
+      next = atTenMadrid(now, days);
+      label = `${label} ${days} ${days === 1 ? 'día' : 'días'}`;
+      break;
+    }
+    case 'enrolled':
+      status = 'enrolled';
+      next = null;
+      break;
+  }
+
+  const line = `[${stamp(now)}] ${label}${detail ? `: ${detail}` : ''}`;
+  return {
+    status,
+    notes: lead.notes ? `${lead.notes}\n${line}` : line,
+    next_action_at: next ? next.toISOString() : null,
+    ...(contacted ? { last_contact_at: now.toISOString() } : {}),
+    contact_attempts: newAttempts,
+  };
+}
+
+/** País por el prefijo del teléfono (solo los que llegan por las campañas), para ver de un vistazo de dónde es. */
+const PREFIXES: [string, string][] = [
+  ['34', '🇪🇸'], ['52', '🇲🇽'], ['54', '🇦🇷'], ['57', '🇨🇴'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['58', '🇻🇪'], ['591', '🇧🇴'], ['593', '🇪🇨'],
+  ['595', '🇵🇾'], ['598', '🇺🇾'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['506', '🇨🇷'], ['507', '🇵🇦'], ['1809', '🇩🇴'], ['1829', '🇩🇴'], ['1849', '🇩🇴'], ['1', '🇺🇸'],
+];
+export function phoneFlag(phone: string | null | undefined): string {
+  if (!phone) return '';
+  const raw = phone.trim();
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  else if (!raw.startsWith('+')) return digits.length === 9 && /^[6789]/.test(digits) ? '🇪🇸' : '';
+  const hit = PREFIXES.filter(([p]) => digits.startsWith(p)).sort((a, b) => b[0].length - a[0].length)[0];
+  return hit ? hit[1] : '';
+}
+
+/** Clave de contacto para detectar la misma persona: email en minúsculas o los últimos 9 dígitos del teléfono. */
+export function phoneKey(phone: string | null | undefined): string | null {
+  const d = (phone || '').replace(/\D/g, '');
+  return d.length >= 8 ? d.slice(-9) : null;
+}

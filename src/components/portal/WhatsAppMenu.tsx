@@ -21,6 +21,7 @@ export default function WhatsAppMenu({
   context,
   variant = 'icon',
   className,
+  onSent,
 }: {
   phone: string | null | undefined;
   name: string;
@@ -30,6 +31,8 @@ export default function WhatsAppMenu({
   /** `icon`: solo el icono (filas y tarjetas) · `button`: con texto */
   variant?: 'icon' | 'button';
   className?: string;
+  /** Tras abrir el chat: el panel lo apunta solo (etapa, nota y próximo contacto) */
+  onSent?: (motivo: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
@@ -88,6 +91,7 @@ export default function WhatsAppMenu({
     const link = waLink(phone, intent, ctx);
     setOpen(false);
     if (link) window.open(link, '_blank', 'noopener,noreferrer');
+    if (link && onSent) onSent(WA_INTENTS.find((i) => i.id === intent)?.label || 'WhatsApp');
   };
 
   const host = typeof document !== 'undefined' ? btnRef.current?.closest('.portal-ui') || document.body : null;

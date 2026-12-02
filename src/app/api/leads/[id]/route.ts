@@ -4,6 +4,7 @@ import { requireAgencyPrincipal } from '@/lib/agencyAccess';
 import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidUUID, sanitizeString } from '@/lib/validation';
 import { isLeadStatus } from '@/lib/admissions';
+import { applyLeadAction, isLeadAction } from '@/lib/leadActions';
 
 async function authenticate(req: NextRequest) {
   const authHeader = req.headers.get('Authorization');
@@ -32,7 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { data: existing } = await supabaseAdmin
     .from('leads')
-    .select('id, owner_id')
+    .select('id, owner_id, status, notes, contact_attempts')
     .eq('id', id)
     .maybeSingle();
 
@@ -49,11 +50,28 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const updates: Record<string, any> = {};
 
+  // Acción rápida («WhatsApp enviado», «No contesta», «Interesado»…): la etapa, la nota y el próximo contacto salen solos
+  if (body.action !== undefined) {
+    if (!isLeadAction(body.action)) return NextResponse.json({ error: 'Acción no válida' }, { status: 400 });
+    Object.assign(
+      updates,
+      applyLeadAction(
+        { status: existing.status, notes: existing.notes, contact_attempts: existing.contact_attempts ?? 0 },
+        {
+          action: body.action,
+          detail: typeof body.detail === 'string' ? sanitizeString(body.detail, 300) : undefined,
+          days: typeof body.days === 'number' ? body.days : undefined,
+        }
+      )
+    );
+  }
+
   if (body.status !== undefined) {
     if (!isLeadStatus(body.status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
     updates.status = body.status;
+    if (body.action === undefined && ['lost', 'enrolled', 'paid'].includes(body.status)) updates.next_action_at = null;
   }
 
   // Convocatoria: un id de una convocatoria propia, o null para quitarla

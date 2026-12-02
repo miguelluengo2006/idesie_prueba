@@ -57,6 +57,10 @@ export interface Lead {
   created_at: string;
   /** Último cambio (la etapa incluida): sirve para saber cuánto lleva en ella */
   updated_at?: string | null;
+  /** Cuándo toca volver a contactar (la cola «Hoy» del panel) */
+  next_action_at?: string | null;
+  last_contact_at?: string | null;
+  contact_attempts?: number;
 }
 
 interface LeadsContextValue {

@@ -9,6 +9,9 @@ const { state, mockSupabaseAdmin, sendMail, upsertContacts } = vi.hoisted(() => 
     insertError: null as null | { code?: string; message: string },
     soldOut: false,
     inserted: null as any,
+    /** Leads abiertos recientes (para detectar duplicados) */
+    existing: [] as any[],
+    updated: null as any,
   };
 
   const mockSupabaseAdmin = {
@@ -25,7 +28,20 @@ const { state, mockSupabaseAdmin, sendMail, upsertContacts } = vi.hoisted(() => 
         return chain;
       }
       // leads
+      const recent: any = {
+        select: () => recent,
+        eq: () => recent,
+        neq: () => recent,
+        gte: () => recent,
+        order: () => recent,
+        limit: async () => ({ data: state.existing }),
+      };
       return {
+        select: recent.select,
+        update: (row: any) => {
+          state.updated = row;
+          return { eq: async () => ({ error: null }) };
+        },
         insert: (row: any) => {
           state.inserted = row;
           return {
@@ -75,6 +91,8 @@ beforeEach(() => {
   state.soldOut = false;
   state.insertError = null;
   state.inserted = null;
+  state.existing = [];
+  state.updated = null;
   sendMail.mockClear();
   upsertContacts.mockClear();
   upsertContacts.mockResolvedValue({ created: 1, updated: 0, invalid: 0 });
@@ -398,5 +416,37 @@ describe('POST /api/public/contact — contacto en el CRM', () => {
     const res = await post(proposal());
     expect(res.status).toBe(200);
     expect(state.inserted).toMatchObject({ email: 'laura@empresa.com' });
+  });
+});
+
+
+// ─── Duplicados ───────────────────────────────────────────────────────────────
+
+describe('POST /api/public/contact — la misma persona no se duplica', () => {
+  const landing = (over: any = {}) => ({ source: 'landing', name: 'Rocío P', phone: '+591 77 123 456', email: 'rocio@mail.com', interest: 'Máster BIM Presencial (Madrid)', page: '/landing', ...over });
+
+  it('si ya hay un lead abierto con su teléfono, lo apunta en ese y no crea otro', async () => {
+    state.existing = [{ id: 'old-1', email: '', phone: '+59177123456', notes: 'Nota previa', answers: null, status: 'contacted' }];
+    const res = await post(landing({ email: '' }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.id).toBe('old-1');
+    expect(state.inserted).toBeNull();
+    expect(state.updated.notes).toMatch(/^Nota previa\n\[.*\] Se ha vuelto a inscribir \(landing\)/);
+    expect(state.updated.next_action_at).toBeTruthy();
+  });
+
+  it('reconoce el email sin importar mayúsculas', async () => {
+    state.existing = [{ id: 'old-2', email: 'ROCIO@mail.com', phone: null, notes: null, answers: null, status: 'new' }];
+    const data = await (await post(landing({ phone: '+34 600 000 001' }))).json();
+    expect(data.id).toBe('old-2');
+    expect(state.inserted).toBeNull();
+  });
+
+  it('una persona nueva entra en la cola de hoy', async () => {
+    state.existing = [{ id: 'x', email: 'otra@mail.com', phone: '+34 611 222 333', notes: null, answers: null, status: 'new' }];
+    await post(landing());
+    expect(state.inserted).toMatchObject({ name: 'Rocío P' });
+    expect(state.inserted.next_action_at).toBeTruthy();
   });
 });
