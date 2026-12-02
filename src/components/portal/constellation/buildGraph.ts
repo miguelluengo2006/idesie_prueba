@@ -23,15 +23,16 @@ export const PHASE_OF: Record<Lead['status'], Phase> = {
   lost: 'lost',
 };
 
-/** Rampa secuencial azul (de claro a oscuro = de recién llegado a matriculado). Descartado: hueco y gris. */
+/** Rampa secuencial sobre el cielo oscuro: cuanto más avanzado, más brilla (de recién llegado a matriculado).
+ *  Descartado: hueco y gris. */
 export const PHASES: { id: Phase; label: string; color: string }[] = [
-  { id: 'new', label: 'Nuevo', color: '#84b9f3' },
-  { id: 'talking', label: 'En contacto', color: '#338ced' },
-  { id: 'admission', label: 'Admisión / llamada', color: '#1b64be' },
-  { id: 'won', label: 'Matriculado', color: '#0e3d7e' },
-  { id: 'lost', label: 'Descartado', color: '#9aa3b2' },
+  { id: 'new', label: 'Nuevo', color: '#4f7fca' },
+  { id: 'talking', label: 'En contacto', color: '#6aa8ff' },
+  { id: 'admission', label: 'Admisión / llamada', color: '#a9cdff' },
+  { id: 'won', label: 'Matriculado', color: '#f2f7ff' },
+  { id: 'lost', label: 'Descartado', color: '#6b7790' },
 ];
-export const URGENT_RING = '#dc3c3d';
+export const URGENT_RING = '#ff7a7a';
 
 /** Campañas conocidas de Meta por su id (utm_campaign); el resto se muestra por sus últimas cifras. */
 const CAMPAIGNS: Record<string, string> = {

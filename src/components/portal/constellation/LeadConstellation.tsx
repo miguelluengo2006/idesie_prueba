@@ -25,10 +25,10 @@ const RANGES: { id: Range; label: string }[] = [
   { id: 0, label: 'Todo' },
 ];
 
-const INK = '#0d1522';
-const INK_2 = '#5b6575';
-const LINE = 'rgba(13,21,34,0.10)';
-const PERSON_LINE = '#1b64be';
+const INK = '#e8eefc';
+const INK_2 = 'rgba(214,225,250,0.66)';
+const LINE = 'rgba(150,178,255,0.16)';
+const PERSON_LINE = '#8dbcff';
 const R = 5; // radio del punto: 10 px de diámetro (≥ 8 px)
 
 
@@ -88,37 +88,45 @@ function drawCard(ctx: CanvasRenderingContext2D, n: LeadNode, x: number, y: numb
   const top = y - CARD_H / 2;
   const lost = n.phase === 'lost';
   ctx.save();
-  if (lost) ctx.globalAlpha = 0.6;
-  // Papel blanco con una sombra suave: parece que flota sobre el lienzo
-  ctx.shadowColor = 'rgba(13,21,34,0.14)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 4;
+  if (lost) ctx.globalAlpha = 0.55;
+  // Superficie algo más clara que el cielo, con sombra desplazada: flota sobre el fondo
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
   ctx.beginPath();
-  ctx.roundRect(left, top, CARD_W, CARD_H, 12);
-  ctx.fillStyle = '#ffffff';
+  ctx.roundRect(left, top, CARD_W, CARD_H, 14);
+  ctx.fillStyle = '#111c33';
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  ctx.lineWidth = n.urgent ? 2 : 1;
-  ctx.strokeStyle = n.urgent ? URGENT_RING : 'rgba(13,21,34,0.12)';
-  if (lost) ctx.setLineDash([4, 3]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // Franja de la fase a la izquierda (la etapa también va escrita: el color nunca va solo)
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(left, top, CARD_W, CARD_H, 12);
-  ctx.clip();
-  ctx.fillStyle = color;
-  ctx.fillRect(left, top, 5, CARD_H);
-  ctx.restore();
-
+  // El borde solo marca estado: rojo si hay retraso, discontinuo si está descartado
+  if (n.urgent || lost) {
+    ctx.lineWidth = n.urgent ? 2 : 1;
+    ctx.strokeStyle = n.urgent ? URGENT_RING : 'rgba(150,178,255,0.35)';
+    if (lost) ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   const pad = 14;
+  // La fase: una estrella delante del nombre (y la etapa escrita debajo: el color nunca va solo)
+  ctx.beginPath();
+  ctx.arc(left + pad + 4, top + 18, 4, 0, 2 * Math.PI);
+  if (lost) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  } else {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+  }
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.font = '600 12.5px Inter, system-ui, sans-serif';
   ctx.fillStyle = INK;
   const flag = phoneFlag(n.lead.phone);
-  ctx.fillText(fit(ctx, `${flag ? `${flag} ` : ''}${n.lead.name}`, CARD_W - pad - 10), left + pad, top + 18);
+  ctx.fillText(fit(ctx, `${n.lead.name}${flag ? ` ${flag}` : ''}`, CARD_W - pad - 22), left + pad + 14, top + 18);
   ctx.font = `${n.urgent ? 600 : 500} 11px Inter, system-ui, sans-serif`;
   ctx.fillStyle = n.urgent ? URGENT_RING : INK_2;
   ctx.fillText(fit(ctx, waitingText(n), CARD_W - pad - 10), left + pad, top + 36);
@@ -133,7 +141,7 @@ function tooltip(n: GraphNode): string {
   const stage = statusMeta(l.status, l.kind).label;
   return [
     `<b>${esc(l.name)}</b>`,
-    `${esc(stage)}${n.urgent ? ' · <span style="color:#dc3c3d;font-weight:600">con retraso</span>' : ''}`,
+    `${esc(stage)}${n.urgent ? ' · <span style="color:#ff7a7a;font-weight:600">con retraso</span>' : ''}`,
     esc(leadInterest(l) || 'Sin programa'),
     `Entró ${esc(timeAgo(l.created_at))}`,
   ].join('<br/>');
@@ -201,7 +209,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
     const t = setTimeout(() => {
       fg.zoomToFit?.(600, cards ? 30 : 60);
       // Con tarjetas, nunca tan lejos que no se lean (se puede arrastrar para ver el resto)
-      if (cards) setTimeout(() => (fg.zoom?.() ?? 1) < 0.8 && fg.zoom?.(0.8, 400), 650);
+      if (cards) setTimeout(() => (fg.zoom?.() ?? 1) < 0.65 && fg.zoom?.(0.65, 400), 650);
     }, cards ? 1800 : 900);
     return () => clearTimeout(t);
   }, [fg, data, cards]);
@@ -245,7 +253,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
-          <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4" fill="#338ced" /><circle cx="7" cy="7" r="6" fill="none" stroke={URGENT_RING} strokeWidth="2" /></svg>
+          <svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4" fill="#6aa8ff" /><circle cx="7" cy="7" r="6" fill="none" stroke={URGENT_RING} strokeWidth="2" /></svg>
           Con retraso ({urgentCount})
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -255,7 +263,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
         <span className="ml-auto text-white/45">{leadCount} leads · arrastra para moverte, rueda para acercar, pulsa una tarjeta o un punto para abrir su ficha</span>
       </div>
 
-      <div ref={boxRef} className="relative bg-white" style={{ height: size.h }}>
+      <div ref={boxRef} className="relative pn-sky" style={{ height: size.h }}>
         {leadCount === 0 ? (
           <p className="absolute inset-0 grid place-items-center text-sm text-white/50">No hay leads en este periodo.</p>
         ) : (
@@ -264,7 +272,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
             width={size.w}
             height={size.h}
             graphData={data as any}
-            backgroundColor="#ffffff"
+            backgroundColor="rgba(0,0,0,0)"
             cooldownTicks={cards ? 260 : 180}
             autoPauseRedraw={!(cards && !calm)}
             minZoom={0.2}
@@ -303,10 +311,10 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
                 const y = n.y - h / 2;
                 ctx.beginPath();
                 ctx.roundRect(x, y, w, h, h / 2);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#16223c';
                 ctx.fill();
                 ctx.lineWidth = 1 / scale;
-                ctx.strokeStyle = 'rgba(13,21,34,0.22)';
+                ctx.strokeStyle = 'rgba(150,178,255,0.3)';
                 ctx.stroke();
                 ctx.fillStyle = INK;
                 ctx.textAlign = 'center';
@@ -333,7 +341,7 @@ export default function LeadConstellation({ leads, cohorts, onOpen }: { leads: L
                 ctx.fill();
                 // Anillo de superficie de 2 px para separar puntos que se solapan
                 ctx.lineWidth = 2 / Math.max(scale, 1);
-                ctx.strokeStyle = '#ffffff';
+                ctx.strokeStyle = '#050a16';
                 ctx.stroke();
               }
               if (n.urgent) {

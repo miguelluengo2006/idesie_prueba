@@ -1182,21 +1182,51 @@ select {
  * y la tipografía; los componentes siguen usando las mismas clases.
  */
 .portal-ui {
-  color-scheme: light;
-  --signal: #0063e6;
-  --signal-dim: #0052cc;
-  --portal-ink: #0d1522;
-  --portal-line: rgba(13, 21, 34, 0.09);
-  --portal-line-strong: rgba(13, 21, 34, 0.14);
-  --portal-glow: rgba(16, 58, 122, 0.1);
-  --portal-muted: rgba(13, 21, 34, 0.56);
+  /* Tema «espacio»: noche azul profunda, los datos brillan como estrellas. Los tokens white/black se invierten
+     solos con color-scheme: dark, así que las clases de los componentes (text-white/50, border-white/10…) no cambian. */
+  color-scheme: dark;
+  --color-white: light-dark(#0a0a0a, #e8eefc);
+  --signal: #6aa8ff;
+  --signal-dim: #8dbcff;
+  --signal-ink: #04112a;
+  --danger: #ff7a7a;
+  --portal-bg: #050a16;
+  --portal-surface: #0b1324;
+  --portal-surface-2: #101a30;
+  --portal-surface-3: #16223c;
+  --portal-ink: #e8eefc;
+  --portal-line: rgba(150, 178, 255, 0.11);
+  --portal-line-strong: rgba(150, 178, 255, 0.2);
+  --portal-glow: rgba(106, 168, 255, 0.16);
+  --portal-muted: rgba(214, 225, 250, 0.64);
   position: relative;
   isolation: isolate;
-  /* Un solo fondo liso: el color lo ponen los datos y las acciones, no el marco */
-  background: #f6f8fb;
+  background:
+    radial-gradient(ellipse 1100px 700px at 12% -8%, rgba(41, 92, 190, 0.22), transparent 62%),
+    radial-gradient(ellipse 900px 620px at 100% 0%, rgba(88, 62, 190, 0.14), transparent 58%),
+    radial-gradient(ellipse 1000px 700px at 60% 115%, rgba(20, 70, 150, 0.16), transparent 60%),
+    var(--portal-bg);
   color: var(--portal-ink);
   font-feature-settings: 'cv11', 'ss01';
 }
+/* Campo de estrellas: dos capas de puntos fijas detrás de todo (el tema del panel es la constelación de leads) */
+.portal-ui::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, rgba(232, 238, 252, 0.55), transparent 60%),
+    radial-gradient(1px 1px at 140px 90px, rgba(232, 238, 252, 0.35), transparent 60%),
+    radial-gradient(1.5px 1.5px at 260px 180px, rgba(160, 200, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 330px 40px, rgba(232, 238, 252, 0.3), transparent 60%),
+    radial-gradient(1px 1px at 80px 260px, rgba(232, 238, 252, 0.4), transparent 60%);
+  background-size: 380px 300px;
+  opacity: 0.55;
+}
+.portal-ui ::selection { background: rgba(106, 168, 255, 0.35); color: #ffffff; }
+.portal-ui { caret-color: var(--signal); }
 .portal-ui [class*='border-white/'],
 .portal-ui [class*='border-gray-'] {
   border-color: var(--portal-line);
@@ -1205,9 +1235,20 @@ select {
 .portal-ui [class*='divide-gray-'] > * {
   border-color: var(--portal-line);
 }
-/* Tarjetas: papel blanco plano con un borde fino. Sin sombras de relieve: se separan del fondo por el tono. */
+/* Lienzo de la Constelación: el cielo, un poco más profundo que el panel y con su propio campo de estrellas */
+.portal-ui .pn-sky {
+  background-color: #040812;
+  background-image:
+    radial-gradient(1px 1px at 30px 40px, rgba(232, 238, 252, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 170px 120px, rgba(232, 238, 252, 0.3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 290px 210px, rgba(160, 200, 255, 0.45), transparent 60%),
+    radial-gradient(1px 1px at 95px 280px, rgba(232, 238, 252, 0.35), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(41, 92, 190, 0.14), transparent 70%);
+  background-size: 340px 320px, 340px 320px, 340px 320px, 340px 320px, 100% 100%;
+}
+/* Tarjetas: superficie azul noche con un borde fino (la elevación es el borde; sin sombra encima) */
 .portal-ui .card-liquid {
-  background: #ffffff;
+  background: var(--portal-surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border: 1px solid var(--portal-line);
@@ -1219,20 +1260,31 @@ select {
 .portal-ui a.card-liquid:hover {
   transform: none;
   border-color: var(--portal-line-strong);
+  background: var(--portal-surface-2);
   box-shadow: none;
 }
 .portal-ui input,
 .portal-ui select,
 .portal-ui textarea {
-  background-color: #ffffff;
+  background-color: var(--portal-surface-2);
   border-color: var(--portal-line-strong);
+  color: var(--portal-ink);
+}
+.portal-ui input::placeholder,
+.portal-ui textarea::placeholder {
+  color: rgba(214, 225, 250, 0.42);
 }
 .portal-ui input:focus,
 .portal-ui textarea:focus,
 .portal-ui select:focus {
   border-color: var(--signal);
-  box-shadow: 0 0 0 3px rgba(0, 99, 230, 0.14);
+  box-shadow: 0 0 0 3px rgba(106, 168, 255, 0.22);
 }
+.portal-ui :focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.portal-ui option { background: var(--portal-surface-2); color: var(--portal-ink); }
 /* Solo el título de cada página va en display; todo lo demás, en la tipografía de texto */
 .portal-ui h1 {
   font-family: var(--font-display);
@@ -1251,33 +1303,35 @@ select {
 }
 /* Fondo de las ventanas emergentes */
 .portal-ui .fixed.inset-0[class*='bg-black/'] {
-  background: rgba(13, 21, 34, 0.5);
-  backdrop-filter: blur(5px);
+  background: rgba(2, 5, 14, 0.72);
+  backdrop-filter: blur(6px);
 }
 .portal-ui ::-webkit-scrollbar { width: 8px; height: 8px; }
-.portal-ui ::-webkit-scrollbar-thumb { background: rgba(13, 21, 34, 0.2); border-radius: 8px; }
+.portal-ui ::-webkit-scrollbar-thumb { background: rgba(150, 178, 255, 0.18); border-radius: 8px; }
+.portal-ui ::-webkit-scrollbar-thumb:hover { background: rgba(150, 178, 255, 0.3); }
 .portal-ui ::-webkit-scrollbar-track { background: transparent; }
-/* Botón principal: verde oliva con texto blanco */
+.portal-ui { scrollbar-color: rgba(150, 178, 255, 0.22) transparent; }
+/* Botón principal: azul luminoso con texto oscuro (contraste ≥ 7:1) */
 .portal-ui .portal-cta {
   background: var(--signal);
-  color: #ffffff;
+  color: var(--signal-ink);
   font-weight: 600;
   box-shadow: none;
   transition: background 0.15s, transform 0.15s;
 }
 .portal-ui .portal-cta:hover { background: var(--signal-dim); }
 .portal-ui .portal-cta:active { transform: translateY(1px); }
-/* Colores de estado legibles sobre claro */
-.portal-ui .text-green-400 { color: #1f7a3a; }
-.portal-ui .text-yellow-400 { color: #9a6700; }
-.portal-ui .text-blue-400, .portal-ui .text-blue-300 { color: #1b55b5; }
-.portal-ui .text-red-400 { color: #b42318; }
-.portal-ui .bg-green-400\/10 { background-color: rgba(31, 122, 58, 0.1); }
-.portal-ui .bg-yellow-400\/10, .portal-ui .bg-yellow-400\/\[0\.06\] { background-color: rgba(154, 103, 0, 0.09); }
-.portal-ui .bg-blue-400\/10, .portal-ui .bg-blue-500\/10, .portal-ui .bg-blue-400\/\[0\.06\] { background-color: rgba(27, 85, 181, 0.09); }
-.portal-ui .border-green-400\/30, .portal-ui .border-green-400\/25 { border-color: rgba(31, 122, 58, 0.35); }
-.portal-ui .border-yellow-400\/30 { border-color: rgba(154, 103, 0, 0.35); }
-.portal-ui .border-blue-400\/30, .portal-ui .border-blue-400\/25, .portal-ui .border-blue-500\/30, .portal-ui .border-blue-400\/40 { border-color: rgba(27, 85, 181, 0.35); }
+/* Colores de estado legibles sobre oscuro */
+.portal-ui .text-green-400 { color: #5fd38a; }
+.portal-ui .text-yellow-400 { color: #f5c451; }
+.portal-ui .text-blue-400, .portal-ui .text-blue-300 { color: #8dbcff; }
+.portal-ui .text-red-400 { color: #ff8a8a; }
+.portal-ui .bg-green-400\/10 { background-color: rgba(95, 211, 138, 0.12); }
+.portal-ui .bg-yellow-400\/10, .portal-ui .bg-yellow-400\/\[0\.06\] { background-color: rgba(245, 196, 81, 0.12); }
+.portal-ui .bg-blue-400\/10, .portal-ui .bg-blue-500\/10, .portal-ui .bg-blue-400\/\[0\.06\] { background-color: rgba(106, 168, 255, 0.13); }
+.portal-ui .border-green-400\/30, .portal-ui .border-green-400\/25 { border-color: rgba(95, 211, 138, 0.4); }
+.portal-ui .border-yellow-400\/30 { border-color: rgba(245, 196, 81, 0.4); }
+.portal-ui .border-blue-400\/30, .portal-ui .border-blue-400\/25, .portal-ui .border-blue-500\/30, .portal-ui .border-blue-400\/40 { border-color: rgba(106, 168, 255, 0.42); }
 
 /* ── Sistema de diseño de los paneles ─────────────────────────────────────── */
 @keyframes pn-fade-up {
@@ -1289,24 +1343,24 @@ select {
   to { background-position: 200% 0; }
 }
 @keyframes pn-pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(16, 58, 122, 0.4); }
-  100% { box-shadow: 0 0 0 12px rgba(16, 58, 122, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(106, 168, 255, 0.45); }
+  100% { box-shadow: 0 0 0 12px rgba(106, 168, 255, 0); }
 }
 .portal-ui .pn-in { animation: pn-fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .portal-ui .pn-skeleton {
   border-radius: 14px;
-  background: linear-gradient(90deg, rgba(13, 21, 34, 0.05) 25%, rgba(13, 21, 34, 0.1) 50%, rgba(13, 21, 34, 0.05) 75%);
+  background: linear-gradient(90deg, rgba(150, 178, 255, 0.05) 25%, rgba(150, 178, 255, 0.11) 50%, rgba(150, 178, 255, 0.05) 75%);
   background-size: 200% 100%;
   animation: pn-shimmer 1.4s linear infinite;
 }
 .portal-ui .pn-live { animation: pn-pulse-ring 1.8s ease-out infinite; }
-/* Tarjeta destacada: la misma superficie plana, con más aire */
+/* Tarjeta destacada: la misma superficie, con más aire */
 .portal-ui .pn-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 16px;
   border: 1px solid var(--portal-line);
-  background: #ffffff;
+  background: var(--portal-surface);
 }
 .portal-ui .pn-chip {
   display: inline-flex;
@@ -1315,10 +1369,10 @@ select {
   padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid var(--portal-line-strong);
-  background: #ffffff;
+  background: var(--portal-surface-2);
   font-size: 13px;
   font-weight: 500;
-  color: rgba(13, 21, 34, 0.72);
+  color: rgba(214, 225, 250, 0.78);
   white-space: nowrap;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
@@ -1326,9 +1380,9 @@ select {
 .portal-ui button.pn-chip:hover { color: var(--portal-ink); border-color: var(--signal); }
 .portal-ui .pn-chip[aria-pressed='true'],
 .portal-ui .pn-chip[aria-selected='true'] {
-  background: rgba(0, 99, 230, 0.09);
-  border-color: rgba(0, 99, 230, 0.45);
-  color: var(--signal);
+  background: rgba(106, 168, 255, 0.16);
+  border-color: rgba(106, 168, 255, 0.55);
+  color: #cfe2ff;
   font-weight: 600;
 }
 .portal-ui .pn-title {
@@ -1337,7 +1391,7 @@ select {
   color: var(--portal-muted);
 }
 .portal-ui .pn-row { transition: background 0.15s, border-color 0.15s; }
-.portal-ui .pn-row:hover { background: rgba(13, 21, 34, 0.035); }
+.portal-ui .pn-row:hover { background: rgba(150, 178, 255, 0.05); }
 @media (prefers-reduced-motion: reduce) {
   .portal-ui .pn-in, .portal-ui .pn-skeleton, .portal-ui .pn-live { animation: none; }
 }

@@ -104,7 +104,7 @@ export default function ProcessTimeline({
                   />
                 </div>
                 {rate !== null && (
-                  <span className="absolute left-1/2 -translate-x-1/2 -top-[22px] text-xs font-semibold tabular-nums text-[var(--signal)] bg-[#ffffff] border border-[var(--portal-line-strong)] rounded-full px-2 py-px">
+                  <span className="absolute left-1/2 -translate-x-1/2 -top-[22px] text-xs font-semibold tabular-nums text-[var(--signal)] bg-[var(--portal-surface)] border border-[var(--portal-line-strong)] rounded-full px-2 py-px">
                     {rate}%
                   </span>
                 )}
@@ -132,12 +132,12 @@ export default function ProcessTimeline({
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ duration: 0.5, ease: EASE, delay: reduce ? 0 : i * 0.08 }}
                     className={cn(
-                      'relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 border-2 bg-[#ffffff] transition-colors',
+                      'relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 border-2 bg-[var(--portal-surface)] transition-colors',
                       rows.length > 0 ? 'border-[var(--signal)] text-[var(--signal)]' : 'border-[var(--portal-line-strong)] text-white/35'
                     )}
                   >
                     <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                    <span className={cn('absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#ffffff]', rows.length > 0 ? meta.dotColor : 'bg-[var(--portal-line-strong)]')} aria-hidden="true" />
+                    <span className={cn('absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--portal-surface)]', rows.length > 0 ? meta.dotColor : 'bg-[var(--portal-line-strong)]')} aria-hidden="true" />
                   </motion.span>
                   <div className="min-w-0 flex-1 lg:flex-none lg:text-center">
                     <h2 className="text-sm font-semibold leading-tight">{p.label}</h2>
@@ -164,7 +164,7 @@ export default function ProcessTimeline({
                   {...dropProps(p.status)}
                   className={cn(
                     'mt-4 rounded-2xl min-h-28 p-1.5 -m-1.5 transition-colors',
-                    isOver ? 'bg-[var(--signal)]/10 outline outline-2 outline-dashed outline-[var(--signal)]' : dragId ? 'bg-black/[0.025]' : ''
+                    isOver ? 'bg-[var(--signal)]/10 outline outline-2 outline-dashed outline-[var(--signal)]' : dragId ? 'bg-white/[0.03]' : ''
                   )}
                 >
                   <ul className="flex flex-col gap-2">
@@ -270,7 +270,7 @@ function PersonCard({
         }}
         onDragEnd={onDragEnd}
         className={cn(
-          'group rounded-2xl p-3 bg-[#ffffff] border border-[rgba(13,21,34,0.1)] cursor-grab active:cursor-grabbing transition-[box-shadow,border-color] hover:border-[var(--signal)]',
+          'group rounded-2xl p-3 bg-[var(--portal-surface)] border border-[var(--portal-line)] cursor-grab active:cursor-grabbing transition-[box-shadow,border-color] hover:border-[var(--signal)]',
           flash && '!border-[var(--signal)] shadow-[0_0_0_3px_rgba(0,99,230,0.18)]'
         )}
       >

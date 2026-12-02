@@ -120,7 +120,7 @@ function NavLink({ item, active, collapsed, count, onNavigate }: { item: NavItem
       className={cn(
         'group relative flex items-center rounded-xl text-sm transition-colors',
         collapsed ? 'justify-center h-11 w-11 mx-auto' : 'gap-3 px-3 py-2.5',
-        active ? 'bg-black/[0.06] text-white font-semibold' : 'text-white/60 font-medium hover:text-white hover:bg-black/[0.04]'
+        active ? 'bg-[var(--signal)]/[0.14] text-white font-semibold' : 'text-white/60 font-medium hover:text-white hover:bg-white/[0.05]'
       )}
     >
       <Icon className={cn('w-[18px] h-[18px] shrink-0 transition-colors', active ? 'text-[var(--signal)]' : 'text-white/50 group-hover:text-white/80')} />
@@ -273,7 +273,7 @@ export default function PortalSidebar({ role }: { role: PortalRole }) {
       {/* Desktop: panel flotante */}
       <aside
         className={cn(
-          'hidden md:flex shrink-0 flex-col justify-between gap-6 m-3 mr-0 rounded-2xl border border-[var(--portal-line)] bg-[#ffffff] px-3 py-4 overflow-y-auto overflow-x-hidden transition-[width] duration-200',
+          'hidden md:flex shrink-0 flex-col justify-between gap-6 m-3 mr-0 rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-surface)] px-3 py-4 overflow-y-auto overflow-x-hidden transition-[width] duration-200',
           collapsed ? 'w-[68px]' : 'w-60'
         )}
       >
@@ -311,7 +311,7 @@ export default function PortalSidebar({ role }: { role: PortalRole }) {
       </aside>
 
       {/* Móvil: cabecera fina */}
-      <header className="md:hidden flex-shrink-0 h-14 px-4 flex items-center justify-between border-b border-white/10 bg-[#ffffff]">
+      <header className="md:hidden flex-shrink-0 h-14 px-4 flex items-center justify-between border-b border-white/10 bg-[var(--portal-surface)]">
         {brand()}
         <div className="flex items-center gap-2">
         {role === 'agency' && (
@@ -389,7 +389,7 @@ export function PortalBottomNav({ role }: { role: PortalRole }) {
       className="md:hidden flex-shrink-0 px-3 pt-2"
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
     >
-      <div className="grid grid-cols-5 rounded-2xl border border-[var(--portal-line)] bg-[#ffffff] shadow-[0_8px_24px_-12px_rgba(13,21,34,0.2)] p-1">
+      <div className="grid grid-cols-5 rounded-2xl border border-[var(--portal-line)] bg-[var(--portal-surface)] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] p-1">
         {items.map((item) => {
           const active = item.exact ? pathname === item.href : pathname?.startsWith(item.href) ?? false;
           const n = item.badge ? badges[item.badge] : 0;

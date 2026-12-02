@@ -112,11 +112,11 @@ export default function WhatsAppMenu({
         aria-label={`Escribir a ${name} por WhatsApp`}
         title="Escribir por WhatsApp"
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors text-[#1f7a3a]',
+          'inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors text-[#5fd38a]',
           variant === 'icon'
-            ? 'w-8 h-8 rounded-full hover:bg-[#1f7a3a]/10'
-            : 'h-9 px-3.5 rounded-full text-xs font-semibold border border-[#1f7a3a]/30 hover:bg-[#1f7a3a]/10',
-          open && 'bg-[#1f7a3a]/10',
+            ? 'w-8 h-8 rounded-full hover:bg-[#5fd38a]/10'
+            : 'h-9 px-3.5 rounded-full text-xs font-semibold border border-[#5fd38a]/30 hover:bg-[#5fd38a]/10',
+          open && 'bg-[#5fd38a]/10',
           className
         )}
       >
@@ -133,7 +133,7 @@ export default function WhatsAppMenu({
             role="menu"
             aria-label={`Escribir a ${name}`}
             style={{ position: 'fixed', zIndex: 120, width: MENU_W, top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? 'visible' : 'hidden' }}
-            className="rounded-2xl bg-[#ffffff] border border-[rgba(13,21,34,0.1)] shadow-[0_12px_32px_-8px_rgba(13,21,34,0.22)] p-1.5"
+            className="rounded-2xl bg-[var(--portal-surface-3)] border border-[var(--portal-line-strong)] p-1.5"
           >
             <p className="px-3 pt-2 pb-1.5 text-xs text-white/50">¿Para qué quieres escribir a {who}?</p>
             {items.map((it) => (
@@ -142,7 +142,7 @@ export default function WhatsAppMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => send(it.id)}
-                className="w-full text-left rounded-xl px-3 py-2 hover:bg-black/[0.04] focus-visible:bg-black/[0.04] cursor-pointer transition-colors"
+                className="w-full text-left rounded-xl px-3 py-2 hover:bg-white/[0.07] focus-visible:bg-white/[0.07] cursor-pointer transition-colors"
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
                   {it.label}
