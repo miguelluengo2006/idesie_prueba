@@ -13,6 +13,7 @@ import {
   Download,
   Inbox,
   KanbanSquare,
+  Orbit,
   List,
   Mail,
   Phone,
@@ -36,6 +37,7 @@ import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
 import { contactKeys, leadChannel, leadInterest, leadNote, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import TodayQueue from '@/components/portal/TodayQueue';
+import LeadConstellation from '@/components/portal/constellation/LeadConstellation';
 import { EmptyState, Page, Skeleton } from '@/components/portal/ui';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
@@ -78,7 +80,7 @@ export default function LeadsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<StatusFilter>('all');
-  const [mode, setMode] = useState<'list' | 'board'>('list');
+  const [mode, setMode] = useState<'list' | 'board' | 'map'>('list');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -90,10 +92,11 @@ export default function LeadsPage() {
   // La vista (lista o tablero) se recuerda en este navegador
   useEffect(() => {
     try {
-      if (localStorage.getItem('leads-mode') === 'board') setMode('board');
+      const saved = localStorage.getItem('leads-mode');
+      if (saved === 'board' || saved === 'map') setMode(saved);
     } catch { /* sin almacenamiento */ }
   }, []);
-  const changeMode = (m: 'list' | 'board') => {
+  const changeMode = (m: 'list' | 'board' | 'map') => {
     setMode(m);
     try { localStorage.setItem('leads-mode', m); } catch { /* ignore */ }
   };
@@ -231,7 +234,7 @@ export default function LeadsPage() {
       {newLeadButton}
       {importButton}
       <div className="hidden sm:flex rounded-full border border-white/12 p-0.5 bg-white/[0.03]" role="group" aria-label="Vista">
-        {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero']] as const).map(([m, Icon, label]) => (
+        {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero'], ['map', Orbit, 'Constelación']] as const).map(([m, Icon, label]) => (
           <button
             key={m}
             onClick={() => changeMode(m)}
@@ -497,13 +500,13 @@ export default function LeadsPage() {
               </button>
             ))
           ) : (
-            <span className="text-xs text-white/45">Mueve cada lead de izquierda a derecha con «Pasar a…».</span>
+            <span className="text-xs text-white/45">{mode === 'board' ? 'Mueve cada lead de izquierda a derecha con «Pasar a…».' : 'La búsqueda y la convocatoria elegida también filtran la constelación.'}</span>
           )}
         </div>
         <div className="flex items-center gap-2">
           <div className="sm:hidden flex rounded-full border border-white/12 p-0.5 bg-white/[0.03]" role="group" aria-label="Vista">
-            {([['list', List], ['board', KanbanSquare]] as const).map(([m, Icon]) => (
-              <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={m === 'list' ? 'Lista' : 'Tablero'} className={cn('w-9 h-8 flex items-center justify-center rounded-full cursor-pointer', mode === m ? 'bg-[var(--signal)] text-black' : 'text-white/55')}>
+            {([['list', List], ['board', KanbanSquare], ['map', Orbit]] as const).map(([m, Icon]) => (
+              <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={m === 'list' ? 'Lista' : m === 'board' ? 'Tablero' : 'Constelación'} className={cn('w-9 h-8 flex items-center justify-center rounded-full cursor-pointer', mode === m ? 'bg-[var(--signal)] text-black' : 'text-white/55')}>
                 <Icon className="w-4 h-4" />
               </button>
             ))}
@@ -522,7 +525,9 @@ export default function LeadsPage() {
         </div>
       </div>
 
-      {mode === 'list' ? (
+      {mode === 'map' ? (
+        <LeadConstellation leads={scoped} cohorts={cohorts} onOpen={setSelectedId} />
+      ) : mode === 'list' ? (
         filtered.length === 0 ? (
           <EmptyState icon={<Search className="w-6 h-6" />} title="Nada coincide" text="Prueba con otros filtros o borra la búsqueda." />
         ) : (

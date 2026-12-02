@@ -136,19 +136,25 @@ export function applyLeadAction(lead: LeadActionState, input: LeadActionInput, n
   };
 }
 
-/** País por el prefijo del teléfono (solo los que llegan por las campañas), para ver de un vistazo de dónde es. */
-const PREFIXES: [string, string][] = [
-  ['34', '🇪🇸'], ['52', '🇲🇽'], ['54', '🇦🇷'], ['57', '🇨🇴'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['58', '🇻🇪'], ['591', '🇧🇴'], ['593', '🇪🇨'],
-  ['595', '🇵🇾'], ['598', '🇺🇾'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['506', '🇨🇷'], ['507', '🇵🇦'], ['1809', '🇩🇴'], ['1829', '🇩🇴'], ['1849', '🇩🇴'], ['1', '🇺🇸'],
+/** País por el prefijo del teléfono (los que llegan por las campañas), para ver de un vistazo de dónde es. */
+const PREFIXES: [string, string, string][] = [
+  ['34', '🇪🇸', 'España'], ['52', '🇲🇽', 'México'], ['54', '🇦🇷', 'Argentina'], ['57', '🇨🇴', 'Colombia'], ['51', '🇵🇪', 'Perú'],
+  ['56', '🇨🇱', 'Chile'], ['58', '🇻🇪', 'Venezuela'], ['591', '🇧🇴', 'Bolivia'], ['593', '🇪🇨', 'Ecuador'], ['595', '🇵🇾', 'Paraguay'],
+  ['598', '🇺🇾', 'Uruguay'], ['502', '🇬🇹', 'Guatemala'], ['503', '🇸🇻', 'El Salvador'], ['504', '🇭🇳', 'Honduras'], ['505', '🇳🇮', 'Nicaragua'],
+  ['506', '🇨🇷', 'Costa Rica'], ['507', '🇵🇦', 'Panamá'], ['1809', '🇩🇴', 'Rep. Dominicana'], ['1829', '🇩🇴', 'Rep. Dominicana'],
+  ['1849', '🇩🇴', 'Rep. Dominicana'], ['1', '🇺🇸', 'EE. UU.'],
 ];
-export function phoneFlag(phone: string | null | undefined): string {
-  if (!phone) return '';
+export function phoneCountry(phone: string | null | undefined): { flag: string; name: string } | null {
+  if (!phone) return null;
   const raw = phone.trim();
   let digits = raw.replace(/\D/g, '');
   if (digits.startsWith('00')) digits = digits.slice(2);
-  else if (!raw.startsWith('+')) return digits.length === 9 && /^[6789]/.test(digits) ? '🇪🇸' : '';
+  else if (!raw.startsWith('+')) return digits.length === 9 && /^[6789]/.test(digits) ? { flag: '🇪🇸', name: 'España' } : null;
   const hit = PREFIXES.filter(([p]) => digits.startsWith(p)).sort((a, b) => b[0].length - a[0].length)[0];
-  return hit ? hit[1] : '';
+  return hit ? { flag: hit[1], name: hit[2] } : null;
+}
+export function phoneFlag(phone: string | null | undefined): string {
+  return phoneCountry(phone)?.flag || '';
 }
 
 /** Clave de contacto para detectar la misma persona: email en minúsculas o los últimos 9 dígitos del teléfono. */
