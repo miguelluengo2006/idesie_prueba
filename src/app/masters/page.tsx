@@ -14,7 +14,7 @@ const DESCRIPTION = 'Máster BIM, Máster BIM & Building Engineering y Máster B
 
 export const metadata: Metadata = {
   alternates: { canonical: '/masters' },
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   openGraph: { title: TITLE, description: DESCRIPTION, type: 'website', siteName: CONTACT.name, locale: 'es_ES', images: OG_IMAGES },
   twitter: { card: 'summary_large_image', images: ['/og-idesie.png'], title: TITLE, description: DESCRIPTION },

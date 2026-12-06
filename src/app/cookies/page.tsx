@@ -3,7 +3,7 @@ import LegalPage, { H2, Legal } from '@/components/legal/LegalPage';
 import CookieSettingsLink from '@/components/legal/CookieSettingsLink';
 import { LEGAL } from '@/lib/legal';
 
-export const metadata: Metadata = { title: `Política de cookies — ${LEGAL.brand}`, robots: { index: true, follow: true } };
+export const metadata: Metadata = { title: `Política de cookies`, robots: { index: true, follow: true } };
 
 export default function CookiesPage() {
   return (

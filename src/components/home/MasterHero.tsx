@@ -41,6 +41,8 @@ export default function MasterHero({ master }: { master: Master }) {
               master.headline.pre.length > 60 ? 'text-[clamp(1.75rem,2.9vw,2.6rem)]' : 'text-[clamp(2rem,4vw,3.5rem)] leading-[1.12]'
             }`}
           >
+            {/* Lo que es la página, en palabras de quien lo busca; el titular de marketing queda igual a la vista */}
+            <span className="sr-only">{`${master.name} (${master.code}) ${master.mode === 'Online' ? 'online' : 'presencial en Madrid'}. `}</span>
             {master.headline.pre} <span className="ui-hl">{master.headline.mark}</span>
             {master.headline.post}
           </motion.h1>

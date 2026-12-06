@@ -1,7 +1,26 @@
 import { CONTACT } from '@/lib/bim';
 
-/** Dirección pública de la web: base de los canonicals, el sitemap y los datos estructurados. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://idesie.com').replace(/\/+$/, '');
+/**
+ * Dirección canónica de la web para buscadores e IAs: base de los canonicals, el sitemap, robots.txt, llms.txt
+ * y los datos estructurados. Siempre https y, para idesie.com, con www (es donde sirve la web; la versión sin www redirige).
+ *
+ * Va aparte de NEXT_PUBLIC_SITE_URL a propósito: esa variable la usan también el acceso y las passkeys del panel,
+ * y cambiarla rompería las claves ya creadas. Se puede fijar a mano con NEXT_PUBLIC_CANONICAL_URL.
+ */
+export function canonicalBase(raw: string): string {
+  try {
+    const url = new URL(raw);
+    url.protocol = 'https:';
+    if (url.hostname === 'idesie.com') url.hostname = 'www.idesie.com';
+    return url.origin;
+  } catch {
+    return 'https://www.idesie.com';
+  }
+}
+
+export const SITE_URL = canonicalBase(
+  process.env.NEXT_PUBLIC_CANONICAL_URL || process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.idesie.com'
+);
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 

@@ -4,7 +4,7 @@ import MasterPage from '@/components/home/MasterPage';
 import { MASTER_SLUGS, getMaster } from '@/lib/masters';
 import { CONTACT } from '@/lib/bim';
 import JsonLd from '@/components/JsonLd';
-import { breadcrumbJsonLd, courseJsonLd, OG_IMAGES } from '@/lib/seo';
+import { breadcrumbJsonLd, courseJsonLd, faqJsonLd, OG_IMAGES } from '@/lib/seo';
 import { SEED_PRODUCTS } from '@/lib/shop';
 
 // Cada máster y la ficha de su matrícula en la tienda
@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${master.name} (${master.code}) · ${master.mode} | IDESIE`;
   const description = master.lead;
   return {
-    title,
+    // El layout añade «| IDESIE» a cada título: aquí ya va, así que se usa tal cual para no repetir la marca
+    title: { absolute: title },
     description,
     alternates: { canonical: `/masters/${master.slug}` },
     openGraph: { title, description, type: 'website', siteName: CONTACT.name, locale: 'es_ES', images: OG_IMAGES },
@@ -46,6 +47,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             duration: product?.duration ?? null,
           }),
           breadcrumbJsonLd([{ name: 'Inicio', path: '/' }, { name: 'Másteres', path: '/masters' }, { name: master.name, path: `/masters/${master.slug}` }]),
+          // Las mismas preguntas frecuentes que se ven en la página, para que buscadores e IAs puedan citarlas
+          ...(master.faqs.length ? [faqJsonLd(master.faqs)] : []),
         ]}
       />
       <MasterPage master={master} />

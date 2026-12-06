@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import LegalPage, { H2, Legal } from '@/components/legal/LegalPage';
 import { LEGAL } from '@/lib/legal';
 
-export const metadata: Metadata = { title: `Términos y condiciones — ${LEGAL.brand}`, robots: { index: true, follow: true } };
+export const metadata: Metadata = { title: `Términos y condiciones`, robots: { index: true, follow: true } };
 
 export default function TerminosPage() {
   return (
