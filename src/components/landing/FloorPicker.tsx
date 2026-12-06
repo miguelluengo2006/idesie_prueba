@@ -52,7 +52,7 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
                   document.getElementById(`floor-tab-${n}`)?.focus();
                 }}
                 className={`text-left min-h-11 flex items-center gap-3 px-4 py-2 transition-colors duration-200 cut ${
-                  on ? 'bg-[var(--blue)] text-white' : 'bg-[var(--ground-2)] lg:bg-transparent text-[var(--ink)] hover:bg-[var(--ground-3)]'
+                  on ? 'bg-[var(--blue)] text-[#fff]' : 'bg-[var(--ground-2)] lg:bg-transparent text-[var(--ink)] hover:bg-[var(--ground-3)]'
                 }`}
               >
                 <span className={`hidden lg:inline-block w-2.5 h-2.5 shrink-0 rotate-45 transition-colors duration-200 ${on ? 'bg-white' : 'bg-[var(--blue-lo)]'}`} aria-hidden="true" />
@@ -87,7 +87,7 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
         )}
         {f.ai && (
           <p className="mt-4 text-[17px] leading-relaxed text-[var(--ink)]">
-            <span className="font-semibold text-[var(--sky)]">Con IA. </span>
+            <span className="font-semibold text-[var(--blue)]">Con IA. </span>
             {f.ai}
           </p>
         )}

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 
-const COLORS = ['var(--ground-3)', 'var(--blue-deep)', 'var(--ground-2)'];
+// Fichas en tonos de papel: con el tema claro, el texto oscuro se lee en todas
+const COLORS = ['var(--ground-3)', 'var(--paper)', 'var(--ground-2)'];
 
 /**
  * Las dudas archivadas como fichas en un cajón: cada ficha asoma con su pestaña y su pregunta,
@@ -43,7 +44,7 @@ export default function FaqCards({ items }: { items: { topic: string; q: string;
                 className="group w-full text-left flex items-center gap-4 px-6 md:px-8 py-5 min-h-[4.5rem] text-[17px] md:text-[21px] font-semibold text-white hover:bg-white/5 transition-colors duration-200"
               >
                 <span className="flex-1">{it.q}</span>
-                <span className="shrink-0 text-[15px] font-semibold text-[var(--sky)] group-hover:text-white">{on ? 'Cerrar' : 'Leer'}</span>
+                <span className="shrink-0 text-[15px] font-semibold text-[var(--blue)] group-hover:text-[var(--ink)]">{on ? 'Cerrar' : 'Leer'}</span>
               </button>
             </h3>
             <div

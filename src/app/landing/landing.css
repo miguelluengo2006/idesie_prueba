@@ -6,11 +6,15 @@
  */
 
 .lx {
-  --ground: #050d1d;
-  --ground-2: #0b1a33;
-  --ground-3: #10244a;
-  --ink: #f3f7ff;
-  --muted: #c3d2ea;
+  /* Tema claro: papel azulado de plano, tinta azul marino y el azul IDESIE como acento */
+  --ground: #f4f7fc;
+  --ground-2: #ffffff;
+  --ground-3: #e4ecf9;
+  --ink: #0a1f44;
+  --muted: #3f5579;
+  --navy: #0a1f44;
+  --navy-hi: #163566;
+  --tower-shadow: #dbe4f3;
   --blue: #0063e6;
   --blue-hi: #3d8bff;
   --blue-mid: #0058d6;
@@ -32,7 +36,7 @@
 
   background: var(--ground);
   color: var(--ink);
-  color-scheme: dark;
+  color-scheme: light;
   font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
   overflow-x: clip;
 }
@@ -42,11 +46,21 @@
   color: #fff;
 }
 html:has(.lx) {
-  scrollbar-color: var(--blue-lo) #050d1d;
-  background: #050d1d;
+  scrollbar-color: #9db4da #f4f7fc;
+  background: #f4f7fc;
 }
 .lx input {
   caret-color: #fff;
+}
+
+/* Los bloques azules (presencial, empresas, cupón) siguen en «modo noche»: texto blanco sobre el azul.
+   En este proyecto text-white se invierte con color-scheme, así que basta con fijarlo aquí. */
+.lx .on-blue-scope,
+.lx .coupon {
+  color-scheme: dark;
+  --ink: #ffffff;
+  --muted: #e9f2ff;
+  color: #ffffff;
 }
 
 .lx .display {
@@ -87,10 +101,10 @@ html:has(.lx) {
   transform: translateY(1px) scale(0.985);
 }
 .lx .btn-slab.on-blue {
-  background: var(--ground);
+  background: var(--navy);
 }
 .lx .btn-slab.on-blue:hover {
-  background: var(--ground-3);
+  background: var(--navy-hi);
 }
 .lx .btn-slab.on-paper {
   background: var(--paper-ink);
@@ -110,7 +124,7 @@ html:has(.lx) {
 .lx input:focus-visible,
 .lx select:focus-visible,
 .lx [tabindex]:focus-visible {
-  outline: 3px solid var(--sky);
+  outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
 
@@ -261,7 +275,7 @@ html:has(.lx) {
   pointer-events: none;
 }
 .lx .seg label:has(input:checked) {
-  background: var(--ground);
+  background: var(--navy);
   color: #fff;
 }
 .lx .seg label:has(input:focus-visible) {

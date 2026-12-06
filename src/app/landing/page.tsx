@@ -125,7 +125,7 @@ export default function LandingPage() {
       <header className="relative z-20">
         <div className="mx-auto max-w-[1440px] px-4 md:px-8 h-20 flex items-center justify-between gap-6">
           <Link href="/" aria-label="IDESIE, inicio" className="shrink-0">
-            <IdesieLogo tone="white" className="h-9 md:h-10" priority />
+            <IdesieLogo tone="blue" className="h-9 md:h-10" priority />
           </Link>
           <nav aria-label="Secciones" className="hidden lg:flex items-center gap-8 text-[17px] font-medium text-[var(--muted)]">
             {NAV.map((n) => (
@@ -177,13 +177,30 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="lg:hidden relative h-[46svh] md:h-[52svh] overflow-hidden" aria-hidden="true">
+          <div className="lg:hidden relative h-[30svh] md:h-[44svh] overflow-hidden" aria-hidden="true">
             <SlabTower floors={10} assemble className="absolute left-1/2 top-4 -translate-x-1/2 w-[88vw] md:w-[60vw] h-auto" />
           </div>
         </section>
 
-        {/* 2 · Cómo se gana la experiencia */}
-        <section id="experiencia" aria-labelledby="exp-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-28 md:pt-44 scroll-mt-6">
+        {/* 2 · Quién contrata: la prueba más fuerte, justo después del inicio */}
+        <section aria-labelledby="empresas-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48">
+          <ul className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <li className="on-blue-scope col-span-2 bg-[var(--blue)] p-6 md:p-8 min-h-[8rem] lg:min-h-0 flex flex-col justify-between cut-lg rise">
+              <h2 id="empresas-title" className="display text-[clamp(1.75rem,3.6vw,3.4rem)]">
+                Quién contrata a los alumnos
+              </h2>
+              <p className="mt-4 text-[17px] text-white max-w-[44ch]">Estudios, ingenierías y constructoras que contratan a alumnos de IDESIE y recomiendan el máster a quien quiere entrar en el sector.</p>
+            </li>
+            {LOGOS.map((l, i) => (
+              <li key={l.name} className="bg-[var(--paper)] aspect-[3/2] grid place-items-center p-6 cut rise" style={{ ['--d' as string]: `${(i % 4) * 60}ms` }}>
+                <Image src={l.src} alt={l.name} width={l.width} height={l.height} className="max-h-11 md:max-h-[4.5rem] w-auto max-w-[78%] object-contain grayscale contrast-125 mix-blend-multiply" />
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* 3 · Cómo se gana la experiencia */}
+        <section id="experiencia" aria-labelledby="exp-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-44 scroll-mt-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-[10px] lg:items-end">
             <h2 id="exp-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] lg:col-span-7 lg:row-start-1 lg:self-start mb-8 lg:mb-0 rise">
               La experiencia no se estudia. Se gana.
@@ -213,40 +230,60 @@ export default function LandingPage() {
           </p>
         </section>
 
-        {/* 3 · La IA, en una frase con sus pruebas dentro */}
-        <section aria-labelledby="ia-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48">
-          <h2 id="ia-title" className="sr-only">La IA en el máster</h2>
-          <p className="text-[21px] md:text-[clamp(1.5rem,2.5vw,2.25rem)] leading-[1.32] font-medium tracking-[-0.015em] max-w-[56ch] rise">
-            Aprendes de quien dirige el BIM cada día{' '}
-            <span className="inline-flex align-[-0.22em] gap-1">
-              {FACULTY.slice(0, 3).map((p) => (
-                <Image key={p.name} src={p.photo!} alt={p.name} width={96} height={96} className="w-[1.2em] h-[1.2em] object-cover rounded-full" />
-              ))}
-            </span>
-            , modelas en Revit con IA a partir de los planos{' '}
-            <Image src={PHOTOS.tableta.src} alt="" width={240} height={130} className="inline-block align-[-0.22em] w-[2.4em] h-[1.2em] object-cover cut" />{' '}
-            y practicas cómo dirigir un equipo que ya trabaja así{' '}
-            <Image src={PHOTOS.reunion.src} alt="" width={240} height={130} className="inline-block align-[-0.22em] w-[2.4em] h-[1.2em] object-cover cut" />.
-          </p>
-          <div className="mt-14 grid lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-6 rise">
-              <p className="text-[17px] leading-relaxed text-[var(--muted)] max-w-[46ch]">
-                En la mayoría de estudios la IA solo revisa modelos. Aquí también los hace, y aprendes a decidir qué se deja a la máquina y qué decides tú.
+        {/* 4 · Para quien viene de Latinoamérica: las dudas que frenan la inscripción, justo antes del formulario */}
+        <section id="latam" aria-labelledby="latam-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-6">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-6">
+            <div className="lg:col-span-5 rise">
+              <h2 id="latam-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] max-w-[14ch]">
+                ¿Vienes de Latinoamérica?
+              </h2>
+              <p className="mt-5 text-[17px] md:text-[21px] leading-relaxed text-[var(--muted)] max-w-[40ch]">
+                Muchos de nuestros alumnos llegan desde México, Colombia y Argentina. Esto es lo que suelen preguntar antes de dar el paso.
               </p>
-              <ProgramButton place="ia" className="btn-slab mt-7">
+              <ProgramButton program="presencial" place="latam" className="btn-slab mt-8 min-h-14">
                 Quiero inscribirme
               </ProgramButton>
+            </div>
+            <ul className="lg:col-span-7 grid sm:grid-cols-2 gap-x-8 gap-y-10">
+              {LATAM_POINTS.map((p, i) => (
+                <li key={p.title} className="border-t border-white/20 pt-5 rise" style={{ ['--d' as string]: `${i * 70}ms` }}>
+                  <h3 className="text-[19px] md:text-[21px] font-semibold text-white">{p.title}</h3>
+                  <p className="mt-2 text-[17px] leading-relaxed text-[var(--muted)] max-w-[40ch]">{p.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* 5 · Inscripción: un cupón para recortar (a mitad de página: quien llega de un anuncio no tiene que leerlo todo) */}
+        <section id="inscripcion" aria-labelledby="ins-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-4">
+          <div className="coupon grid lg:grid-cols-[46%_54%] lg:min-h-[36rem]">
+            <span className="perforation hidden lg:block" aria-hidden="true" />
+            <div className="p-7 md:p-12 flex flex-col justify-between gap-8">
+              <h2 id="ins-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)]">
+                Reserva tu plaza
+              </h2>
+              <div>
+                <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
+                <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
+                  {['Eliges día y hora para una llamada de 30 minutos con admisiones.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
+                    <li key={t} className="flex gap-3">
+                      <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
+                      <span>{t}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <span className="perforation-row lg:hidden" aria-hidden="true" />
+            <div className="p-7 md:p-12 lg:pl-14">
+              <EnrollForm />
             </div>
           </div>
         </section>
 
-        {/* 4 · El temario como edificio (lo que el visitante puede tocar) */}
-        <section id="temario" aria-labelledby="temario-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48 scroll-mt-6">
-          <FloorPicker floors={FLOORS} />
-        </section>
-
-        {/* 5 · Las dos modalidades, cada una en su campo de color */}
-        <section id="modalidades" aria-labelledby="mod-title" className="pt-32 md:pt-48 scroll-mt-6">
+        {/* 6 · Las dos modalidades, cada una en su campo de color (tras el formulario: el anuncio ya vende el presencial y el formulario tiene su selector) */}
+        <section id="modalidades" aria-labelledby="mod-title" className="pt-20 md:pt-48 scroll-mt-6">
           <div className="mx-auto max-w-[1440px] px-4 md:px-8">
             <h2 id="mod-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] max-w-[20ch] rise">
               Elige cómo lo vives
@@ -257,7 +294,7 @@ export default function LandingPage() {
           </div>
 
           <div className="mt-14 grid lg:grid-cols-12">
-            <article aria-labelledby="presencial-title" className="lg:col-span-7 bg-[var(--blue)] text-white px-4 md:px-10 lg:pl-[max(2rem,calc((100vw-1440px)/2+2rem))] py-14 md:py-16 flex flex-col">
+            <article aria-labelledby="presencial-title" className="on-blue-scope lg:col-span-7 bg-[var(--blue)] text-white px-4 md:px-10 lg:pl-[max(2rem,calc((100vw-1440px)/2+2rem))] py-14 md:py-16 flex flex-col">
               <h3 id="presencial-title" className="display text-[clamp(2.6rem,5.6vw,5.25rem)]">Presencial</h3>
               <p className="mt-4 text-[21px] leading-snug max-w-[30ch] font-medium">Para quien quiere empezar a trabajar en el sector mientras se forma.</p>
               <DayFade
@@ -316,77 +353,40 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 6 · Quién contrata */}
-        <section aria-labelledby="empresas-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48">
-          <ul className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            <li className="col-span-2 bg-[var(--blue)] p-6 md:p-8 min-h-[8rem] lg:min-h-0 flex flex-col justify-between cut-lg rise">
-              <h2 id="empresas-title" className="display text-[clamp(1.75rem,3.6vw,3.4rem)]">
-                Quién contrata a los alumnos
-              </h2>
-              <p className="mt-4 text-[17px] text-white max-w-[44ch]">Estudios, ingenierías y constructoras que contratan a alumnos de IDESIE y recomiendan el máster a quien quiere entrar en el sector.</p>
-            </li>
-            {LOGOS.map((l, i) => (
-              <li key={l.name} className="bg-[var(--paper)] aspect-[3/2] grid place-items-center p-6 cut rise" style={{ ['--d' as string]: `${(i % 4) * 60}ms` }}>
-                <Image src={l.src} alt={l.name} width={l.width} height={l.height} className="max-h-11 md:max-h-[4.5rem] w-auto max-w-[78%] object-contain grayscale contrast-125 mix-blend-multiply" />
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* 6b · Para quien viene de Latinoamérica: las dudas que frenan la inscripción, justo antes del formulario */}
-        <section id="latam" aria-labelledby="latam-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48 scroll-mt-6">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-6">
-            <div className="lg:col-span-5 rise">
-              <h2 id="latam-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] max-w-[14ch]">
-                ¿Vienes de Latinoamérica?
-              </h2>
-              <p className="mt-5 text-[17px] md:text-[21px] leading-relaxed text-[var(--muted)] max-w-[40ch]">
-                Muchos de nuestros alumnos llegan desde México, Colombia y Argentina. Esto es lo que suelen preguntar antes de dar el paso.
+        {/* 7 · La IA, en una frase con sus pruebas dentro (para quien quiere saber más tras el formulario) */}
+        <section aria-labelledby="ia-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48">
+          <h2 id="ia-title" className="sr-only">La IA en el máster</h2>
+          <p className="text-[21px] md:text-[clamp(1.5rem,2.5vw,2.25rem)] leading-[1.32] font-medium tracking-[-0.015em] max-w-[56ch] rise">
+            Aprendes de quien dirige el BIM cada día{' '}
+            <span className="inline-flex align-[-0.22em] gap-1">
+              {FACULTY.slice(0, 3).map((p) => (
+                <Image key={p.name} src={p.photo!} alt={p.name} width={96} height={96} className="w-[1.2em] h-[1.2em] object-cover rounded-full" />
+              ))}
+            </span>
+            , modelas en Revit con IA a partir de los planos{' '}
+            <Image src={PHOTOS.tableta.src} alt="" width={240} height={130} className="inline-block align-[-0.22em] w-[2.4em] h-[1.2em] object-cover cut" />{' '}
+            y practicas cómo dirigir un equipo que ya trabaja así{' '}
+            <Image src={PHOTOS.reunion.src} alt="" width={240} height={130} className="inline-block align-[-0.22em] w-[2.4em] h-[1.2em] object-cover cut" />.
+          </p>
+          <div className="mt-14 grid lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 rise">
+              <p className="text-[17px] leading-relaxed text-[var(--muted)] max-w-[46ch]">
+                En la mayoría de estudios la IA solo revisa modelos. Aquí también los hace, y aprendes a decidir qué se deja a la máquina y qué decides tú.
               </p>
-              <ProgramButton program="presencial" place="latam" className="btn-slab mt-8 min-h-14">
+              <ProgramButton place="ia" className="btn-slab mt-7">
                 Quiero inscribirme
               </ProgramButton>
             </div>
-            <ul className="lg:col-span-7 grid sm:grid-cols-2 gap-x-8 gap-y-10">
-              {LATAM_POINTS.map((p, i) => (
-                <li key={p.title} className="border-t border-white/20 pt-5 rise" style={{ ['--d' as string]: `${i * 70}ms` }}>
-                  <h3 className="text-[19px] md:text-[21px] font-semibold text-white">{p.title}</h3>
-                  <p className="mt-2 text-[17px] leading-relaxed text-[var(--muted)] max-w-[40ch]">{p.text}</p>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 
-        {/* 7 · Inscripción: un cupón para recortar */}
-        <section id="inscripcion" aria-labelledby="ins-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48 scroll-mt-4">
-          <div className="coupon grid lg:grid-cols-[46%_54%] lg:min-h-[36rem]">
-            <span className="perforation hidden lg:block" aria-hidden="true" />
-            <div className="p-7 md:p-12 flex flex-col justify-between gap-8">
-              <h2 id="ins-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)]">
-                Reserva tu plaza
-              </h2>
-              <div>
-                <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
-                <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
-                  {['Eliges día y hora para una llamada de 30 minutos con admisiones.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
-                    <li key={t} className="flex gap-3">
-                      <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
-                      <span>{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <span className="perforation-row lg:hidden" aria-hidden="true" />
-            <div className="p-7 md:p-12 lg:pl-14">
-              <EnrollForm />
-            </div>
-          </div>
+        {/* 8 · El temario como edificio (lo que el visitante puede tocar) */}
+        <section id="temario" aria-labelledby="temario-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-6">
+          <FloorPicker floors={FLOORS} />
         </section>
 
-        {/* 8 · Dudas, archivadas como fichas */}
-        <section id="preguntas" aria-labelledby="faq-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-32 md:pt-48 scroll-mt-6">
+        {/* 9 · Dudas, archivadas como fichas */}
+        <section id="preguntas" aria-labelledby="faq-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-6">
           <div className="lg:mx-[16.666%] [--tab-step:44px] [--tab-width:128px] md:[--tab-step:96px] md:[--tab-width:180px] lg:[--tab-step:140px] lg:[--tab-width:200px]">
             <h2 id="faq-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] mb-12 rise">
               Lo que nos preguntan
@@ -396,7 +396,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* 9 · Cierre: la marca construida con bloques, como las losas */}
+      {/* 10 · Cierre: la marca construida con bloques, como las losas */}
       <footer className="mt-32 md:mt-48 bg-[var(--ground-2)] pb-28 md:pb-10">
         <div className="mx-auto max-w-[1440px] px-4 md:px-8 pt-16 md:pt-20">
           <p className="sr-only">IDESIE</p>

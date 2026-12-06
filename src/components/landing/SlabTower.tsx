@@ -79,7 +79,7 @@ export default function SlabTower({
       preserveAspectRatio="xMidYMax meet"
     >
       {/* sombra arrojada sobre el terreno: un rombo plano un tono más oscuro que el fondo */}
-      <polygon points={pts([0, -H + T + 34], [W + 60, T + 34], [0, H + T + 34 + 30], [-W - 20, T + 34])} fill="#030914" />
+      <polygon points={pts([0, -H + T + 34], [W + 60, T + 34], [0, H + T + 34 + 30], [-W - 20, T + 34])} style={{ fill: 'var(--tower-shadow, #030914)' }} />
       {/* La planta activa se dibuja la última: sale hacia el espectador y nada debe taparla */}
       {[...Array.from({ length: floors }, (_, i) => i).filter((i) => i !== active), 'roof' as const, ...(active !== null && active < floors ? [active] : [])].map((i) => {
         if (i === 'roof') {
