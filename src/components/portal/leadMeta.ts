@@ -1,3 +1,4 @@
+import { originLabel } from '@/lib/attribution';
 import type { Lead } from '@/app/portal/leads/context';
 import { PIPELINE, type Cohort, type LeadStatus } from '@/lib/admissions';
 import type { WaContext } from '@/lib/whatsapp';
@@ -74,6 +75,13 @@ export function leadInterest(l: Pick<Lead, 'answers' | 'message'>): string | nul
 }
 
 /** Por dónde entró y, si vino de un anuncio, la campaña (utm_campaign o, si no, utm_source). */
+/** De dónde viene, en palabras del equipo: «Anuncio de Meta», «Instagram (perfil o publicación)», «Google»… */
+export function leadOrigin(l: Pick<Lead, 'answers' | 'source'>): string | null {
+  const a = l.answers;
+  if (!a?.origin && !a?.utm) return l.source === 'facebook' ? 'Formulario de Facebook' : l.source === 'manual' ? 'Añadido a mano' : null;
+  return originLabel({ referrer: a?.origin?.referrer, utm: a?.utm });
+}
+
 export function leadChannel(l: Pick<Lead, 'source' | 'kind' | 'answers'>): { label: string; campaign: string | null } {
   const utm = l.answers?.utm;
   const campaign = utm?.utm_campaign || utm?.utm_source || null;

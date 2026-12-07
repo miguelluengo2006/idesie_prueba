@@ -11,6 +11,8 @@ export interface LeadAnswers {
   pack?: { id: string; website: string; product: string; runs_ads: string };
   /** Ad attribution captured by the landing (utm_source, utm_campaign, fbclid…) */
   utm?: Record<string, string>;
+  /** De dónde llegó a la web y desde qué página lo pidió (src/lib/attribution.ts) */
+  origin?: { referrer: string; landing: string; page: string };
   /** Compra pagada (precio con IVA incluido) */
   order?: {
     session_id: string;

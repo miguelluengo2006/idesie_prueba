@@ -6,6 +6,7 @@ import CookieConsent from '@/components/CookieConsent';
 import MetaPixel from '@/components/MetaPixel';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import Clarity from '@/components/Clarity';
+import AttributionCapture from '@/components/AttributionCapture';
 import WebAnalytics from '@/components/WebAnalytics';
 import JsonLd from '@/components/JsonLd';
 import { OG_IMAGES, SITE_URL, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
@@ -69,6 +70,7 @@ export default function RootLayout({
         <MetaPixel />
         <GoogleAnalytics />
         <Clarity />
+        <AttributionCapture />
         <WebAnalytics />
       </body>
     </html>

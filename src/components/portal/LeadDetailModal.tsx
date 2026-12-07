@@ -23,7 +23,7 @@ import {
 import type { Lead } from '@/app/portal/leads/context';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { formatCallDate, formatCallTime } from '@/lib/booking';
-import { contactKeys, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
+import { contactKeys, leadWaContext, statusMeta, statusOptions, timeAgo, leadOrigin } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import { formatStartDate, type Cohort } from '@/lib/admissions';
 import { cn } from '@/lib/utils';
@@ -355,6 +355,30 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                         <dd className="text-white/80">{lead.answers?.[row.key] || <span className="text-white/30">—</span>}</dd>
                       </div>
                     ))}
+                  </dl>
+                </div>
+              )}
+
+              {(lead.answers?.origin || utmEntries.length > 0) && (
+                <div>
+                  <div className="block text-xs uppercase tracking-widest text-white/40 mb-2">De dónde viene</div>
+                  <dl className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-1 text-sm">
+                    <div className="flex gap-3">
+                      <dt className="text-white/40 w-28 shrink-0">Canal</dt>
+                      <dd className="text-white/90 font-medium">{leadOrigin(lead)}</dd>
+                    </div>
+                    {lead.answers?.origin?.landing && (
+                      <div className="flex gap-3">
+                        <dt className="text-white/40 w-28 shrink-0">Entró por</dt>
+                        <dd className="text-white/80 break-all">{lead.answers.origin.landing}</dd>
+                      </div>
+                    )}
+                    {lead.answers?.origin?.page && (
+                      <div className="flex gap-3">
+                        <dt className="text-white/40 w-28 shrink-0">Lo pidió en</dt>
+                        <dd className="text-white/80 break-all">{lead.answers.origin.page}</dd>
+                      </div>
+                    )}
                   </dl>
                 </div>
               )}

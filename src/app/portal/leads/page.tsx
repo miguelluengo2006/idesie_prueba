@@ -34,7 +34,7 @@ import ImportLeadsModal from '@/components/portal/ImportLeadsModal';
 import CohortModal from '@/components/portal/CohortModal';
 import CohortPanel, { COHORT_ALL, COHORT_NONE } from '@/components/portal/CohortPanel';
 import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
-import { contactKeys, leadChannel, leadInterest, leadNote, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
+import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import TodayQueue from '@/components/portal/TodayQueue';
 import LeadConstellation from '@/components/portal/constellation/LeadConstellation';
@@ -404,6 +404,7 @@ export default function LeadsPage() {
                   {interest && <span className="block text-sm truncate">{interest}</span>}
                   <span className="mt-0.5 flex items-center gap-1.5 text-xs text-white/50 flex-wrap">
                     <span className="rounded-full border border-white/15 px-2 py-px">{channel.label}</span>
+                    {leadOrigin(lead) && <span className="truncate">{leadOrigin(lead)}</span>}
                     {channel.campaign && <span className="truncate text-[var(--signal)]">{channel.campaign}</span>}
                   </span>
                 </td>

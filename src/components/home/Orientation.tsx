@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import { PROFILES } from '@/lib/bim';
 import Section from './Section';
+import { readAttribution } from '@/lib/attribution';
 
 const field =
   'w-full rounded-xl bg-[#fff] border border-transparent focus:border-[#0063e6] outline-none px-4 py-3 text-base transition-colors';
@@ -37,6 +38,7 @@ export default function Orientation() {
           interest: profile,
           page: '/',
           website: honey,
+          ...(readAttribution() ?? {}),
         }),
       });
       const data = await res.json().catch(() => ({}));

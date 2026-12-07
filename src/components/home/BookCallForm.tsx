@@ -5,6 +5,7 @@ import { metaTrack } from '@/lib/metaPixel';
 import { ArrowUpRight, CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
 import { BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS } from '@/lib/booking';
 import { calendlyUrl, isCalendlyScheduled } from '@/lib/calendly';
+import { readAttribution } from '@/lib/attribution';
 
 const inputClass =
   'w-full bg-transparent border-b border-white/20 focus:border-[var(--signal)] outline-none py-3 text-lg transition-colors placeholder:text-white/25';
@@ -96,6 +97,8 @@ export default function BookCallForm({
           message: pack ? `Interés: ${pack}${message.trim() ? `\n${message.trim()}` : ''}` : message,
           answers: { needs, budget, timeline },
           marketing,
+          // De dónde viene y desde qué página lo pide (para saber qué canal trae solicitudes)
+          ...(readAttribution() ?? {}),
         }),
       });
       const data = await res.json().catch(() => ({}));

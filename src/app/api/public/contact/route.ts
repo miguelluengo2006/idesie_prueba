@@ -17,6 +17,16 @@ const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
 
+/** De dónde viene la solicitud (ver src/lib/attribution.ts): dominio de llegada, página de entrada y página del formulario. */
+const PATH_RE = /^\/[\w\-/.]{0,119}$/;
+function sanitizeOrigin(input: any): { referrer: string; landing: string; page: string } | null {
+  if (!input || typeof input !== 'object') return null;
+  const referrer = typeof input.referrer === 'string' && /^[a-z0-9.-]{0,100}$/i.test(input.referrer) ? input.referrer.toLowerCase() : '';
+  const landing = typeof input.landing === 'string' && PATH_RE.test(input.landing) ? input.landing : '';
+  const page = typeof input.page === 'string' && PATH_RE.test(input.page) ? input.page : '';
+  return referrer || landing || page ? { referrer, landing, page } : null;
+}
+
 /** Ad attribution captured by the landing: keep only known keys, short strings. */
 function sanitizeUtm(input: any): Record<string, string> | null {
   if (!input || typeof input !== 'object') return null;
@@ -145,7 +155,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Las reservas no están disponibles todavía' }, { status: 503 });
     }
 
-    const utm = source === 'landing' ? sanitizeUtm(body.utm) : null;
+    // Datos del anuncio y origen de la visita: los manda cualquier formulario de la web
+    const utm = sanitizeUtm(body.utm) || sanitizeUtm(body.origin?.utm);
+    const origin = sanitizeOrigin(body.origin);
 
     const answersValue =
           answers ??
@@ -156,6 +168,10 @@ export async function POST(req: NextRequest) {
                 ...(utm ? { utm } : {}),
               }
             : null);
+    const fullAnswers =
+      utm || origin
+        ? { ...((answersValue as any) || {}), ...(utm && !(answersValue as any)?.utm ? { utm } : {}), ...(origin ? { origin } : {}) }
+        : answersValue;
 
     // ¿Ya la tenemos? Misma persona (email o teléfono) con un lead abierto en los últimos 60 días:
     // no se crea otro, se apunta en el que ya hay y vuelve a la cola de hoy. Así no hay duplicados que gestionar.
@@ -190,7 +206,10 @@ export async function POST(req: NextRequest) {
           next_action_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
           // Se conserva la atribución del primer anuncio; si no tenía, se guarda la de ahora
-          ...(answersValue && !prevAnswers.utm && (answersValue as any).utm ? { answers: { ...prevAnswers, utm: (answersValue as any).utm } } : {}),
+          // Se conserva la atribución de la primera vez; si no tenía, se guarda la de ahora
+          ...((utm && !prevAnswers.utm) || (origin && !prevAnswers.origin)
+            ? { answers: { ...prevAnswers, ...(utm && !prevAnswers.utm ? { utm } : {}), ...(origin && !prevAnswers.origin ? { origin } : {}) } }
+            : {}),
         })
         .eq('id', duplicateOf.id);
       insertError = error;
@@ -207,7 +226,7 @@ export async function POST(req: NextRequest) {
           message,
           source,
           kind,
-          answers: answersValue,
+          answers: fullAnswers,
           next_action_at: new Date().toISOString(),
         })
         .select('id')

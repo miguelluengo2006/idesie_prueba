@@ -450,3 +450,20 @@ describe('POST /api/public/contact — la misma persona no se duplica', () => {
     expect(state.inserted.next_action_at).toBeTruthy();
   });
 });
+
+describe('POST /api/public/contact — origen en todos los formularios', () => {
+  it('guarda de dónde viene y desde qué página lo pide, también en «pedir llamada»', async () => {
+    const res = await post({
+      kind: 'call', name: 'Ana', email: 'ana@x.com', phone: '+54 11 5555 6666',
+      answers: { needs: ['Máster BIM'], budget: '', timeline: '' },
+      origin: { referrer: 'l.instagram.com', landing: '/masters/mbim', page: '/masters/mbim' },
+    });
+    expect(res.status).toBe(200);
+    expect(state.inserted.answers).toMatchObject({ needs: ['Máster BIM'], origin: { referrer: 'l.instagram.com', landing: '/masters/mbim', page: '/masters/mbim' } });
+  });
+
+  it('descarta valores raros del origen', async () => {
+    await post({ kind: 'call', name: 'Ana', email: 'ana@x.com', phone: '+34 600 111 222', origin: { referrer: '<script>', landing: 'javascript:x', page: '/ok' } });
+    expect(state.inserted.answers.origin).toEqual({ referrer: '', landing: '', page: '/ok' });
+  });
+});

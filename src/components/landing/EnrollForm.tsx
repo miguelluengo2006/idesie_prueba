@@ -6,6 +6,7 @@ import { ArrowRight, Check, ExternalLink, Loader2, MessageCircle } from 'lucide-
 import { CONTACT } from '@/lib/bim';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
 import { calendlyUrl, isCalendlyScheduled } from '@/lib/calendly';
+import { readAttribution } from '@/lib/attribution';
 import { gaEvent } from '@/lib/googleAnalytics';
 
 export const PROGRAMS = {
@@ -116,6 +117,7 @@ export default function EnrollForm() {
           page: '/landing',
           message: `Inscripción desde la landing: ${p.interest}.`,
           utm: readUtm(),
+          origin: readAttribution()?.origin,
           website: honey,
           ...metaMatchData(),
         }),

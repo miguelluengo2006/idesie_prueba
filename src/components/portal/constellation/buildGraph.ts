@@ -5,6 +5,7 @@
 import type { Lead } from '@/app/portal/leads/context';
 import type { Cohort } from '@/lib/admissions';
 import { phoneCountry } from '@/lib/leadActions';
+import { originLabel } from '@/lib/attribution';
 import { contactKeys, leadInterest } from '@/components/portal/leadMeta';
 
 export type GroupBy = 'country' | 'program' | 'origin' | 'cohort';
@@ -81,6 +82,7 @@ function groupOf(l: Lead, by: GroupBy, cohorts: Map<string, string>): string {
     case 'origin': {
       const campaign = l.answers?.utm?.utm_campaign;
       if (campaign) return CAMPAIGNS[campaign] || `Meta · campaña …${campaign.slice(-4)}`;
+      if (l.answers?.origin || l.answers?.utm) return originLabel({ referrer: l.answers?.origin?.referrer, utm: l.answers?.utm });
       if (l.source === 'facebook') return 'Formulario de Facebook';
       if (l.source === 'manual') return 'Añadido a mano';
       if (l.source === 'landing') return 'Landing (sin anuncio)';
