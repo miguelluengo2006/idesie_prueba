@@ -13,7 +13,7 @@ import { CONTACT, PROFILES } from '@/lib/bim';
 /**
  * Menú de la web: exactamente el de la propuesta de la home (`contenido /2026`).
  * Barra superior: Tienda, Contacto, Talento IDESIE, Empresas, Consultoría BIM, Campus Virtual.
- * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Simulador Profesional · Certificación.
+ * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Certificación · Conoce IDESIE.
  */
 
 interface NavLink {
@@ -50,8 +50,8 @@ const PERFILES_ITINERARIOS = PROFILES.filter((p) => !p.certifiable).map(profileL
 const NAV_PLAIN: NavLink[] = [
   { href: '/microcredenciales', label: 'Microcredenciales' },
   { href: '/perfiles', label: 'Perfiles Profesionales' },
-  { href: '/simulador', label: 'Simulador Profesional' },
   { href: '/certificacion', label: 'Certificación' },
+  { href: '/conoce-idesie', label: 'Conoce IDESIE' },
 ];
 
 const PANEL_BUTTONS: NavLink[] = [

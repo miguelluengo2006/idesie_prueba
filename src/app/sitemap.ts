@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { PROFILES } from '@/lib/bim';
 import { MASTER_SLUGS } from '@/lib/masters';
+import { CONOCE_BASE, CONOCE_SECTIONS } from '@/lib/conoce';
 import { SEED_PRODUCTS } from '@/lib/shop';
 import { SITE_URL } from '@/lib/seo';
 
@@ -32,6 +33,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry('/metodologia', 0.7),
     entry('/profesores', 0.7),
     entry('/empresas', 0.7),
+    entry(CONOCE_BASE, 0.7),
+    ...CONOCE_SECTIONS.map((s) => entry(s.href, 0.6)),
     entry('/contacto', 0.6),
     ...['aviso-legal', 'privacidad', 'cookies', 'terminos'].map((s) => entry(`/${s}`, 0.2, 'yearly')),
   ];
