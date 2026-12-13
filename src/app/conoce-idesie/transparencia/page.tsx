@@ -70,7 +70,6 @@ const ACTIVITIES: [string, string][] = [
 ];
 
 const RESULTS: [string, string][] = [
-  ['Alumnos formados', 'Más de 3.600'],
   ['Inserción laboral', '100 % (promoción de octubre de 2025)'],
   ['Continuidad tras las prácticas', 'El 100 % del alumnado sigue en la empresa de sus prácticas finales'],
   ['Destino profesional (promoción 2024)', '40 % ingenierías, 30 % consultoras, 20 % consultoras BIM, 10 % otros sectores'],
@@ -189,8 +188,8 @@ export default function TransparenciaPage() {
               <H3>Quiénes somos</H3>
               <p className="text-[#0d1522]/80 leading-relaxed mt-4">
                 IDESIE Business &amp; Tech School es una escuela de negocios y tecnología constituida en Madrid en 2011 y especializada en la
-                formación de arquitectos e ingenieros del sector AEC (arquitectura, ingeniería y construcción). Desde entonces ha formado a
-                más de 3.600 alumnos y colabora con unas 50 empresas del sector.
+                formación de arquitectos e ingenieros del sector AEC (arquitectura, ingeniería y construcción). Colabora con unas 50 empresas
+                del sector.
               </p>
 
               <H3>Funciones y áreas de actividad</H3>
