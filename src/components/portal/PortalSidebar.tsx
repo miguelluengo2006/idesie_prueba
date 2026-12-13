@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Briefcase,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
@@ -67,6 +68,10 @@ const AGENCY_GROUPS: NavGroup[] = [
       { label: 'Contactos', href: '/portal/contacts', icon: Users },
       { label: 'Campañas', href: '/portal/campaigns', icon: Megaphone },
     ],
+  },
+  {
+    label: 'Alumni',
+    items: [{ label: 'Bolsa de empleo', href: '/portal/jobs', icon: Briefcase }],
   },
   {
     label: 'Tienda',

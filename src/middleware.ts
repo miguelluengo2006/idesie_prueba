@@ -1,8 +1,18 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { GATE_COOKIE, gateEnabled, isGated, verifyGate } from '@/lib/crmGate';
+import { JOB_BOARD_PATH, OFFERS_PATH, SESSION_COOKIE } from '@/lib/jobBoard';
 
 /** El CRM no existe para quien no entre por el enlace secreto: 404 y sin indexar. */
 export async function middleware(req: NextRequest) {
+  // Zona privada de la bolsa de empleo: sin cookie de sesión, de vuelta al acceso sin cargar la página.
+  // (La validez de la sesión la comprueba cada página contra la base de datos.)
+  if (req.nextUrl.pathname.startsWith(OFFERS_PATH)) {
+    if (!req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.redirect(new URL(JOB_BOARD_PATH, req.url), 307);
+    const res = NextResponse.next();
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    res.headers.set('Cache-Control', 'private, no-store');
+    return res;
+  }
   if (!gateEnabled() || !isGated(req.nextUrl.pathname)) return NextResponse.next();
 
   if (await verifyGate(req.cookies.get(GATE_COOKIE)?.value)) {
@@ -18,5 +28,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/auth/:path*', '/portal/:path*', '/api/auth-config', '/api/auth/login', '/api/auth/passkey/:path*'],
+  matcher: ['/alumni/bolsa-de-empleo/ofertas/:path*', '/auth/:path*', '/portal/:path*', '/api/auth-config', '/api/auth/login', '/api/auth/passkey/:path*'],
 };

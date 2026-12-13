@@ -3,7 +3,10 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import JobBoardLogin from '@/components/home/JobBoardLogin';
+import { redirect } from 'next/navigation';
 import { CONTACT } from '@/lib/bim';
+import { OFFERS_PATH } from '@/lib/jobBoard';
+import { currentMember } from '@/lib/jobBoardServer';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/alumni/bolsa-de-empleo' },
@@ -16,7 +19,9 @@ export const metadata: Metadata = {
 const OFFER_HREF = `mailto:${CONTACT.email}?subject=${encodeURIComponent('Oferta de empleo para la bolsa de IDESIE')}`;
 
 /** Acceso a la bolsa de empleo: mensaje de marca a la izquierda y formulario de entrada a la derecha. */
-export default function BolsaDeEmpleoPage() {
+export default async function BolsaDeEmpleoPage() {
+  // Con sesión abierta no hace falta volver a entrar
+  if (await currentMember()) redirect(OFFERS_PATH);
   return (
     <div className="home-root min-h-svh flex flex-col lg:flex-row bg-[#e9f0fc]">
       <section className="field-navy lg:w-1/2 px-6 sm:px-12 lg:px-16 py-10 lg:py-14 flex flex-col justify-between gap-12">
@@ -46,7 +51,7 @@ export default function BolsaDeEmpleoPage() {
       <section className="lg:w-1/2 flex items-center justify-center px-6 py-12 lg:py-14">
         <div className="w-full max-w-md">
           <h2 className="font-kinetic font-bold text-3xl text-[#0a1f44]">Accede a la bolsa de empleo</h2>
-          <p className="text-[#0d1522]/70 mt-2">Usa el usuario y la contraseña de tu Campus Virtual.</p>
+          <p className="text-[#0d1522]/70 mt-2">Sin contraseñas: escribe tu email y te enviamos un enlace para entrar.</p>
           <JobBoardLogin />
           <div className="border-t border-[#0a1f44]/12 mt-8 pt-6">
             <p className="font-semibold text-[#0a1f44]">¿Eres una empresa?</p>
