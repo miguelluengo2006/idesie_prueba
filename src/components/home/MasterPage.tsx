@@ -13,12 +13,15 @@ import AiLab from './AiLab';
 import { AiProof, Endorsements, Faculty, Legacy, Profile, RealProject } from './MasterSections';
 import { PHOTOS } from '@/lib/content';
 import { MASTERS, MASTER_SLUGS, type Master } from '@/lib/masters';
+import { GUIDES_EDITION, guidesForMaster } from '@/lib/guides';
+import TeachingGuides from './TeachingGuides';
 
 /** Página de un máster: portada, cifras, ritmo de la semana, recorrido, IA, salida, admisión y cierre. Campos planos a todo el ancho. */
 export default function MasterPage({ master }: { master: Master }) {
   const others = MASTER_SLUGS.filter((s) => s !== master.slug).map((s) => MASTERS[s]);
   const online = master.mode === 'Online';
   const x = master.extras ?? {};
+  const guides = guidesForMaster(master.slug);
 
   const ai = x.aiProof ? (
     <AiProof data={x.aiProof} />
@@ -193,6 +196,25 @@ export default function MasterPage({ master }: { master: Master }) {
       </Section>
 
       {!x.aiProof && certification}
+
+      {guides.length > 0 && (
+        <Section field="tint" id="guias-docentes" labelledBy="guias-title" className="!py-16 md:!py-24">
+          <div className="grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-16 items-start">
+            <Reveal>
+              <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[var(--signal)]">{GUIDES_EDITION}</p>
+              <h2 id="guias-title" className="font-kinetic font-bold text-3xl md:text-5xl leading-[1.12] mt-4">
+                Guías docentes
+              </h2>
+              <p className="text-lg text-white/60 leading-relaxed mt-5">
+                Temario, profesorado, resultados de aprendizaje y evaluación de cada módulo, tal y como se imparten en esta convocatoria.
+              </p>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <TeachingGuides guides={guides} />
+            </Reveal>
+          </div>
+        </Section>
+      )}
 
       <Section field="white" id="admision" labelledBy="admision-title">
         <div className="grid lg:grid-cols-[0.9fr_1.2fr] gap-12 lg:gap-16 items-start">

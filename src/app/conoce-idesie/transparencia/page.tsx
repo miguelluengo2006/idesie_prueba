@@ -3,6 +3,8 @@ import { ArrowUpRight, Download, FileText, Mail, MapPin, Phone } from 'lucide-re
 import ConoceShell, { conoceMetadata } from '@/components/conoce/ConoceShell';
 import { CONTACT, PROFILES, formatEuro } from '@/lib/bim';
 import { TRANSPARENCY_DOCS } from '@/lib/conoce';
+import { GUIDES_EDITION, guidesByProgram } from '@/lib/guides';
+import TeachingGuides from '@/components/home/TeachingGuides';
 
 const PATH = '/conoce-idesie/transparencia';
 const UPDATED = '27/11/2026';
@@ -339,6 +341,19 @@ export default function TransparenciaPage() {
                   <Link href="/certificacion" className="link-inline">idesie.com/certificacion</Link>
                 </li>
               </ul>
+
+              <H3>Guías docentes</H3>
+              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
+                Temario, profesorado, resultados de aprendizaje y sistema de evaluación de cada módulo ({GUIDES_EDITION}).
+              </p>
+              <div className="mt-5 space-y-6">
+                {guidesByProgram().map((g) => (
+                  <div key={g.program}>
+                    <p className="text-sm font-semibold text-[#0a1f44] mb-2.5">{g.program}</p>
+                    <TeachingGuides guides={g.guides} />
+                  </div>
+                ))}
+              </div>
 
               <H3>Quejas y reclamaciones</H3>
               <p className="text-[#0d1522]/80 leading-relaxed mt-4">
