@@ -9,12 +9,13 @@ import { BookCallButton } from '@/components/home/BookCall';
 import CartLink from '@/components/shop/CartLink';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { CONTACT, PROFILES } from '@/lib/bim';
+import { CONOCE_SECTIONS } from '@/lib/conoce';
 
 /**
  * Menú de la web: exactamente el de la propuesta de la home (`contenido /2026`).
  * Barra superior: Tienda, Alumni, Talento IDESIE, Empresas, Consultoría BIM, Campus Virtual.
- * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Simulador Profesional · Certificación ·
- * Conoce IDESIE (desplegable con Metodología, Profesores, BIM con IA y Contacto).
+ * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Certificación ·
+ * Conoce IDESIE (desplegable con sus apartados y Contacto).
  */
 
 interface NavLink {
@@ -51,16 +52,10 @@ const PERFILES_ITINERARIOS = PROFILES.filter((p) => !p.certifiable).map(profileL
 const NAV_PLAIN: NavLink[] = [
   { href: '/microcredenciales', label: 'Microcredenciales' },
   { href: '/perfiles', label: 'Perfiles Profesionales' },
-  { href: '/simulador', label: 'Simulador Profesional' },
   { href: '/certificacion', label: 'Certificación' },
 ];
 
-const CONOCE: NavLink[] = [
-  { href: '/metodologia', label: 'Metodología' },
-  { href: '/profesores', label: 'Profesores' },
-  { href: '/ia-bim', label: 'BIM con IA' },
-  { href: '/contacto', label: 'Contacto' },
-];
+const CONOCE: NavLink[] = [...CONOCE_SECTIONS.map(({ href, label }) => ({ href, label })), { href: '/contacto', label: 'Contacto' }];
 
 const PANEL_BUTTONS: NavLink[] = [
   { href: '/certificacion', label: 'Certificación Universitaria' },
@@ -336,7 +331,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                     className="absolute right-0 top-full pt-3"
                     style={{ color: INK }}
                   >
-                    <div className="w-64 bg-[#fff] rounded-2xl p-5 shadow-[0_30px_60px_-30px_rgba(10,31,68,0.5)] ring-1 ring-[#0a1f44]/8">
+                    <div className="w-72 bg-[#fff] rounded-2xl p-5 shadow-[0_30px_60px_-30px_rgba(10,31,68,0.5)] ring-1 ring-[#0a1f44]/8">
                       <LinkList links={CONOCE} onNavigate={closeAll} />
                     </div>
                   </motion.div>

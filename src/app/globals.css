@@ -1534,3 +1534,20 @@ select {
   .marquee-track { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
   .marquee-dup { display: none; }
 }
+
+/* Enlace dentro de un texto: subrayado discreto que se refuerza al pasar por encima */
+.link-inline {
+  color: #0052cc;
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 82, 204, 0.35);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s ease;
+}
+.link-inline:hover {
+  text-decoration-color: currentColor;
+}
+.field-navy .link-inline {
+  color: #7db4ff;
+  text-decoration-color: rgba(125, 180, 255, 0.4);
+}

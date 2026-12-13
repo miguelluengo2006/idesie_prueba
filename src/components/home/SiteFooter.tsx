@@ -35,6 +35,7 @@ export default function SiteFooter({ className = '' }: { className?: string }) {
               <li><Link href="/metodologia" className={link}>Metodología</Link></li>
               <li><Link href="/profesores" className={link}>Profesores</Link></li>
               <li><Link href="/alumni" className={link}>Alumni</Link></li>
+              <li><Link href="/conoce-idesie" className={link}>Conoce IDESIE</Link></li>
               <li><Link href="/certificacion" className={link}>Certificación</Link></li>
               <li><Link href="/empresas" className={link}>Empresas y consultoría</Link></li>
               <li><Link href="/contacto" className={link}>Contacto</Link></li>
@@ -47,6 +48,7 @@ export default function SiteFooter({ className = '' }: { className?: string }) {
               {LEGAL_LINKS.map((l) => (
                 <li key={l.href}><Link href={l.href} className={link}>{l.label}</Link></li>
               ))}
+              <li><Link href="/conoce-idesie/transparencia" className={link}>Portal de transparencia</Link></li>
               <li><CookieSettingsLink className={`${link} cursor-pointer text-left`} /></li>
             </ul>
           </nav>
