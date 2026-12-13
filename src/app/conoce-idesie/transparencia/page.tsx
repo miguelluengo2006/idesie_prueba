@@ -35,7 +35,6 @@ const IDENTITY: [string, React.ReactNode][] = [
   ],
   ['Inscripción registral', 'Registro Mercantil de Madrid, Tomo 28534, Libro 0, Folio 206, Sección 8.ª, Hoja M-513703, Inscripción 1.ª, de 22/02/2011'],
   ['Forma jurídica', 'Sociedad de responsabilidad limitada'],
-  ['Capital social', '3.500 €, íntegramente desembolsado'],
   [
     'Objeto social',
     'La organización, gestión, promoción y coordinación de cursos de postgrado, masters y otros procesos conducentes a la obtención de doctorados y otras titulaciones; la gestión de los procedimientos académicos y administrativos de dichos títulos, su difusión nacional e internacional, el fomento de la formación y capacitación profesional y la facilitación de prácticas profesionales.',
