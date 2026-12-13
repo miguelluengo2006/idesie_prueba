@@ -1,10 +1,8 @@
 import Link from 'next/link';
 import { ArrowUpRight, Download, FileText, Mail, MapPin, Phone } from 'lucide-react';
 import ConoceShell, { conoceMetadata } from '@/components/conoce/ConoceShell';
-import { CONTACT, PROFILES, formatEuro } from '@/lib/bim';
+import { CONTACT } from '@/lib/bim';
 import { TRANSPARENCY_DOCS } from '@/lib/conoce';
-import { GUIDE_BOOKS } from '@/lib/guides';
-import TeachingGuides from '@/components/home/TeachingGuides';
 
 const PATH = '/conoce-idesie/transparencia';
 const UPDATED = '27/11/2026';
@@ -12,7 +10,7 @@ const UPDATED = '27/11/2026';
 export const metadata = conoceMetadata(
   PATH,
   'Portal de transparencia de IDESIE',
-  'Información institucional, organizativa y para el alumnado de IDESIE Business School, S.L.: datos registrales, estatutos, órganos de gobierno, resultados y hoja de reclamaciones.',
+  'Información institucional y organizativa de IDESIE Business School, S.L.: datos registrales, estatutos, órganos de gobierno, resultados y hoja de reclamaciones.',
 );
 
 const DOCS = [
@@ -23,8 +21,7 @@ const DOCS = [
 const INDEX = [
   { id: 'institucional', label: '1. Información institucional' },
   { id: 'organizativa', label: '2. Información organizativa' },
-  { id: 'alumnado', label: '3. Información al alumnado' },
-  { id: 'solicitud', label: '4. Solicitud de información' },
+  { id: 'solicitud', label: '3. Solicitud de información' },
 ];
 
 const IDENTITY: [string, React.ReactNode][] = [
@@ -92,7 +89,6 @@ const LAWS = [
   { href: 'https://www.boe.es/buscar/act.php?id=BOE-A-2017-7769', label: 'Real Decreto 694/2017, de 3 de julio, por el que se desarrolla la Ley 30/2015' },
 ];
 
-const CERT_PROFILES = PROFILES.filter((p) => p.certifiable);
 
 function DataTable({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -294,88 +290,8 @@ export default function TransparenciaPage() {
             </Block>
 
             <Block
-              id="alumnado"
-              title="3. Información al alumnado"
-              intro="Información para que futuros alumnos y empresas conozcan, antes de matricularse o contratar, las condiciones de la formación."
-            >
-              <div className="mt-8 overflow-x-auto rounded-2xl bg-[#eef3fc]">
-                <table className="w-full min-w-[36rem] text-sm text-left">
-                  <caption className="sr-only">Perfiles profesionales certificables: contenido, créditos, precio y experiencia recomendada</caption>
-                  <thead className="text-[#0a1f44]">
-                    <tr className="border-b border-[#0a1f44]/10">
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Programa</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Contenido</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold text-right">ECTS</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold text-right">Precio</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Experiencia recomendada</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#0a1f44]/8 text-[#0d1522]/80">
-                    {CERT_PROFILES.map((p) => (
-                      <tr key={p.code}>
-                        <th scope="row" className="px-5 py-3.5 font-semibold text-[#0a1f44]">
-                          <Link href={`/perfiles/${p.code.toLowerCase()}`} className="hover:text-[#0052cc]">
-                            {p.name}
-                          </Link>
-                        </th>
-                        <td className="px-5 py-3.5">{p.count} microcredenciales</td>
-                        <td className="px-5 py-3.5 text-right tabular-nums">{p.ects}</td>
-                        <td className="px-5 py-3.5 text-right tabular-nums font-semibold text-[#0a1f44]">{formatEuro(p.price)}</td>
-                        <td className="px-5 py-3.5">{p.experience}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <ul className="mt-6 space-y-3 text-sm text-[#0d1522]/80 leading-relaxed list-disc pl-5 marker:text-[#0063e6]">
-                <li>
-                  Catálogo completo de másteres y microcredenciales:{' '}
-                  <Link href="/masters" className="link-inline">idesie.com/masters</Link>
-                </li>
-                <li>
-                  Condiciones de matrícula, pago, desistimiento y devolución:{' '}
-                  <Link href="/terminos" className="link-inline">Términos y condiciones</Link>
-                </li>
-                <li>
-                  Sistema de certificación y verificación de certificados:{' '}
-                  <Link href="/certificacion" className="link-inline">idesie.com/certificacion</Link>
-                </li>
-              </ul>
-
-              <H3>Guías docentes</H3>
-              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Temario, equipo docente, resultados de aprendizaje y sistema de evaluación de cada asignatura, reunidos en un único
-                documento por máster.
-              </p>
-              <div className="mt-5 space-y-4">
-                {GUIDE_BOOKS.map((b) => (
-                  <div key={b.href}>
-                    <p className="text-sm text-[#0d1522]/65 mb-2">
-                      {b.program} · {b.modality} · {b.edition}
-                    </p>
-                    <TeachingGuides book={b} />
-                  </div>
-                ))}
-              </div>
-
-              <H3>Quejas y reclamaciones</H3>
-              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Existen hojas de reclamaciones a disposición del alumnado en la sede de Calle San Aquilino, 13, 28029 Madrid. También puede
-                descargarse el modelo oficial de hoja de reclamaciones de la Comunidad de Madrid o dirigir la reclamación por escrito a{' '}
-                <a href={`mailto:${CONTACT.email}`} className="link-inline">{CONTACT.email}</a>. Más información en el{' '}
-                <a href="https://www.comunidad.madrid/consumo/presentar-reclamacion-consumo" target="_blank" rel="noopener noreferrer" className="link-inline">
-                  Portal del Consumidor de la Comunidad de Madrid
-                </a>
-                .
-              </p>
-              <div className="mt-4 max-w-md">
-                <DocLink href={TRANSPARENCY_DOCS.reclamaciones} title="Modelo oficial de hoja de reclamaciones de la Comunidad de Madrid" meta="PDF · 810 KB" />
-              </div>
-            </Block>
-
-            <Block
               id="solicitud"
-              title="4. Solicitud de información"
+              title="3. Solicitud de información"
               intro="Si desea solicitar información adicional sobre los contenidos de este portal, puede dirigirse a IDESIE por cualquiera de estas vías:"
             >
               <ul className="grid sm:grid-cols-3 gap-3 mt-6">

@@ -28,7 +28,7 @@ const CARDS: Record<string, { icon: typeof Compass; text: string }> = {
   },
   '/conoce-idesie/transparencia': {
     icon: FileText,
-    text: 'Información institucional, organizativa y de interés para el alumnado, conforme a la normativa de transparencia.',
+    text: 'Información institucional y organizativa de la entidad, conforme a la normativa de transparencia.',
   },
   '/conoce-idesie/ia': {
     icon: Sparkles,
