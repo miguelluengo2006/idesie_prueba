@@ -34,6 +34,7 @@ export default function SiteFooter({ className = '' }: { className?: string }) {
               <li><Link href="/ia-bim" className={link}>BIM con IA</Link></li>
               <li><Link href="/metodologia" className={link}>Metodología</Link></li>
               <li><Link href="/profesores" className={link}>Profesores</Link></li>
+              <li><Link href="/alumni" className={link}>Alumni</Link></li>
               <li><Link href="/certificacion" className={link}>Certificación</Link></li>
               <li><Link href="/empresas" className={link}>Empresas y consultoría</Link></li>
               <li><Link href="/contacto" className={link}>Contacto</Link></li>

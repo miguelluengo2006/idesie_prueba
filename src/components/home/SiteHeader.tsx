@@ -12,8 +12,9 @@ import { CONTACT, PROFILES } from '@/lib/bim';
 
 /**
  * Menú de la web: exactamente el de la propuesta de la home (`contenido /2026`).
- * Barra superior: Tienda, Contacto, Talento IDESIE, Empresas, Consultoría BIM, Campus Virtual.
- * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Simulador Profesional · Certificación.
+ * Barra superior: Tienda, Alumni, Talento IDESIE, Empresas, Consultoría BIM, Campus Virtual.
+ * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Simulador Profesional · Certificación ·
+ * Conoce IDESIE (desplegable con Metodología, Profesores, BIM con IA y Contacto).
  */
 
 interface NavLink {
@@ -24,7 +25,7 @@ interface NavLink {
 
 const ACCESOS: NavLink[] = [
   { href: '/tienda', label: 'Tienda' },
-  { href: '/contacto', label: 'Contacto' },
+  { href: '/alumni', label: 'Alumni' },
   { href: '/empresas', label: 'Talento IDESIE' },
   { href: '/#empresas', label: 'Empresas' },
   { href: '/#empresas', label: 'Consultoría BIM' },
@@ -52,6 +53,13 @@ const NAV_PLAIN: NavLink[] = [
   { href: '/perfiles', label: 'Perfiles Profesionales' },
   { href: '/simulador', label: 'Simulador Profesional' },
   { href: '/certificacion', label: 'Certificación' },
+];
+
+const CONOCE: NavLink[] = [
+  { href: '/metodologia', label: 'Metodología' },
+  { href: '/profesores', label: 'Profesores' },
+  { href: '/ia-bim', label: 'BIM con IA' },
+  { href: '/contacto', label: 'Contacto' },
 ];
 
 const PANEL_BUTTONS: NavLink[] = [
@@ -174,6 +182,8 @@ function AccessLink({ link, className }: { link: NavLink; className: string }) {
 export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [programasOpen, setProgramasOpen] = useState(false);
+  const [conoceOpen, setConoceOpen] = useState(false);
+  const [mobileConoce, setMobileConoce] = useState(false);
   const [mobileProgramas, setMobileProgramas] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -182,9 +192,10 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 
   const closeAll = useCallback(() => {
     setProgramasOpen(false);
+    setConoceOpen(false);
     setMobileOpen(false);
   }, []);
-  useEscapeKey(programasOpen || mobileOpen, closeAll);
+  useEscapeKey(programasOpen || conoceOpen || mobileOpen, closeAll);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -194,13 +205,16 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (!programasOpen) return;
+    if (!programasOpen && !conoceOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setProgramasOpen(false);
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setProgramasOpen(false);
+        setConoceOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [programasOpen]);
+  }, [programasOpen, conoceOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -216,15 +230,24 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   };
   const scheduleClose = () => {
     cancelClose();
-    closeTimer.current = setTimeout(() => setProgramasOpen(false), 140);
+    closeTimer.current = setTimeout(() => {
+      setProgramasOpen(false);
+      setConoceOpen(false);
+    }, 140);
   };
   const hoverOpen = () => {
     cancelClose();
+    setConoceOpen(false);
     setProgramasOpen(true);
+  };
+  const hoverConoce = () => {
+    cancelClose();
+    setProgramasOpen(false);
+    setConoceOpen(true);
   };
 
   // Transparente solo sobre el carrusel de la home, sin menús abiertos y arriba del todo.
-  const transparent = overlay && !scrolled && !programasOpen && !mobileOpen;
+  const transparent = overlay && !scrolled && !programasOpen && !conoceOpen && !mobileOpen;
   const textColor = transparent ? '#ffffff' : INK;
   const navLink =
     'relative inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-[13px] font-semibold uppercase tracking-[0.06em] rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0063e6]';
@@ -255,7 +278,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
         style={{
           background: transparent ? 'transparent' : '#ffffff',
           color: textColor,
-          boxShadow: !transparent && (scrolled || programasOpen) ? '0 10px 30px -18px rgba(10,31,68,0.35)' : 'none',
+          boxShadow: !transparent && (scrolled || programasOpen || conoceOpen) ? '0 10px 30px -18px rgba(10,31,68,0.35)' : 'none',
         }}
       >
         <div className="mx-auto max-w-[1320px] px-[clamp(20px,5vw,72px)] h-16 md:h-20 flex items-center justify-between gap-4">
@@ -263,7 +286,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
             <IdesieLogo tone={transparent ? 'white' : 'blue'} className="h-9 md:h-11" priority />
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Principal">
+          <nav className="hidden xl:flex items-center gap-1" aria-label="Principal">
             <button
               type="button"
               aria-expanded={programasOpen}
@@ -277,13 +300,52 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${programasOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             {NAV_PLAIN.map((l) => (
-              <Link key={l.href} href={l.href} onMouseEnter={() => setProgramasOpen(false)} className={`${navLink} hover:opacity-70`}>
+              <Link
+                key={l.href}
+                href={l.href}
+                onMouseEnter={() => {
+                  setProgramasOpen(false);
+                  setConoceOpen(false);
+                }}
+                className={`${navLink} hover:opacity-70`}
+              >
                 {l.label}
               </Link>
             ))}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={conoceOpen}
+                aria-controls="menu-conoce"
+                onMouseEnter={hoverConoce}
+                onFocus={hoverConoce}
+                onClick={() => setConoceOpen((v) => !v)}
+                className={`${navLink} cursor-pointer ${conoceOpen ? 'text-[#0052cc]' : 'hover:opacity-70'}`}
+              >
+                Conoce IDESIE
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${conoceOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              <AnimatePresence>
+                {conoceOpen && (
+                  <motion.div
+                    id="menu-conoce"
+                    initial={{ opacity: 0, y: reduce ? 0 : -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: reduce ? 0 : -6, transition: { duration: reduce ? 0 : 0.14 } }}
+                    transition={{ duration: dur, ease: EASE }}
+                    className="absolute right-0 top-full pt-3"
+                    style={{ color: INK }}
+                  >
+                    <div className="w-64 bg-[#fff] rounded-2xl p-5 shadow-[0_30px_60px_-30px_rgba(10,31,68,0.5)] ring-1 ring-[#0a1f44]/8">
+                      <LinkList links={CONOCE} onNavigate={closeAll} />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </nav>
 
-          <div className="flex items-center gap-1 lg:gap-2">
+          <div className="flex items-center gap-1 xl:gap-2">
             <CartLink />
             <button
               type="button"
@@ -291,7 +353,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               aria-expanded={mobileOpen}
               aria-controls="menu-movil"
               onClick={() => setMobileOpen((v) => !v)}
-              className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-full cursor-pointer"
+              className="xl:hidden w-11 h-11 inline-flex items-center justify-center rounded-full cursor-pointer"
             >
               {mobileOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
             </button>
@@ -307,7 +369,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: reduce ? 0 : -6, transition: { duration: reduce ? 0 : 0.14 } }}
               transition={{ duration: dur, ease: EASE }}
-              className="hidden lg:block absolute inset-x-0 top-full"
+              className="hidden xl:block absolute inset-x-0 top-full"
               style={{ color: INK }}
             >
               <div className="mx-auto max-w-[1320px] px-[clamp(20px,5vw,72px)]">
@@ -330,7 +392,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.14 } }}
             transition={{ duration: dur, ease: EASE }}
-            className="lg:hidden bg-[#fff] overflow-y-auto h-[calc(100svh-4rem)] px-[clamp(20px,5vw,72px)] pb-10"
+            className="xl:hidden bg-[#fff] overflow-y-auto h-[calc(100svh-4rem)] px-[clamp(20px,5vw,72px)] pb-10"
             style={{ color: INK }}
           >
             <div className="pt-6 pb-4">
@@ -372,6 +434,23 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                     </Link>
                   </li>
                 ))}
+                <li className="border-b border-[#0a1f44]/12">
+                  <button
+                    type="button"
+                    aria-expanded={mobileConoce}
+                    aria-controls="movil-conoce"
+                    onClick={() => setMobileConoce((v) => !v)}
+                    className={`w-full ${drawerRow} cursor-pointer`}
+                  >
+                    Conoce IDESIE
+                    <ChevronDown className={`w-5 h-5 transition-transform duration-200 ${mobileConoce ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </button>
+                  {mobileConoce && (
+                    <div id="movil-conoce" className="pb-5">
+                      <LinkList links={CONOCE} onNavigate={closeAll} />
+                    </div>
+                  )}
+                </li>
               </ul>
 
               <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1">

@@ -31,6 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry('/ia-bim', 0.8),
     entry('/metodologia', 0.7),
     entry('/profesores', 0.7),
+    entry('/alumni', 0.7),
     entry('/empresas', 0.7),
     entry('/contacto', 0.6),
     ...['aviso-legal', 'privacidad', 'cookies', 'terminos'].map((s) => entry(`/${s}`, 0.2, 'yearly')),

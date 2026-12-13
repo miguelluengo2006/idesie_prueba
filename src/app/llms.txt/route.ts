@@ -41,6 +41,7 @@ export function GET() {
     `- [BIM con IA](${absoluteUrl('/ia-bim')}): inteligencia artificial aplicada al BIM y a la arquitectura.`,
     `- [Metodología Learning by Working](${absoluteUrl('/metodologia')})`,
     `- [Profesorado](${absoluteUrl('/profesores')})`,
+    `- [IDESIE Alumni](${absoluteUrl('/alumni')}): la red de antiguos alumnos.`,
     '',
     '## Empresas y contacto',
     `- [Empresas, talento y consultoría BIM](${absoluteUrl('/empresas')})`,
