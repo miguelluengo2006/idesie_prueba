@@ -21,6 +21,5 @@ export const CONOCE_SECTIONS: ConoceSection[] = [
 
 /** Documentos que se descargan desde el portal de transparencia (están en /public/transparencia). */
 export const TRANSPARENCY_DOCS = {
-  estatutos: '/transparencia/estatutos-sociales-idesie.pdf',
   reclamaciones: '/transparencia/hoja-de-reclamaciones-comunidad-de-madrid.pdf',
 } as const;

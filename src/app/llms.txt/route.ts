@@ -43,7 +43,7 @@ export function GET() {
     `- [Profesorado](${absoluteUrl('/profesores')})`,
     `- [IDESIE Alumni](${absoluteUrl('/alumni')}): la red de antiguos alumnos.`,
     `- [Conoce IDESIE](${absoluteUrl('/conoce-idesie')}): quiénes somos, misión, visión y valores, IA, diversidad y sostenibilidad.`,
-    `- [Portal de transparencia](${absoluteUrl('/conoce-idesie/transparencia')}): datos registrales, estatutos, órganos de gobierno, resultados y hoja de reclamaciones.`,
+    `- [Portal de transparencia](${absoluteUrl('/conoce-idesie/transparencia')}): datos registrales, órganos de gobierno, resultados y hoja de reclamaciones.`,
     '',
     '## Empresas y contacto',
     `- [Empresas, talento y consultoría BIM](${absoluteUrl('/empresas')})`,

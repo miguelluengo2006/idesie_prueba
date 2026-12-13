@@ -10,11 +10,10 @@ const UPDATED = '27/11/2026';
 export const metadata = conoceMetadata(
   PATH,
   'Portal de transparencia de IDESIE',
-  'Información institucional y organizativa de IDESIE Business School, S.L.: datos registrales, estatutos, órganos de gobierno, resultados y hoja de reclamaciones.',
+  'Información institucional y organizativa de IDESIE Business School, S.L.: datos registrales, órganos de gobierno, resultados y hoja de reclamaciones.',
 );
 
 const DOCS = [
-  { href: TRANSPARENCY_DOCS.estatutos, title: 'Estatutos sociales', meta: 'PDF · 18 KB' },
   { href: TRANSPARENCY_DOCS.reclamaciones, title: 'Hoja de reclamaciones (Comunidad de Madrid)', meta: 'PDF · 810 KB' },
 ];
 
@@ -39,7 +38,7 @@ const IDENTITY: [string, React.ReactNode][] = [
   ['Capital social', '3.500 €, íntegramente desembolsado'],
   [
     'Objeto social',
-    'La organización, gestión, promoción y coordinación de cursos de postgrado, masters y otros procesos conducentes a la obtención de doctorados y otras titulaciones; la gestión de los procedimientos académicos y administrativos de dichos títulos, su difusión nacional e internacional, el fomento de la formación y capacitación profesional y la facilitación de prácticas profesionales (artículo 2.º de los Estatutos).',
+    'La organización, gestión, promoción y coordinación de cursos de postgrado, masters y otros procesos conducentes a la obtención de doctorados y otras titulaciones; la gestión de los procedimientos académicos y administrativos de dichos títulos, su difusión nacional e internacional, el fomento de la formación y capacitación profesional y la facilitación de prácticas profesionales.',
   ],
   [
     'Contacto',
@@ -229,13 +228,6 @@ export default function TransparenciaPage() {
                 <li>Norma UNE-EN ISO/IEC 17024, de requisitos para los organismos que certifican personas (aplicada por AECOMI en la certificación de perfiles)</li>
               </ul>
 
-              <H3>Estatutos sociales</H3>
-              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Texto de los Estatutos sociales de IDESIE Business School, S.L. incorporados a la escritura de constitución.
-              </p>
-              <div className="mt-4 max-w-md">
-                <DocLink href={TRANSPARENCY_DOCS.estatutos} title="Estatutos sociales de IDESIE Business School, S.L." meta="PDF · 18 KB" />
-              </div>
             </Block>
 
             <Block id="organizativa" title="2. Información organizativa" intro="Estructura de la entidad, órganos de gobierno y responsables.">
@@ -258,7 +250,7 @@ export default function TransparenciaPage() {
                   ],
                   [
                     'Órgano de administración',
-                    'Administrador único: Marcos Luengo Sánchez. Nombrado por tiempo indefinido en la escritura de constitución (10/02/2011). El cargo no es retribuido (artículo 13.º de los Estatutos).',
+                    'Administrador único: Marcos Luengo Sánchez. Nombrado por tiempo indefinido en la escritura de constitución (10/02/2011). El cargo no es retribuido.',
                   ],
                 ]}
               />
