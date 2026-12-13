@@ -22,7 +22,6 @@ export const metadata: Metadata = {
 };
 
 const STATS = [
-  { value: '3.600+', label: 'profesionales formados' },
   { value: String(FACTS.founded), label: 'formando talento BIM' },
   { value: '1.º', label: 'Máster BIM en España' },
   { value: '24', label: 'países con alumni IDESIE' },
@@ -128,7 +127,7 @@ export default function AlumniPage() {
             </a>
           </div>
 
-          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#fff]/15 rounded-2xl overflow-hidden mt-14 md:mt-20">
+          <dl className="grid grid-cols-3 gap-px bg-[#fff]/15 rounded-2xl overflow-hidden mt-14 md:mt-20">
             {STATS.map((s) => (
               <div key={s.label} className="bg-[#0a1f44]/85 backdrop-blur-sm p-5 md:p-7 flex flex-col-reverse">
                 <dt className="text-sm text-[#c9d9f0] mt-1.5">{s.label}</dt>
@@ -281,7 +280,7 @@ export default function AlumniPage() {
                 <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#fff]/80">¿Aún no eres alumno?</p>
                 <h2 className="font-kinetic font-bold text-2xl md:text-4xl leading-[1.15] mt-4">Tu nombre puede ser la próxima historia.</h2>
                 <p className="text-[#fff]/85 leading-relaxed mt-4 flex-1">
-                  Descubre los másteres y perfiles profesionales con los que más de 3.600 profesionales han impulsado su carrera.
+                  Descubre los másteres y perfiles profesionales con los que nuestros alumni han impulsado su carrera.
                 </p>
                 <Link href="/masters" className="btn bg-[#fff] text-[#0a1f44] hover:bg-[#0a1f44] hover:text-[#fff] px-7 py-3 self-start mt-8">
                   Ver programas
