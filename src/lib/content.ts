@@ -10,7 +10,7 @@ import { MASTER_ECTS, PRICE_PER_ECTS, SIMULATOR_ECTS, TOTAL_MICROS } from './bim
 /** Cifras de la escuela, en un solo sitio para que toda la web diga lo mismo. */
 export const FACTS = {
   /** Confirmado por la dirección (el modelo de servicios decía 2011). */
-  founded: 2012,
+  founded: 2011,
   /** Confirmado por la dirección: más de 3.600 alumnos formados. */
   students: '3.600+',
   placement: '100%',

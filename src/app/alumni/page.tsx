@@ -6,11 +6,12 @@ import Reveal, { SectionHead } from '@/components/home/Reveal';
 import Section from '@/components/home/Section';
 import { SubPageShell } from '@/components/home/SubPage';
 import { CONTACT } from '@/lib/bim';
+import { FACTS } from '@/lib/content';
 import { OG_IMAGES } from '@/lib/seo';
 
 const TITLE = 'IDESIE Alumni: la red de antiguos alumnos';
 const DESCRIPTION =
-  'La comunidad de arquitectos e ingenieros formados en IDESIE desde 2012: ofertas de Talento IDESIE, encuentros, masterclasses y ventajas en nuevos programas.';
+  'La comunidad de arquitectos e ingenieros formados en IDESIE desde 2011: ofertas de Talento IDESIE, encuentros, masterclasses y ventajas en nuevos programas.';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/alumni' },
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 
 const STATS = [
   { value: '3.600+', label: 'profesionales formados' },
-  { value: '2012', label: 'formando talento BIM' },
+  { value: String(FACTS.founded), label: 'formando talento BIM' },
   { value: '1.º', label: 'Máster BIM en España' },
   { value: '24', label: 'países con alumni IDESIE' },
 ];
@@ -112,7 +113,7 @@ export default function AlumniPage() {
             Tu red, no.
           </h1>
           <p className="text-lg md:text-xl text-[#dce8ff] leading-relaxed mt-6 max-w-2xl">
-            La comunidad de arquitectos e ingenieros formados en IDESIE desde 2012. Profesionales que hoy lideran la transformación
+            La comunidad de arquitectos e ingenieros formados en IDESIE desde {FACTS.founded}. Profesionales que hoy lideran la transformación
             digital de la construcción en España y en el mundo.
           </p>
           <div className="flex flex-wrap gap-3 mt-9">
