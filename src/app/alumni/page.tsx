@@ -70,7 +70,7 @@ const STORIES = [
 
 const BENEFITS = [
   { title: '25 % de descuento en nuevos programas', text: 'Másteres, perfiles profesionales y microcredenciales.' },
-  { title: 'Bolsa de empleo Talento IDESIE', text: 'Ofertas de empresas colaboradoras antes que nadie.' },
+  { title: 'Bolsa de empleo Talento IDESIE', text: 'Ofertas de empresas colaboradoras antes que nadie.', href: '/alumni/bolsa-de-empleo', cta: 'Entrar en la bolsa de empleo' },
   { title: 'Masterclasses y sesiones técnicas', text: 'BIM, IA aplicada, Dynamo y Python con profesionales en activo.' },
   { title: 'Encuentros Alumni', text: 'Networking en Madrid y online con antiguos alumnos y empresas.' },
   { title: 'Mentoría a nuevas promociones', text: 'Devuelve a la comunidad lo que aprendiste.' },
@@ -122,6 +122,10 @@ export default function AlumniPage() {
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </span>
             </a>
+            <Link href="/alumni/bolsa-de-empleo" className="btn btn-ghost">
+              <Briefcase className="w-4 h-4" aria-hidden="true" />
+              Bolsa de empleo
+            </Link>
             <a href="#programas" className="btn btn-ghost">
               Quiero ser alumno
             </a>
@@ -223,6 +227,11 @@ export default function AlumniPage() {
                 <div>
                   <p className="font-kinetic font-semibold text-lg md:text-xl">{b.title}</p>
                   <p className="text-sm text-[#c9d9f0] mt-1.5">{b.text}</p>
+                  {'href' in b && b.href && (
+                    <Link href={b.href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#ffba08] mt-3 hover:gap-2.5 transition-all">
+                      {b.cta} <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Link>
+                  )}
                 </div>
               </li>
             ))}
