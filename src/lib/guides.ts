@@ -1,74 +1,86 @@
 /**
- * Guías docentes publicadas (PDF en /public/guias-docentes). Para añadir una: copia el PDF a esa carpeta y
- * añade su ficha aquí; aparece sola en la página de su máster (si `master` coincide) y en el portal de transparencia.
+ * Guías docentes: un único PDF por máster (portada, índice enlazado y todas las guías de sus asignaturas),
+ * en /public/guias-docentes. Se muestra en la página del máster y en el portal de transparencia.
+ * Para una convocatoria nueva: genera el PDF unificado, cámbialo aquí (href, páginas, tamaño) y revisa el índice.
  */
-export interface TeachingGuide {
+export interface GuideSubject {
   code: string;
   title: string;
-  /** Programa tal y como figura en la guía */
-  program: string;
-  /** Slug del máster de la web donde se muestra (si el programa tiene página) */
-  master?: 'mbim' | 'mbbe' | 'mbim-online';
   ects: number;
-  character: string;
-  hours: string;
-  href: string;
-  sizeKb: number;
+  /** Página del PDF unificado donde empieza su guía (se abre con #page=N) */
+  page: number;
 }
 
-export const GUIDES_EDITION = 'Convocatoria n.º 18 · Curso 2026/2027';
+export interface GuideBook {
+  master: 'mbim' | 'mbbe' | 'mbim-online';
+  program: string;
+  modality: string;
+  edition: string;
+  href: string;
+  pages: number;
+  sizeKb: number;
+  modules: { code: string; name: string; subjects: GuideSubject[] }[];
+}
 
-export const TEACHING_GUIDES: TeachingGuide[] = [
+export const GUIDE_BOOKS: GuideBook[] = [
   {
-    code: 'MOD0301',
-    title: 'BIM aplicado a la fase de construcción',
-    program: 'Máster BIM',
     master: 'mbim',
-    ects: 3,
-    character: 'Obligatoria',
-    hours: '75 h · 30 presenciales',
-    href: '/guias-docentes/mod0301-bim-aplicado-a-la-construccion.pdf',
-    sizeKb: 77,
-  },
-  {
-    code: 'MOD0302',
-    title: 'Planificación y control de ejecución BIM 4D con SYNCHRO',
     program: 'Máster BIM',
-    master: 'mbim',
-    ects: 2,
-    character: 'Obligatoria',
-    hours: '50 h · 20 presenciales',
-    href: '/guias-docentes/mod0302-planificacion-4d-synchro.pdf',
-    sizeKb: 94,
-  },
-  {
-    code: 'MOD0901',
-    title: 'Trabajo Fin de Máster',
-    program: 'Máster BIM',
-    master: 'mbim',
-    ects: 9,
-    character: 'Obligatoria',
-    hours: '225 h · 90 presenciales',
-    href: '/guias-docentes/mod0901-trabajo-fin-de-master.pdf',
-    sizeKb: 99,
-  },
-  {
-    code: 'MOD0501',
-    title: 'Plan de Gerencia de Proyectos BIM',
-    program: 'Máster en Project Management',
-    ects: 3,
-    character: 'Obligatoria (troncal)',
-    hours: '75 h · 30 presenciales',
-    href: '/guias-docentes/mod0501-plan-de-gerencia-de-proyectos-bim.pdf',
-    sizeKb: 102,
+    modality: 'Presencial · Madrid',
+    edition: 'Convocatoria n.º 18 · Curso 2026/2027',
+    href: '/guias-docentes/guias-docentes-master-bim-2026-2027.pdf',
+    pages: 62,
+    sizeKb: 1117,
+    modules: [
+      { code: '01', name: 'Fundamentos BIM', subjects: [
+        { code: 'MOD0101', title: 'Fundamentos BIM', ects: 2, page: 3 },
+        { code: 'MOD0102', title: 'Protocolos y Estándares', ects: 3, page: 5 },
+        { code: 'MOD0103', title: 'CDE ISO 19650 con Autodesk Forma', ects: 2, page: 7 },
+      ] },
+      { code: '02', name: 'BIM Design', subjects: [
+        { code: 'MOD0201', title: 'REVIT Arquitectura y Estructuras', ects: 3, page: 10 },
+        { code: 'MOD0202', title: 'REVIT MEP', ects: 3, page: 16 },
+        { code: 'MOD0203', title: 'Coordinación BIM ISO 19650 con Navisworks', ects: 2, page: 18 },
+        { code: 'MOD0204', title: 'Mediciones y Presupuestos', ects: 2, page: 22 },
+        { code: 'MOD0205', title: 'Procesos de Diseño', ects: 3, page: 24 },
+      ] },
+      { code: '03', name: 'BIM Construction', subjects: [
+        { code: 'MOD0301', title: 'BIM aplicado a la fase de construcción', ects: 3, page: 26 },
+        { code: 'MOD0302', title: 'Planificación y control de ejecución BIM 4D con SYNCHRO', ects: 2, page: 28 },
+      ] },
+      { code: '04', name: 'BIM Civil', subjects: [
+        { code: 'MOD0401', title: 'Gestión de proyectos de infraestructuras con BIM', ects: 1, page: 31 },
+        { code: 'MOD0402', title: 'Civil 3D', ects: 1, page: 33 },
+        { code: 'MOD0403', title: 'InfraWorks', ects: 1, page: 36 },
+      ] },
+      { code: '05', name: 'BIM Project Management', subjects: [
+        { code: 'MOD0501', title: 'Plan de Gerencia de Proyectos BIM', ects: 3, page: 38 },
+        { code: 'MOD0502', title: 'Planificación del Proyecto', ects: 3, page: 41 },
+        { code: 'MOD0503', title: 'Gestión de Costes', ects: 3, page: 43 },
+      ] },
+      { code: '06', name: 'BIM Facility Management', subjects: [
+        { code: 'MOD0601', title: 'Facility Management y BIM', ects: 2, page: 45 },
+      ] },
+      { code: '07', name: 'Talent', subjects: [
+        { code: 'MOD0701', title: 'Management Skills', ects: 3, page: 47 },
+        { code: 'MOD0702', title: 'Estrategia', ects: 3, page: 50 },
+      ] },
+      { code: '08', name: 'Innovation', subjects: [
+        { code: 'MOD0801', title: 'Power BI', ects: 1, page: 52 },
+        { code: 'MOD0802', title: 'Gestión de Bases de Datos', ects: 1, page: 54 },
+        { code: 'MOD0803', title: 'Dynamo', ects: 2, page: 56 },
+        { code: 'MOD0804', title: 'Innovación BIM', ects: 3, page: 58 },
+      ] },
+      { code: '09', name: 'Trabajo Fin de Máster', subjects: [
+        { code: 'MOD0901', title: 'Trabajo Fin de Máster', ects: 9, page: 60 },
+      ] },
+    ],
   },
 ];
 
-export const guidesForMaster = (slug: string) => TEACHING_GUIDES.filter((g) => g.master === slug);
+export const guideBookForMaster = (slug: string) => GUIDE_BOOKS.find((b) => b.master === slug);
 
-/** Guías agrupadas por programa, en el orden en que aparecen arriba. */
-export function guidesByProgram(): { program: string; guides: TeachingGuide[] }[] {
-  const groups = new Map<string, TeachingGuide[]>();
-  for (const g of TEACHING_GUIDES) groups.set(g.program, [...(groups.get(g.program) ?? []), g]);
-  return [...groups].map(([program, guides]) => ({ program, guides }));
-}
+export const subjectCount = (b: GuideBook) => b.modules.reduce((n, m) => n + m.subjects.length, 0);
+
+/** «1,1 MB» o «850 KB» */
+export const formatSize = (kb: number) => (kb >= 1024 ? `${(kb / 1024).toFixed(1).replace('.', ',')} MB` : `${kb} KB`);

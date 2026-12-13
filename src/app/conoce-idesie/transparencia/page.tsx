@@ -3,7 +3,7 @@ import { ArrowUpRight, Download, FileText, Mail, MapPin, Phone } from 'lucide-re
 import ConoceShell, { conoceMetadata } from '@/components/conoce/ConoceShell';
 import { CONTACT, PROFILES, formatEuro } from '@/lib/bim';
 import { TRANSPARENCY_DOCS } from '@/lib/conoce';
-import { GUIDES_EDITION, guidesByProgram } from '@/lib/guides';
+import { GUIDE_BOOKS } from '@/lib/guides';
 import TeachingGuides from '@/components/home/TeachingGuides';
 
 const PATH = '/conoce-idesie/transparencia';
@@ -344,13 +344,16 @@ export default function TransparenciaPage() {
 
               <H3>Guías docentes</H3>
               <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Temario, profesorado, resultados de aprendizaje y sistema de evaluación de cada módulo ({GUIDES_EDITION}).
+                Temario, equipo docente, resultados de aprendizaje y sistema de evaluación de cada asignatura, reunidos en un único
+                documento por máster.
               </p>
-              <div className="mt-5 space-y-6">
-                {guidesByProgram().map((g) => (
-                  <div key={g.program}>
-                    <p className="text-sm font-semibold text-[#0a1f44] mb-2.5">{g.program}</p>
-                    <TeachingGuides guides={g.guides} />
+              <div className="mt-5 space-y-4">
+                {GUIDE_BOOKS.map((b) => (
+                  <div key={b.href}>
+                    <p className="text-sm text-[#0d1522]/65 mb-2">
+                      {b.program} · {b.modality} · {b.edition}
+                    </p>
+                    <TeachingGuides book={b} />
                   </div>
                 ))}
               </div>
