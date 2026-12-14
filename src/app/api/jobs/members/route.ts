@@ -22,9 +22,18 @@ export async function POST(req: NextRequest) {
   if (members.length > 2000) return NextResponse.json({ error: 'Como mucho 2.000 personas de una vez.' }, { status: 400 });
   const kind = body?.kind === 'alumno' ? 'alumno' : 'alumni';
   const program = typeof body?.program === 'string' ? body.program.trim().slice(0, 120) : '';
-  // Quien ya estaba dado de alta conserva su nombre si en la lista no viene; se reactiva si estaba sin acceso
-  const rows = members.map((m) => ({ email: m.email, ...(m.name ? { name: m.name } : {}), kind, ...(program ? { program } : {}), active: true, updated_at: new Date().toISOString() }));
-  const { data, error } = await supabaseAdmin.from('job_board_members').upsert(rows, { onConflict: 'email' }).select('id');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ added: data?.length ?? 0, invalid }, { status: 201 });
+  // Dos tandas con las mismas columnas cada una (la API exige filas homogéneas): con nombre se actualiza el nombre;
+  // sin nombre se conserva el que tuviera. En las dos se reactiva el acceso si estaba quitado.
+  const now = new Date().toISOString();
+  const common = { kind, active: true, updated_at: now, ...(program ? { program } : {}) };
+  const withName = members.filter((m) => m.name).map((m) => ({ email: m.email, name: m.name, ...common }));
+  const withoutName = members.filter((m) => !m.name).map((m) => ({ email: m.email, ...common }));
+  let added = 0;
+  for (const rows of [withName, withoutName]) {
+    if (!rows.length) continue;
+    const { data, error } = await supabaseAdmin.from('job_board_members').upsert(rows, { onConflict: 'email' }).select('id');
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    added += data?.length ?? 0;
+  }
+  return NextResponse.json({ added, invalid }, { status: 201 });
 }
