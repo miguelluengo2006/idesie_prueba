@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Reveal, { SectionHead } from '@/components/home/Reveal';
 import { CtaBand, PageHero, SubPageShell } from '@/components/home/SubPage';
 import { CONTACT } from '@/lib/bim';
@@ -22,12 +23,16 @@ function Card({ p, delay }: { p: Professor; delay: number }) {
     <Reveal delay={delay} className="h-full">
       <article className="h-full ui-card p-6 hover:border-[var(--signal)]/50 transition-colors">
         <div className="flex items-center gap-4">
-          <span
-            aria-hidden="true"
-            className="w-12 h-12 shrink-0 rounded-full bg-[var(--signal)]/10 text-[var(--signal)] font-kinetic font-bold flex items-center justify-center"
-          >
-            {initials(p.name)}
-          </span>
+          {p.photo ? (
+            <Image src={p.photo} alt="" width={96} height={96} sizes="48px" className="w-12 h-12 shrink-0 rounded-full object-cover" />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="w-12 h-12 shrink-0 rounded-full bg-[var(--signal)]/10 text-[var(--signal)] font-kinetic font-bold flex items-center justify-center"
+            >
+              {initials(p.name)}
+            </span>
+          )}
           <div>
             <h3 className="font-kinetic font-bold text-sm md:text-base leading-snug">{p.name}</h3>
             <p className="text-xs text-[var(--signal)] mt-0.5">{p.organization}</p>

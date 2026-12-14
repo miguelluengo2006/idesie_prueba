@@ -6,6 +6,8 @@ export interface Professor {
   organization: string;
   bio: string;
   group: 'direccion' | 'claustro';
+  /** Foto cuadrada en /public (opcional; sin foto se muestran las iniciales) */
+  photo?: string;
 }
 
 export const PROFESSORS: Professor[] = [
@@ -29,6 +31,7 @@ export const PROFESSORS: Professor[] = [
     organization: 'Hill International',
     bio: 'Experto en gestión de calidad y sistemas en proyectos de construcción internacional, con más de 20 años de experiencia en el sector AEC.',
     group: 'claustro',
+    photo: '/img/mbim/martin-murphy.jpg',
   },
   {
     name: 'Concepción Jeréz',
@@ -36,6 +39,7 @@ export const PROFESSORS: Professor[] = [
     organization: 'Hill International',
     bio: 'Especialista en control de costes y gestión de contratos en proyectos de gran envergadura. Experta en BIM 5D y optimización de presupuestos.',
     group: 'claustro',
+    photo: '/img/mbim/concepcion-jerez.jpg',
   },
   {
     name: 'Iván Calviño',
@@ -57,6 +61,7 @@ export const PROFESSORS: Professor[] = [
     organization: 'AECon · BIM Construction',
     bio: 'Director General de AECon, con amplia experiencia en la implantación de BIM en construcción y en la gestión de equipos multidisciplinares.',
     group: 'claustro',
+    photo: '/img/mbim/miguel-villamor.jpg',
   },
   {
     name: 'Federico Tabasco',
@@ -127,6 +132,14 @@ export const PROFESSORS: Professor[] = [
     organization: 'Consulting, Engineering, Architecture',
     bio: 'Experiencia en consultoría, ingeniería y arquitectura. Experto en gestión BIM de infraestructuras y proyectos de gran escala.',
     group: 'claustro',
+  },
+  {
+    name: 'Oksana Sayko Tsyapka',
+    title: 'Product Life & Data Manager',
+    organization: 'Knorr-Bremse',
+    bio: 'Product Life & Data Manager en Knorr-Bremse, en Madrid.',
+    group: 'claustro',
+    photo: '/img/mbim/oksana-sayko.jpg',
   },
 ];
 
