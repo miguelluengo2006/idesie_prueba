@@ -274,9 +274,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Reserva directa (/agendar-llamada): el aviso a admisiones lo manda la reserva, con el día y la hora.
+    // Aquí no se avisa para no mandar dos mensajes por la misma persona en el mismo segundo.
+    const bookingFollows = kind === 'call' && body.booking === true;
+
     // Best-effort Telegram alert (needs TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID) — never blocks the lead.
     const siteBase = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
-    await sendTelegram(
+    if (!bookingFollows) await sendTelegram(
       leadAlertText({ id: lead?.id, name, email: email || null, phone: phone || null, company: company || null, message, kind, source, packName: pack ? 'Bienvenida' : null, utmSource: utm?.utm_source || null }),
       { label: 'Abrir en el panel', url: `${siteBase}/portal/leads${lead?.id ? `?open=${lead.id}` : ''}` }
     );
@@ -284,7 +288,7 @@ export async function POST(req: NextRequest) {
     // Best-effort email notification — the lead is already saved regardless of this.
     const mailer = await resolveLeadMailer(supabaseAdmin, owner.id).catch(() => null);
 
-    if (mailer) {
+    if (mailer && !bookingFollows) {
       try {
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
         const mail = leadEmail(
@@ -316,7 +320,7 @@ export async function POST(req: NextRequest) {
           console.error('Contact form: lead saved but the confirmation to the lead failed:', ackError);
         }
       }
-    } else {
+    } else if (!mailer) {
       console.warn('Contact form: no email configured (RESEND_API_KEY) — lead saved, no email sent.');
     }
 

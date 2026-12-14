@@ -105,7 +105,7 @@ const HERO_FACTS = [
 const LATAM_POINTS = [
   { title: 'Te acompañamos con el visado', text: 'Si vienes de fuera de la UE, admisiones te guía con el visado de estudiante: qué papeles hacen falta y cuándo empezar a pedirlos para llegar a tiempo.' },
   { title: 'La empresa la pone IDESIE', text: 'No tienes que buscar trabajo desde tu país: te asignamos la empresa del sector desde el primer mes, según tu perfil y tus preferencias.' },
-  { title: 'La llamada, a tu hora', text: 'Al inscribirte eliges día y hora para hablar con admisiones; el calendario te enseña los huecos en tu zona horaria. Y si prefieres, por WhatsApp.' },
+  { title: 'La llamada, a tu hora', text: 'Tras inscribirte, admisiones te llama a una hora que te venga bien desde tu país. Y si prefieres, por WhatsApp.' },
   { title: 'Sin mudarte, en online', text: 'Si ahora no puedes venir a Madrid, el máster online es 100 % a distancia, con el mismo temario y la misma IA.' },
 ];
 
@@ -266,7 +266,7 @@ export default function LandingPage() {
               <div>
                 <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
                 <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
-                  {['Eliges día y hora para una llamada de 30 minutos con admisiones.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
+                  {['Admisiones te llama para una conversación de 30 minutos.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
                     <li key={t} className="flex gap-3">
                       <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
                       <span>{t}</span>

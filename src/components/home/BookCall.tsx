@@ -78,10 +78,10 @@ function BookCallModal({ businessName, pack, onClose }: { businessName: string; 
         </button>
         <span className="text-xs tracking-[0.25em] uppercase text-[var(--signal)]">Hablemos</span>
         <h2 id="book-call-title" className="font-kinetic font-black uppercase text-3xl sm:text-4xl leading-none mt-3 mb-2">
-          Agenda una llamada
+          Cuéntanos qué buscas
         </h2>
         <p className="text-white/50 text-sm mb-8 max-w-md">
-          Déjanos tus datos y elige el hueco que mejor te venga: así preparamos la conversación contigo.
+          Déjanos tus datos y admisiones te contacta para orientarte, sin compromiso.
         </p>
         <BookCallForm businessName={businessName} pack={pack} onClose={onClose} />
       </motion.div>

@@ -21,8 +21,8 @@ export const CONTACT = {
   whatsapp: '646 79 90 05',
   whatsappHref: 'https://wa.me/34646799005',
   aecomiUrl: 'https://www.aecomi.org',
-  // Página donde se deja el contacto y se elige el día y la hora de la llamada de 30 min (calendario propio)
-  bookingUrl: 'https://www.idesie.com/contacto#contacto',
+  // Enlace para compartir: se elige el día y la hora de la llamada de 30 min y se dejan los datos (calendario propio)
+  bookingUrl: 'https://www.idesie.com/agendar-llamada',
 } as const;
 
 export type AreaKind = 'Técnica' | 'Transversal';

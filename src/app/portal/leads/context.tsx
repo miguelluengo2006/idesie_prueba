@@ -99,5 +99,5 @@ export function upcomingCalls(leads: Lead[], now: number = Date.now()): Lead[] {
 
 /** New requests that still need a first reply (calls, including those booked after a form, are tracked on their own page). */
 export function newRequests(leads: Lead[]): Lead[] {
-  return leads.filter((l) => l.kind !== 'call' && !l.call_at && l.status === 'new');
+  return leads.filter((l) => !l.call_at && l.status === 'new');
 }

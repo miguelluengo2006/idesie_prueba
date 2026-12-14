@@ -5,6 +5,7 @@ import SiteFooter from '@/components/home/SiteFooter';
 import { BookCallButton, BookCallProvider } from '@/components/home/BookCall';
 import Reveal from '@/components/home/Reveal';
 import { CONTACT } from '@/lib/bim';
+import { bookingHref } from '@/lib/booking';
 
 /** Armazón común de las páginas interiores: cabecera, contenido y pie de la web, con el diálogo de llamada montado. */
 export function SubPageShell({ children }: { children: React.ReactNode }) {
@@ -55,12 +56,22 @@ export function CtaBand({ title, text, pack, label = 'Agendar llamada' }: { titl
             <h2 className="font-kinetic font-bold text-2xl md:text-4xl leading-[1.15]">{title}</h2>
             <p className="text-[#c9d9f0] mt-4 leading-relaxed">{text}</p>
           </div>
-          <BookCallButton pack={pack} className="btn btn-cta shrink-0">
-            {label}
-            <span className="btn-dot">
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </span>
-          </BookCallButton>
+          {label === 'Agendar llamada' ? (
+            // «Agendar llamada» lleva al enlace de reserva directa (día y hora en el horario de su país)
+            <Link href={bookingHref(pack)} className="btn btn-cta shrink-0">
+              {label}
+              <span className="btn-dot">
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </Link>
+          ) : (
+            <BookCallButton pack={pack} className="btn btn-cta shrink-0">
+              {label}
+              <span className="btn-dot">
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </BookCallButton>
+          )}
         </Reveal>
       </div>
     </section>

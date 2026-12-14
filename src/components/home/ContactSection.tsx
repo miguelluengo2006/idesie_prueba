@@ -9,10 +9,10 @@ export default function ContactSection() {
     <section id="contacto" className="field-white px-4 md:px-6 py-24 md:py-32 scroll-mt-24">
       <div className="max-w-4xl mx-auto">
         <span className="text-xs font-semibold tracking-[0.2em] uppercase text-[var(--signal)]">Hablemos</span>
-        <h2 className="font-kinetic font-bold text-3xl md:text-5xl leading-[1.15] mt-4 mb-4">Agenda tu <span className="ui-hl">llamada</span></h2>
+        <h2 className="font-kinetic font-bold text-3xl md:text-5xl leading-[1.15] mt-4 mb-4">Habla con <span className="ui-hl">admisiones</span></h2>
         <p className="text-white/60 max-w-lg mb-8">
-          Déjanos tus datos, elige el hueco que mejor te venga y en 30 minutos te orientamos sobre el perfil que mejor encaja contigo
-          o con tu equipo. ¿Prefieres explorar antes?{' '}
+          Déjanos tus datos y te orientamos sobre el perfil que mejor encaja contigo o con tu equipo. ¿Quieres elegir tú el día y
+          la hora? <Link href="/agendar-llamada" className="text-[var(--signal)] hover:underline">Agenda la llamada aquí</Link>. ¿Prefieres explorar antes?{' '}
           <Link href="/perfiles" className="text-[var(--signal)] hover:underline">Mira los perfiles profesionales</Link>.
         </p>
 

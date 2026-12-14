@@ -2,9 +2,9 @@
 
 import { useId, useRef, useState } from 'react';
 import { metaTrack } from '@/lib/metaPixel';
+import Link from 'next/link';
 import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react';
-import { BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS, formatDateIn, formatTimeIn } from '@/lib/booking';
-import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
+import { BOOKING_PATH, BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS } from '@/lib/booking';
 import { readAttribution } from '@/lib/attribution';
 
 const inputClass =
@@ -29,9 +29,9 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 }
 
 /**
- * Reserva de llamada en dos pasos: primero nos deja sus datos (así nunca se pierde un contacto, aunque no llegue
- * a reservar) y después elige el día y la hora en el calendario propio, con las horas de su país.
- * Se muestra en la página y en el diálogo que abren todos los botones de «Agendar llamada».
+ * Solicitud de contacto: nos deja sus datos y admisiones le llama. No pide día y hora: quien quiera elegirla
+ * tiene el enlace de reserva directa (/agendar-llamada). Se muestra en /contacto y en el diálogo de los botones
+ * «Solicitar información», «Pedir propuesta»…
  */
 export default function BookCallForm({
   businessName,
@@ -59,17 +59,9 @@ export default function BookCallForm({
 
   const [status, setStatus] = useState<'idle' | 'sending'>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
-  const [booked, setBooked] = useState<BookedCall | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const toggleNeed = (n: string) => setNeeds((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
-
-  const onBooked = (b: BookedCall) => {
-    setBooked(b);
-    metaTrack('Schedule', { content_name: pack || 'Llamada' }, lead ? `call-${lead.id}` : undefined);
-    topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +85,6 @@ export default function BookCallForm({
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar. Inténtalo de nuevo.');
       // Lead = contacto conseguido; eventID evita duplicados con un posible envío desde servidor
       metaTrack('Lead', { content_name: pack || 'Llamada' }, data.id ? `lead-${data.id}` : undefined);
-      setLead(data.id && data.token ? { id: data.id, token: data.token } : null);
       setStep(2);
       topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (err: any) {
@@ -105,25 +96,6 @@ export default function BookCallForm({
 
   return (
     <div ref={topRef}>
-      {/* Progreso */}
-      <ol className="flex items-center gap-3 mb-8" aria-label={`Paso ${step} de 2`}>
-        {[1, 2].map((n) => (
-          <li key={n} className="flex items-center gap-3 flex-1 last:flex-none" aria-current={step === n ? 'step' : undefined}>
-            <span
-              className={`w-7 h-7 rounded-full text-xs font-medium flex items-center justify-center border transition-colors ${
-                step >= n ? 'bg-[var(--signal)] border-[var(--signal)] text-black' : 'border-white/20 text-white/40'
-              }`}
-            >
-              {n}
-            </span>
-            <span className={`text-xs uppercase tracking-widest ${step >= n ? 'text-white' : 'text-white/30'}`}>
-              {n === 1 ? 'Tus datos' : 'Día y hora'}
-            </span>
-            {n === 1 && <span className={`flex-1 h-px ${step > 1 ? 'bg-[var(--signal)]' : 'bg-white/15'}`} />}
-          </li>
-        ))}
-      </ol>
-
       {step === 1 && (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-6">
           {error && (
@@ -201,7 +173,7 @@ export default function BookCallForm({
 
           <div className="md:col-span-2 flex items-center justify-between flex-wrap gap-4 mt-2">
             <p className="text-xs text-white/30 max-w-xs">
-              Al continuar aceptas que {businessName} te contacte para esta llamada. Después eliges el día y la hora.
+              Al enviar aceptas que {businessName} te contacte por teléfono o email para atender tu solicitud.
             </p>
             <button
               type="submit"
@@ -209,7 +181,7 @@ export default function BookCallForm({
               className="group inline-flex items-center gap-3 pl-6 pr-2 py-2 rounded-full bg-[var(--signal)] text-black hover:bg-[var(--signal-dim)] disabled:opacity-60 transition-colors"
             >
               <span className="text-sm font-medium tracking-wide">
-                {status === 'sending' ? 'Enviando…' : 'Elegir día y hora'}
+                {status === 'sending' ? 'Enviando…' : 'Enviar solicitud'}
               </span>
               <span className="w-9 h-9 rounded-full bg-[#00132e] text-[var(--signal)] flex items-center justify-center group-hover:rotate-45 transition-transform">
                 {status === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />}
@@ -220,29 +192,25 @@ export default function BookCallForm({
       )}
 
       {step === 2 && (
-        <div>
-          <p className="flex items-start gap-2 text-sm text-white/70 mb-5" role="status">
-            <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--signal)]" aria-hidden="true" />
-            <span>
-              {booked
-                ? `Llamada reservada, ${name.split(' ')[0]}: ${formatDateIn(booked.at, booked.tz).toLowerCase()} a las ${formatTimeIn(booked.at, booked.tz)}${booked.countryName ? ` (hora de ${booked.countryName})` : ''}. Te llega la confirmación a ${email}.`
-                : `Gracias, ${name.split(' ')[0]}. Ya tenemos tus datos: elige ahora el día y la hora de la llamada.`}
-            </span>
+        <div role="status">
+          <p className="flex items-start gap-2 text-base">
+            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[var(--signal)]" aria-hidden="true" />
+            <span>Gracias, {name.split(' ')[0]}. Hemos recibido tu solicitud: admisiones te contactará en las próximas horas laborables.</span>
           </p>
-
-          {!booked && lead && <CallScheduler leadId={lead.id} token={lead.token} phone={phone} onBooked={onBooked} />}
-
-          <div className="flex flex-wrap items-center justify-end gap-3 mt-5">
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-full border border-white/15 hover:border-white/40 text-sm transition-colors"
-              >
+          <p className="mt-3 text-sm text-white/60">
+            ¿Prefieres elegir tú el día y la hora?{' '}
+            <Link href={BOOKING_PATH} className="text-[var(--signal)] underline underline-offset-4">
+              Agenda la llamada aquí
+            </Link>
+            .
+          </p>
+          {onClose && (
+            <div className="flex justify-end mt-5">
+              <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-full border border-white/15 hover:border-white/40 text-sm transition-colors">
                 Cerrar
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { ArrowRight, Check, Loader2, MessageCircle } from 'lucide-react';
 import { CONTACT } from '@/lib/bim';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
-import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
-import { formatDateIn, formatTimeIn } from '@/lib/booking';
 import { readAttribution } from '@/lib/attribution';
 import { gaEvent } from '@/lib/googleAnalytics';
 
@@ -64,9 +62,6 @@ export default function EnrollForm() {
   const [honey, setHoney] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [serverError, setServerError] = useState<string | null>(null);
-  // Tras enviar: el lead (id + firma) con el que se reserva la llamada en el calendario propio
-  const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
-  const [booked, setBooked] = useState<BookedCall | null>(null);
 
   const errors = validate(values);
   const show = (k: keyof Errors) => (touched[k] ? errors[k] : undefined);
@@ -123,7 +118,6 @@ export default function EnrollForm() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar. Inténtalo de nuevo.');
       metaTrack('Lead', { content_name: p.short }, data.id ? `lead-${data.id}` : undefined);
-      if (data.id && data.token) setLead({ id: data.id, token: data.token });
       gaEvent('generate_lead', { form: 'landing_inscripcion', program: p.short });
       setStatus('sent');
     } catch (err: any) {
@@ -134,12 +128,6 @@ export default function EnrollForm() {
 
   const p = PROGRAMS[program];
   const firstName = values.name.trim().split(/\s+/)[0];
-  const onBooked = (b: BookedCall) => {
-    setBooked(b);
-    metaTrack('Schedule', { content_name: p.short }, lead ? `call-${lead.id}` : undefined);
-    gaEvent('call_booked', { form: 'landing_inscripcion', program: p.short });
-    doneRef.current?.focus();
-  };
   const waText = `Hola, soy ${values.name.trim()}. Acabo de enviar mi inscripción al ${p.short} desde la web de IDESIE y me interesa mucho la formación. ¿Me contáis los siguientes pasos?`;
   const waHref = `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`;
 
@@ -150,22 +138,15 @@ export default function EnrollForm() {
           <Check className="w-6 h-6" strokeWidth={3} />
         </span>
         <h3 ref={doneRef} tabIndex={-1} className="display text-[clamp(1.5rem,2.4vw,2.25rem)] mt-6 outline-none">
-          {booked ? `Llamada reservada, ${firstName}.` : `Inscripción recibida, ${firstName}.`}
+          {`Inscripción recibida, ${firstName}.`}
         </h3>
         <p className="mt-4 text-lg leading-relaxed text-white">
-          {booked
-            ? `${formatDateIn(booked.at, booked.tz)} a las ${formatTimeIn(booked.at, booked.tz)}${booked.countryName ? ` (hora de ${booked.countryName})` : ''}. Te llega la confirmación a ${values.email.trim()}, con un enlace por si necesitas cambiarla. Admisiones te llamará a esa hora para hablar de tu perfil y del ${p.short}.`
-            : 'Último paso: elige día y hora para tu llamada de 30 minutos con admisiones. Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.'}
+          Admisiones te contactará en las próximas horas laborables para hablar de tu perfil y del {p.short}, sin compromiso. Te hemos enviado la confirmación a {values.email.trim()}.
         </p>
 
-        {!booked && lead && (
-          <div className="mt-6">
-            <CallScheduler leadId={lead.id} token={lead.token} phone={values.phone} onBooked={onBooked} />
-          </div>
-        )}
 
         <div className="mt-8 border-t border-white/25 pt-6">
-          <p className="text-[15px] text-[#e6efff]">{booked ? '¿Quieres adelantar alguna duda?' : '¿Prefieres hablar por WhatsApp? El mensaje va escrito, solo tienes que enviarlo.'}</p>
+          <p className="text-[15px] text-[#e6efff]">¿Quieres adelantar alguna duda? Escríbenos por WhatsApp: el mensaje va escrito, solo tienes que enviarlo.</p>
           <a
             href={waHref}
             target="_blank"

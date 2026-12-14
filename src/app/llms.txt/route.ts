@@ -48,6 +48,7 @@ export function GET() {
     '## Empresas y contacto',
     `- [Empresas, talento y consultoría BIM](${absoluteUrl('/empresas')})`,
     `- [Contacto y admisiones](${absoluteUrl('/contacto')})`,
+    `- [Agendar una llamada con admisiones](${absoluteUrl('/agendar-llamada')})`,
     '',
     '## Notas para citar a IDESIE',
     '- El Máster BIM presencial incluye la certificación Cualificam; el Máster BIM & Building Engineering y el Máster BIM Online otorgan título propio de IDESIE.',

@@ -44,14 +44,26 @@ export default function CallScheduler({
   phone,
   currentAt,
   onBooked,
+  onPick,
+  initialPick,
+  error: externalError,
+  refreshKey = 0,
 }: {
-  leadId: string;
-  token: string;
+  /** Sin lead (enlace público de reserva): se elige la hora y `onPick` la devuelve sin reservar todavía */
+  leadId?: string;
+  token?: string;
   /** Teléfono que escribió, para adivinar el país por el prefijo */
   phone?: string;
   /** Llamada que ya tiene (para cambiarla) */
   currentAt?: string | null;
-  onBooked: (b: BookedCall) => void;
+  onBooked?: (b: BookedCall) => void;
+  onPick?: (p: { at: string; tz: string; country: string | null; countryName: string | null }) => void;
+  /** Hora ya elegida antes (al volver atrás desde los datos) */
+  initialPick?: string | null;
+  /** Error que viene de fuera (p. ej. la hora se ocupó mientras rellenaba sus datos) */
+  error?: string | null;
+  /** Cambiarlo vuelve a pedir los huecos */
+  refreshKey?: number;
 }) {
   const uid = useId();
   const [countryCode, setCountryCode] = useState<string>('ES');
@@ -59,16 +71,19 @@ export default function CallScheduler({
   const [slots, setSlots] = useState<string[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialPick || null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dayPage, setDayPage] = useState(0);
+  // Zona del dispositivo cuando coincide con el país elegido (Tijuana o Cancún no tienen la hora de Ciudad de México)
+  const [device, setDevice] = useState<{ code: string; tz: string } | null>(null);
 
   // País inicial: el del prefijo del teléfono; si no, el de la zona horaria del navegador; si no, «otro» con esa zona
   useEffect(() => {
     const tz = browserTz();
     const byPhone = countryFromPhone(phone);
     const byTz = countryFromTz(tz);
+    if (byTz) setDevice({ code: byTz.code, tz });
     if (byPhone) setCountryCode(byPhone.code);
     else if (byTz) setCountryCode(byTz.code);
     else {
@@ -78,14 +93,15 @@ export default function CallScheduler({
   }, [phone]);
 
   const country = countryCode === OTHER ? undefined : countryByCode(countryCode);
-  const tz = country?.tz || otherTz;
+  const tz = country ? (device && device.code === country.code ? device.tz : country.tz) : otherTz;
   const showMadrid = tz !== BOOKING_TZ;
 
   const load = useCallback(async () => {
     setLoadError(null);
     setSlots(null);
     try {
-      const res = await fetch(`/api/public/booking/slots?lead=${encodeURIComponent(leadId)}&t=${encodeURIComponent(token)}`, { cache: 'no-store' });
+      const qs = leadId && token ? `?lead=${encodeURIComponent(leadId)}&t=${encodeURIComponent(token)}` : '';
+      const res = await fetch(`/api/public/booking/slots${qs}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'No se pudo cargar el calendario.');
       setSlots(Array.isArray(data.slots) ? data.slots : []);
@@ -96,7 +112,7 @@ export default function CallScheduler({
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   // Huecos agrupados por día de SU país. Si con el filtro de horas razonables no queda nada, se enseñan todos.
   const byDay = useMemo(() => {
@@ -113,8 +129,12 @@ export default function CallScheduler({
 
   // Al cambiar de país o al cargar, se selecciona el primer día con huecos
   useEffect(() => {
-    setPicked(null);
-    setDay((d) => (d && byDay.some((x) => x.key === d) ? d : byDay[0]?.key || null));
+    setPicked((p) => (p && byDay.some((x) => x.times.includes(p)) ? p : null));
+    setDay((d) => {
+      const withPick = picked ? byDay.find((x) => x.times.includes(picked))?.key : null;
+      return withPick || (d && byDay.some((x) => x.key === d) ? d : byDay[0]?.key || null);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [byDay]);
 
   const PER_PAGE = 5;
@@ -124,6 +144,10 @@ export default function CallScheduler({
 
   const confirm = async () => {
     if (!picked) return;
+    if (onPick || !leadId || !token) {
+      onPick?.({ at: picked, tz, country: country?.code || null, countryName: countryShortName(country) });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -140,7 +164,7 @@ export default function CallScheduler({
         }
         throw new Error(data.error || 'No se pudo reservar. Inténtalo de nuevo.');
       }
-      onBooked({ at: data.at || picked, tz, countryName: countryShortName(country), mode: data.mode === 'moved' ? 'moved' : 'booked' });
+      onBooked?.({ at: data.at || picked, tz, countryName: countryShortName(country), mode: data.mode === 'moved' ? 'moved' : 'booked' });
     } catch (e: any) {
       setError(e.message || 'No se pudo reservar. Inténtalo de nuevo.');
     } finally {
@@ -284,9 +308,9 @@ export default function CallScheduler({
               </fieldset>
             )}
 
-            {error && (
+            {(error || externalError) && (
               <p role="alert" className="mt-4 text-[14px] font-semibold text-[#b42318]">
-                {error}
+                {error || externalError}
               </p>
             )}
 
@@ -303,7 +327,7 @@ export default function CallScheduler({
               ) : picked ? (
                 <>
                   <CalendarCheck className="w-5 h-5" aria-hidden="true" />
-                  {currentAt ? 'Cambiar a' : 'Confirmar'} {formatDateIn(picked, tz).split(',')[0].slice(0, 3).toLowerCase()} {dayKeyIn(picked, tz).slice(8).replace(/^0/, '')} · {formatTimeIn(picked, tz)}
+                  {currentAt ? 'Cambiar a' : onPick ? 'Continuar con' : 'Confirmar'} {formatDateIn(picked, tz).split(',')[0].slice(0, 3).toLowerCase()} {dayKeyIn(picked, tz).slice(8).replace(/^0/, '')} · {formatTimeIn(picked, tz)}
                 </>
               ) : (
                 'Elige una hora'

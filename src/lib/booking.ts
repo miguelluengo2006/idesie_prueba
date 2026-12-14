@@ -4,6 +4,14 @@
  */
 
 export const BOOKING_TZ = 'Europe/Madrid';
+
+/** Enlace público para reservar la llamada directamente (el que se comparte por WhatsApp, email o redes). */
+export const BOOKING_PATH = '/agendar-llamada';
+
+/** Enlace de reserva con el programa que le interesa («?interes=Máster BIM»), para que llegue apuntado al CRM. */
+export function bookingHref(interest?: string): string {
+  return interest ? `${BOOKING_PATH}?interes=${encodeURIComponent(interest.slice(0, 120))}` : BOOKING_PATH;
+}
 /** Horario por defecto (hora de Madrid) mientras el equipo no lo cambie en CRM → Llamadas. */
 export const SLOT_TIMES = ['10:00', '11:00', '12:00', '13:00', '16:00', '17:00', '18:00'];
 
@@ -307,8 +315,33 @@ export function countryFromPhone(phone: string | null | undefined): BookingCount
 }
 
 /** País por la zona horaria del navegador; si no está en la lista, undefined. */
+const TZ_ALIASES: Record<string, string> = {
+  'America/Buenos_Aires': 'AR',
+  'America/Cordoba': 'AR',
+  'America/Monterrey': 'MX',
+  'America/Merida': 'MX',
+  'America/Bahia_Banderas': 'MX',
+  'America/Chihuahua': 'MX',
+  'America/Matamoros': 'MX',
+  'America/Mazatlan': 'MX',
+  'America/Hermosillo': 'MX',
+  'America/Tijuana': 'MX',
+  'America/Cancun': 'MX',
+  'America/Punta_Arenas': 'CL',
+  'Europe/Madrid': 'ES',
+  'Africa/Ceuta': 'ES',
+  'America/Chicago': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Denver': 'US',
+  'America/Phoenix': 'US',
+};
+
 export function countryFromTz(tz: string | null | undefined): BookingCountry | undefined {
-  return BOOKING_COUNTRIES.find((c) => c.tz === tz);
+  if (!tz) return undefined;
+  const exact = BOOKING_COUNTRIES.find((c) => c.tz === tz);
+  if (exact) return exact;
+  const code = TZ_ALIASES[tz] || (tz.startsWith('America/Argentina/') ? 'AR' : undefined);
+  return code ? BOOKING_COUNTRIES.find((c) => c.code === code) : undefined;
 }
 
 /** Zona horaria válida para Intl (para guardar la del visitante sin fiarse de lo que mande). */

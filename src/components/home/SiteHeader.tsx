@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react';
 import IdesieLogo from '@/components/home/IdesieLogo';
-import { BookCallButton } from '@/components/home/BookCall';
+import { BOOKING_PATH } from '@/lib/booking';
 import CartLink from '@/components/shop/CartLink';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { CONTACT, PROFILES } from '@/lib/bim';
@@ -465,9 +465,13 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               </ul>
 
               <div className="mt-8 flex flex-col gap-4">
-                <BookCallButton className="inline-flex items-center justify-center rounded-full px-5 min-h-12 text-base font-semibold bg-[#0a1f44] text-[#fff]">
+                <Link
+                  href={BOOKING_PATH}
+                  onClick={closeAll}
+                  className="inline-flex items-center justify-center rounded-full px-5 min-h-12 text-base font-semibold bg-[#0a1f44] text-[#fff]"
+                >
                   Agendar llamada
-                </BookCallButton>
+                </Link>
                 <a href={CONTACT.phoneHref} className="text-sm text-[#0d1522]/70 text-center">
                   {CONTACT.phone}
                 </a>

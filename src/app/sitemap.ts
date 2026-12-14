@@ -37,6 +37,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry('/empresas', 0.7),
     entry('/empresas/publicar-oferta', 0.6),
     entry('/contacto', 0.6),
+    entry('/agendar-llamada', 0.6),
     ...['aviso-legal', 'privacidad', 'cookies', 'terminos'].map((s) => entry(`/${s}`, 0.2, 'yearly')),
   ];
 }

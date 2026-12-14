@@ -65,3 +65,11 @@ describe('país y hora local', () => {
     expect(isValidTz('<script>')).toBe(false);
   });
 });
+
+describe('countryFromTz aliases', () => {
+  it('recognises alternative names browsers use', () => {
+    expect(countryFromTz('America/Buenos_Aires')?.code).toBe('AR');
+    expect(countryFromTz('America/Argentina/Cordoba')?.code).toBe('AR');
+    expect(countryFromTz('America/Monterrey')?.code).toBe('MX');
+  });
+});
