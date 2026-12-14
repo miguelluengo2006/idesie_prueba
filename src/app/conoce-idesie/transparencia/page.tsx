@@ -10,10 +10,13 @@ const UPDATED = '27/11/2026';
 export const metadata = conoceMetadata(
   PATH,
   'Portal de transparencia de IDESIE',
-  'Información institucional y organizativa de IDESIE Business School, S.L.: datos registrales, órganos de gobierno, resultados y hoja de reclamaciones.',
+  'Información institucional y organizativa de IDESIE Business School, S.L.: datos registrales, órganos de gobierno, resultados, modelos contractuales, código ético y hoja de reclamaciones.',
 );
 
 const DOCS = [
+  { href: TRANSPARENCY_DOCS.contratoEnsenanza, title: 'Modelo de contrato de enseñanza', meta: 'PDF · 65 KB' },
+  { href: TRANSPARENCY_DOCS.codigoEtico, title: 'Código ético y normas de funcionamiento interno', meta: 'PDF · 118 KB' },
+  { href: TRANSPARENCY_DOCS.confidencialidad, title: 'Modelo de acuerdo de confidencialidad', meta: 'PDF · 67 KB' },
   { href: TRANSPARENCY_DOCS.reclamaciones, title: 'Hoja de reclamaciones (Comunidad de Madrid)', meta: 'PDF · 810 KB' },
 ];
 
