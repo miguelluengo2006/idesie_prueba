@@ -1,9 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, Download, FileText, Mail, MapPin, Phone } from 'lucide-react';
 import ConoceShell, { conoceMetadata } from '@/components/conoce/ConoceShell';
-import { CONTACT, PROFILES, formatEuro } from '@/lib/bim';
-import { GUIDE_BOOKS } from '@/lib/guides';
-import TeachingGuides from '@/components/home/TeachingGuides';
+import { CONTACT } from '@/lib/bim';
 import { TRANSPARENCY_DOCS } from '@/lib/conoce';
 
 const PATH = '/conoce-idesie/transparencia';
@@ -18,8 +16,6 @@ export const metadata = conoceMetadata(
 const DOCS = [
   { href: TRANSPARENCY_DOCS.reclamaciones, title: 'Hoja de reclamaciones (Comunidad de Madrid)', meta: 'PDF · 810 KB' },
 ];
-
-const CERT_PROFILES = PROFILES.filter((p) => p.certifiable);
 
 const INDEX = [
   { id: 'institucional', label: '1. Información institucional' },
@@ -109,11 +105,11 @@ function H3({ children }: { children: React.ReactNode }) {
   return <h3 className="font-kinetic font-bold text-lg md:text-xl mt-12 first:mt-8">{children}</h3>;
 }
 
-function Block({ id, title, intro, children }: { id: string; title: string; intro: string; children: React.ReactNode }) {
+function Block({ id, title, intro, children }: { id: string; title: string; intro?: string; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-40 pt-12 first:pt-0 border-t border-[#0a1f44]/10 first:border-0 mt-14 first:mt-0">
       <h2 id={`${id}-title`} className="font-kinetic font-bold text-2xl md:text-4xl">{title}</h2>
-      <p className="text-white/60 mt-3 leading-relaxed">{intro}</p>
+      {intro && <p className="text-white/60 mt-3 leading-relaxed">{intro}</p>}
       {children}
     </section>
   );
@@ -284,41 +280,8 @@ export default function TransparenciaPage() {
               </p>
             </Block>
 
-            <Block
-              id="alumnado"
-              title="3. Información al alumnado"
-              intro="Información para que futuros alumnos y empresas conozcan, antes de matricularse o contratar, las condiciones de la formación."
-            >
-              <div className="mt-8 overflow-x-auto rounded-2xl bg-[#eef3fc]">
-                <table className="w-full min-w-[36rem] text-sm text-left">
-                  <caption className="sr-only">Perfiles profesionales certificables: contenido, créditos, precio y experiencia recomendada</caption>
-                  <thead className="text-[#0a1f44]">
-                    <tr className="border-b border-[#0a1f44]/10">
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Programa</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Contenido</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold text-right">ECTS</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold text-right">Precio</th>
-                      <th scope="col" className="px-5 py-3.5 font-semibold">Experiencia recomendada</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#0a1f44]/8 text-[#0d1522]/80">
-                    {CERT_PROFILES.map((p) => (
-                      <tr key={p.code}>
-                        <th scope="row" className="px-5 py-3.5 font-semibold text-[#0a1f44]">
-                          <Link href={`/perfiles/${p.code.toLowerCase()}`} className="hover:text-[#0052cc]">
-                            {p.name}
-                          </Link>
-                        </th>
-                        <td className="px-5 py-3.5">{p.count} microcredenciales</td>
-                        <td className="px-5 py-3.5 text-right tabular-nums">{p.ects}</td>
-                        <td className="px-5 py-3.5 text-right tabular-nums font-semibold text-[#0a1f44]">{formatEuro(p.price)}</td>
-                        <td className="px-5 py-3.5">{p.experience}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <ul className="mt-6 space-y-3 text-sm text-[#0d1522]/80 leading-relaxed list-disc pl-5 marker:text-[#0063e6]">
+            <Block id="alumnado" title="3. Información al alumnado">
+              <ul className="mt-6 space-y-3 text-[#0d1522]/80 leading-relaxed list-disc pl-5 marker:text-[#0063e6]">
                 <li>
                   Catálogo completo de másteres y microcredenciales:{' '}
                   <Link href="/masters" className="link-inline">idesie.com/masters</Link>
@@ -331,37 +294,20 @@ export default function TransparenciaPage() {
                   Sistema de certificación y verificación de certificados:{' '}
                   <Link href="/certificacion" className="link-inline">idesie.com/certificacion</Link>
                 </li>
+                <li>
+                  Quejas y reclamaciones: existen hojas de reclamaciones a disposición del alumnado en la sede de Calle San Aquilino, 13,
+                  28029 Madrid. También puede descargarse el{' '}
+                  <a href={TRANSPARENCY_DOCS.reclamaciones} download className="link-inline">
+                    modelo oficial de hoja de reclamaciones de la Comunidad de Madrid (PDF)
+                  </a>{' '}
+                  o dirigir la reclamación por escrito a{' '}
+                  <a href={`mailto:${CONTACT.email}`} className="link-inline">{CONTACT.email}</a>. Más información en el{' '}
+                  <a href="https://www.comunidad.madrid/consumo/presentar-reclamacion-consumo" target="_blank" rel="noopener noreferrer" className="link-inline">
+                    Portal del Consumidor de la Comunidad de Madrid
+                  </a>
+                  .
+                </li>
               </ul>
-
-              <H3>Guías docentes</H3>
-              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Temario, equipo docente, resultados de aprendizaje y sistema de evaluación de cada asignatura, reunidos en un único
-                documento por máster.
-              </p>
-              <div className="mt-5 space-y-4">
-                {GUIDE_BOOKS.map((b) => (
-                  <div key={b.href}>
-                    <p className="text-sm text-[#0d1522]/65 mb-2">
-                      {b.program} · {b.modality} · {b.edition}
-                    </p>
-                    <TeachingGuides book={b} />
-                  </div>
-                ))}
-              </div>
-
-              <H3>Quejas y reclamaciones</H3>
-              <p className="text-[#0d1522]/80 leading-relaxed mt-4">
-                Existen hojas de reclamaciones a disposición del alumnado en la sede de Calle San Aquilino, 13, 28029 Madrid. También puede
-                descargarse el modelo oficial de hoja de reclamaciones de la Comunidad de Madrid o dirigir la reclamación por escrito a{' '}
-                <a href={`mailto:${CONTACT.email}`} className="link-inline">{CONTACT.email}</a>. Más información en el{' '}
-                <a href="https://www.comunidad.madrid/consumo/presentar-reclamacion-consumo" target="_blank" rel="noopener noreferrer" className="link-inline">
-                  Portal del Consumidor de la Comunidad de Madrid
-                </a>
-                .
-              </p>
-              <div className="mt-4 max-w-md">
-                <DocLink href={TRANSPARENCY_DOCS.reclamaciones} title="Modelo oficial de hoja de reclamaciones de la Comunidad de Madrid" meta="PDF · 810 KB" />
-              </div>
             </Block>
 
             <Block
