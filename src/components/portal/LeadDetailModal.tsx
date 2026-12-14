@@ -108,7 +108,7 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
 
   if (!lead) return null;
 
-  const isCall = lead.kind === 'call' && !!lead.call_at;
+  const isCall = !!lead.call_at;
   const isLanding = lead.source === 'landing';
   const order = lead.answers?.order;
   const meta = statusMeta(lead.status, lead.kind);
@@ -452,10 +452,10 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
               {related.map((l) => {
                 const m = statusMeta(l.status, l.kind);
                 const o = l.answers?.order;
-                const Icon = o ? CreditCard : l.kind === 'call' ? PhoneCall : l.source === 'cart' ? ShoppingCart : UserRound;
+                const Icon = o ? CreditCard : l.kind === 'call' || l.call_at ? PhoneCall : l.source === 'cart' ? ShoppingCart : UserRound;
                 const label = o
                   ? `Compra · ${o.pack_name}`
-                  : l.kind === 'call' && l.call_at
+                  : l.call_at
                     ? `Llamada · ${formatCallDate(l.call_at)} ${formatCallTime(l.call_at)}`
                     : l.source === 'cart'
                       ? 'Carrito sin pagar'

@@ -105,5 +105,5 @@ export function leadWaContext(l: Pick<Lead, 'answers' | 'message' | 'kind' | 'ca
   const cohort = cohorts.find((c) => c.id === l.cohort_id);
   // «Máster BIM Full Time · landing» → «Máster BIM Full Time»: el sufijo es de dónde vino, no del programa
   const interest = leadInterest(l)?.replace(/\s·\s(landing|admisión)$/i, '') || null;
-  return { interest, callAt: l.kind === 'call' ? l.call_at : null, cohortName: cohort?.name, startsAt: cohort?.starts_at };
+  return { interest, callAt: l.call_at || null, cohortName: cohort?.name, startsAt: cohort?.starts_at };
 }

@@ -4,7 +4,47 @@
  */
 
 export const BOOKING_TZ = 'Europe/Madrid';
+/** Horario por defecto (hora de Madrid) mientras el equipo no lo cambie en CRM → Llamadas. */
 export const SLOT_TIMES = ['10:00', '11:00', '12:00', '13:00', '16:00', '17:00', '18:00'];
+
+/**
+ * Horario de llamadas: franjas por día de la semana (1 = lunes … 5 = viernes, 6 sábado, 0 domingo),
+ * en hora de Madrid, y días cerrados (festivos, vacaciones) como YYYY-MM-DD.
+ */
+export interface Availability {
+  weekly: Record<string, string[]>;
+  blockedDates: string[];
+}
+
+export const DEFAULT_AVAILABILITY: Availability = {
+  weekly: { '1': SLOT_TIMES, '2': SLOT_TIMES, '3': SLOT_TIMES, '4': SLOT_TIMES, '5': SLOT_TIMES },
+  blockedDates: [],
+};
+
+/** Franjas que se pueden activar en el editor del CRM: cada media hora de 08:00 a 21:30 (hora de Madrid). */
+export const SLOT_OPTIONS: string[] = Array.from({ length: 28 }, (_, i) => {
+  const m = 8 * 60 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+});
+
+/** Solo franjas válidas, ordenadas y sin repetir; fechas bien formadas. Lo que venga de la base de datos o del CRM pasa por aquí. */
+export function sanitizeAvailability(input: any): Availability {
+  const weekly: Record<string, string[]> = {};
+  for (const d of ['0', '1', '2', '3', '4', '5', '6']) {
+    const list = Array.isArray(input?.weekly?.[d]) ? input.weekly[d] : [];
+    const clean = Array.from(new Set<string>(list.filter((t: unknown) => typeof t === 'string' && SLOT_OPTIONS.includes(t)))).sort();
+    if (clean.length) weekly[d] = clean;
+  }
+  const blockedDates = Array.isArray(input?.blockedDates)
+    ? Array.from(new Set<string>(input.blockedDates.filter((d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort().slice(0, 400)
+    : [];
+  return { weekly, blockedDates };
+}
+
+function slotsOfDate(date: string, avail: Availability): string[] {
+  if (avail.blockedDates.includes(date)) return [];
+  return avail.weekly[String(dayOfWeek(date))] || [];
+}
 export const MIN_LEAD_HOURS = 3;
 export const BOOKING_DAYS_AHEAD = 21;
 export const CALL_DURATION_MIN = 30;
@@ -82,21 +122,44 @@ export function isWeekday(date: string): boolean {
 }
 
 /** Upcoming bookable dates (Mon–Fri) in BOOKING_TZ, starting today. */
-export function getBookableDays(now: Date = new Date(), daysAhead: number = BOOKING_DAYS_AHEAD): string[] {
+export function getBookableDays(now: Date = new Date(), daysAhead: number = BOOKING_DAYS_AHEAD, avail: Availability = DEFAULT_AVAILABILITY): string[] {
   const start = todayInBookingTz(now);
   const days: string[] = [];
   for (let i = 0; i <= daysAhead; i++) {
     const d = addDays(start, i);
-    if (isWeekday(d) && getSlotsForDay(d, now).length > 0) days.push(d);
+    if (getSlotsForDay(d, now, avail).length > 0) days.push(d);
   }
   return days;
 }
 
 /** Slot times still reachable for a date (respects the minimum lead time). */
-export function getSlotsForDay(date: string, now: Date = new Date()): string[] {
-  if (!DATE_RE.test(date) || !isWeekday(date)) return [];
+export function getSlotsForDay(date: string, now: Date = new Date(), avail: Availability = DEFAULT_AVAILABILITY): string[] {
+  if (!DATE_RE.test(date)) return [];
   const earliest = now.getTime() + MIN_LEAD_HOURS * 3600 * 1000;
-  return SLOT_TIMES.filter((t) => zonedTimeToUtc(date, t).getTime() >= earliest);
+  return slotsOfDate(date, avail).filter((t) => zonedTimeToUtc(date, t).getTime() >= earliest);
+}
+
+/**
+ * Huecos libres de los próximos días como instantes UTC (ISO), quitando las franjas ya reservadas.
+ * `taken` son los instantes de las llamadas existentes (ms desde epoch).
+ */
+export function freeSlots(now: Date = new Date(), avail: Availability = DEFAULT_AVAILABILITY, taken: Set<number> = new Set(), daysAhead: number = BOOKING_DAYS_AHEAD): string[] {
+  const out: string[] = [];
+  for (const d of getBookableDays(now, daysAhead, avail)) {
+    for (const t of getSlotsForDay(d, now, avail)) {
+      const at = zonedTimeToUtc(d, t);
+      if (!taken.has(at.getTime())) out.push(at.toISOString());
+    }
+  }
+  return out;
+}
+
+/** ¿Este instante es un hueco que se ofrece ahora mismo? (sin mirar si está ocupado) */
+export function isOfferedInstant(iso: unknown, now: Date = new Date(), avail: Availability = DEFAULT_AVAILABILITY): Date | null {
+  if (typeof iso !== 'string' || iso.length > 40) return null;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  return freeSlots(now, avail).includes(at.toISOString()) ? at : null;
 }
 
 // Not a discriminated union on purpose: this project doesn't run with strictNullChecks, where that can't narrow.
@@ -107,18 +170,18 @@ export interface SlotCheck {
 }
 
 /** Full server-side validation of a requested slot. */
-export function validateSlot(date: unknown, time: unknown, now: Date = new Date()): SlotCheck {
+export function validateSlot(date: unknown, time: unknown, now: Date = new Date(), avail: Availability = DEFAULT_AVAILABILITY): SlotCheck {
   if (typeof date !== 'string' || typeof time !== 'string' || !DATE_RE.test(date) || !TIME_RE.test(time)) {
     return { ok: false, error: 'Elige un día y una hora válidos' };
   }
-  if (Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || !SLOT_TIMES.includes(time)) {
+  if (Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || !SLOT_OPTIONS.includes(time)) {
     return { ok: false, error: 'Elige un día y una hora válidos' };
   }
   const today = todayInBookingTz(now);
   if (date > addDays(today, BOOKING_DAYS_AHEAD)) {
     return { ok: false, error: 'Ese día aún no está disponible' };
   }
-  if (!getSlotsForDay(date, now).includes(time)) {
+  if (!getSlotsForDay(date, now, avail).includes(time)) {
     return { ok: false, error: 'Esa franja ya no está disponible' };
   }
   return { ok: true, at: zonedTimeToUtc(date, time) };
@@ -184,4 +247,110 @@ export function sanitizeAnswers(input: any): CallAnswers {
   const budget = typeof input?.budget === 'string' && BUDGET_OPTIONS.includes(input.budget) ? input.budget : '';
   const timeline = typeof input?.timeline === 'string' && TIMELINE_OPTIONS.includes(input.timeline) ? input.timeline : '';
   return { needs: Array.from(new Set<string>(needs)), budget, timeline };
+}
+
+/* ── Países y zonas horarias ─────────────────────────────────────────────────── */
+
+export interface BookingCountry {
+  code: string;
+  name: string;
+  tz: string;
+  /** Prefijo telefónico, para adivinar el país por el WhatsApp que ha escrito */
+  dial: string;
+}
+
+/** España y Latinoamérica (más algún país con alumnos habituales). Con varias zonas, la de la capital. */
+export const BOOKING_COUNTRIES: BookingCountry[] = [
+  { code: 'ES', name: 'España (península)', tz: 'Europe/Madrid', dial: '34' },
+  { code: 'IC', name: 'España (Canarias)', tz: 'Atlantic/Canary', dial: '' },
+  { code: 'MX', name: 'México (Ciudad de México)', tz: 'America/Mexico_City', dial: '52' },
+  { code: 'CO', name: 'Colombia', tz: 'America/Bogota', dial: '57' },
+  { code: 'AR', name: 'Argentina', tz: 'America/Argentina/Buenos_Aires', dial: '54' },
+  { code: 'PE', name: 'Perú', tz: 'America/Lima', dial: '51' },
+  { code: 'CL', name: 'Chile', tz: 'America/Santiago', dial: '56' },
+  { code: 'EC', name: 'Ecuador', tz: 'America/Guayaquil', dial: '593' },
+  { code: 'VE', name: 'Venezuela', tz: 'America/Caracas', dial: '58' },
+  { code: 'UY', name: 'Uruguay', tz: 'America/Montevideo', dial: '598' },
+  { code: 'PY', name: 'Paraguay', tz: 'America/Asuncion', dial: '595' },
+  { code: 'BO', name: 'Bolivia', tz: 'America/La_Paz', dial: '591' },
+  { code: 'DO', name: 'República Dominicana', tz: 'America/Santo_Domingo', dial: '1809' },
+  { code: 'PR', name: 'Puerto Rico', tz: 'America/Puerto_Rico', dial: '1787' },
+  { code: 'CR', name: 'Costa Rica', tz: 'America/Costa_Rica', dial: '506' },
+  { code: 'PA', name: 'Panamá', tz: 'America/Panama', dial: '507' },
+  { code: 'GT', name: 'Guatemala', tz: 'America/Guatemala', dial: '502' },
+  { code: 'HN', name: 'Honduras', tz: 'America/Tegucigalpa', dial: '504' },
+  { code: 'SV', name: 'El Salvador', tz: 'America/El_Salvador', dial: '503' },
+  { code: 'NI', name: 'Nicaragua', tz: 'America/Managua', dial: '505' },
+  { code: 'CU', name: 'Cuba', tz: 'America/Havana', dial: '53' },
+  { code: 'BR', name: 'Brasil (São Paulo)', tz: 'America/Sao_Paulo', dial: '55' },
+  { code: 'US', name: 'Estados Unidos (Miami / Nueva York)', tz: 'America/New_York', dial: '1' },
+  { code: 'PT', name: 'Portugal', tz: 'Europe/Lisbon', dial: '351' },
+];
+
+/** «México (Ciudad de México)» → «México»: para frases como «hora de México». */
+export function countryShortName(c: BookingCountry | undefined | null): string | null {
+  return c ? c.name.replace(/\s*\(.*\)$/, '') : null;
+}
+
+export function countryByCode(code: unknown): BookingCountry | undefined {
+  return BOOKING_COUNTRIES.find((c) => c.code === code);
+}
+
+/** País por el prefijo del teléfono (+52 …, 0052 …). El prefijo más largo gana (+1809 antes que +1). */
+export function countryFromPhone(phone: string | null | undefined): BookingCountry | undefined {
+  const raw = (phone || '').trim();
+  if (!raw.startsWith('+') && !raw.startsWith('00')) return undefined;
+  const digits = raw.replace(/^00/, '').replace(/\D/g, '');
+  return [...BOOKING_COUNTRIES]
+    .filter((c) => c.dial && digits.startsWith(c.dial))
+    .sort((a, b) => b.dial.length - a.dial.length)[0];
+}
+
+/** País por la zona horaria del navegador; si no está en la lista, undefined. */
+export function countryFromTz(tz: string | null | undefined): BookingCountry | undefined {
+  return BOOKING_COUNTRIES.find((c) => c.tz === tz);
+}
+
+/** Zona horaria válida para Intl (para guardar la del visitante sin fiarse de lo que mande). */
+export function isValidTz(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || tz.length > 64 || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fecha (YYYY-MM-DD) de un instante en una zona horaria. */
+export function dayKeyIn(iso: string | Date, tz: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(typeof iso === 'string' ? new Date(iso) : iso);
+}
+
+/** Hora local (0–23) de un instante en una zona horaria. */
+export function hourIn(iso: string | Date, tz: string): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(typeof iso === 'string' ? new Date(iso) : iso));
+}
+
+/** Horas razonables para recibir una llamada en tu país: de 7:00 a 22:00. Lo de madrugada no se ofrece. */
+export const LOCAL_HOURS = { from: 7, to: 22 };
+
+export function isReasonableLocalHour(iso: string | Date, tz: string): boolean {
+  const h = hourIn(iso, tz);
+  return h >= LOCAL_HOURS.from && h < LOCAL_HOURS.to;
+}
+
+export function formatDateIn(iso: string | Date, tz: string, opts: { withYear?: boolean } = {}): string {
+  const text = new Intl.DateTimeFormat('es-ES', {
+    timeZone: tz,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(opts.withYear ? { year: 'numeric' } : {}),
+  }).format(typeof iso === 'string' ? new Date(iso) : iso);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function formatTimeIn(iso: string | Date, tz: string): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(typeof iso === 'string' ? new Date(iso) : iso);
 }

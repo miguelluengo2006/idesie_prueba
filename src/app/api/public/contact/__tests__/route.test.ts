@@ -114,7 +114,7 @@ afterEach(() => {
 
 // ─── Booked call ──────────────────────────────────────────────────────────────
 
-describe('POST /api/public/contact — llamada (el hueco se elige en Calendly)', () => {
+describe('POST /api/public/contact — llamada (el hueco se elige después en el calendario propio)', () => {
   const call = () => ({
     kind: 'call',
     name: 'Laura Pérez',
@@ -135,7 +135,7 @@ describe('POST /api/public/contact — llamada (el hueco se elige en Calendly)',
       phone: '+34 600 111 222',
       answers: { needs: ['Máster BIM'], budget: 'Sin definir', timeline: 'Lo antes posible' },
     });
-    // Sin franja propia: el día y la hora los gestiona Calendly
+    // Sin franja todavía: el día y la hora se eligen después
     expect(state.inserted.call_at).toBeUndefined();
     expect((await res.json()).id).toBe('lead-1');
   });

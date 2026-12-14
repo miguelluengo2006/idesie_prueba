@@ -75,7 +75,7 @@ function feedOf(leads: Lead[]): FeedEvent[] {
         href: `/portal/leads?open=${l.id}`,
         tone: 'green',
       });
-    } else if (l.kind === 'call' && l.call_at) {
+    } else if (l.call_at) {
       events.push({
         id: `${l.id}-call`,
         at: l.created_at,

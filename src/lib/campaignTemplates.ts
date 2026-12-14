@@ -84,7 +84,7 @@ Si trabajas en arquitectura, ingeniería o construcción, este es el momento de 
 
 [[Quiero más información|https://idesie.com]]
 
-[[Reservar una llamada de 30 min|${CONTACT.calendlyUrl}|outline]]
+[[Reservar una llamada de 30 min|${CONTACT.bookingUrl}|outline]]
 
 ---
 
@@ -98,7 +98,7 @@ Si trabajas en arquitectura, ingeniería o construcción, este es el momento de 
 
 Vimos que te interesó nuestra formación. Si quieres, te ayudamos a elegir el programa que mejor encaja contigo en una llamada corta y sin compromiso.
 
-[[Elegir día y hora|${CONTACT.calendlyUrl}]]
+[[Elegir día y hora|${CONTACT.bookingUrl}]]
 
 Un saludo,
 El equipo de ${CONTACT.name}`,

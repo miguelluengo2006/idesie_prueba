@@ -64,7 +64,7 @@ export function leadAlertText(l: LeadAlert): string {
     lines.push('📞 <b>Llamada agendada</b>');
     lines.push(`🗓 <b>${esc(formatCallDate(l.callAt))} · ${esc(formatCallTime(l.callAt))}</b> (${BOOKING_TZ.split('/')[1]})`);
   } else if (l.kind === 'call') {
-    lines.push('📞 <b>Quiere una llamada</b> (elige hueco en Calendly)');
+    lines.push('📞 <b>Quiere una llamada</b> (aún no ha elegido hora)');
   } else if (l.packName) {
     lines.push('🎁 <b>Nueva solicitud · Pack de Bienvenida</b>');
   } else {

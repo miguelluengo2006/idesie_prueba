@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, ExternalLink, Loader2, MessageCircle } from 'lucide-react';
+import { ArrowRight, Check, Loader2, MessageCircle } from 'lucide-react';
 import { CONTACT } from '@/lib/bim';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
-import { calendlyUrl, isCalendlyScheduled } from '@/lib/calendly';
+import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
+import { formatDateIn, formatTimeIn } from '@/lib/booking';
 import { readAttribution } from '@/lib/attribution';
 import { gaEvent } from '@/lib/googleAnalytics';
 
@@ -63,12 +64,9 @@ export default function EnrollForm() {
   const [honey, setHoney] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [serverError, setServerError] = useState<string | null>(null);
-  // Tras enviar: el lead (id + firma) para avisar al servidor cuando reserve la llamada en Calendly
+  // Tras enviar: el lead (id + firma) con el que se reserva la llamada en el calendario propio
   const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
-  const [booked, setBooked] = useState(false);
-  const [calendarLoaded, setCalendarLoaded] = useState(false);
-  const [embedDomain, setEmbedDomain] = useState('');
-  useEffect(() => setEmbedDomain(window.location.hostname), []);
+  const [booked, setBooked] = useState<BookedCall | null>(null);
 
   const errors = validate(values);
   const show = (k: keyof Errors) => (touched[k] ? errors[k] : undefined);
@@ -136,31 +134,12 @@ export default function EnrollForm() {
 
   const p = PROGRAMS[program];
   const firstName = values.name.trim().split(/\s+/)[0];
-  const calendarSrc = useMemo(
-    () => calendlyUrl({ name: values.name.trim(), email: values.email.trim(), embedDomain }),
-    [values.name, values.email, embedDomain]
-  );
-
-  // Calendly avisa desde su iframe cuando la persona termina de reservar: lo medimos y lo apuntamos en el CRM
-  useEffect(() => {
-    if (status !== 'sent') return;
-    const onMessage = (e: MessageEvent) => {
-      if (!isCalendlyScheduled(e.origin, e.data) || booked) return;
-      setBooked(true);
-      metaTrack('Schedule', { content_name: p.short }, lead ? `call-${lead.id}` : undefined);
-      gaEvent('call_booked', { form: 'landing_inscripcion', program: p.short });
-      if (lead) {
-        fetch('/api/public/contact/booked', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: lead.id, token: lead.token, ...metaMatchData() }),
-          keepalive: true,
-        }).catch(() => {});
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [status, booked, lead, p.short]);
+  const onBooked = (b: BookedCall) => {
+    setBooked(b);
+    metaTrack('Schedule', { content_name: p.short }, lead ? `call-${lead.id}` : undefined);
+    gaEvent('call_booked', { form: 'landing_inscripcion', program: p.short });
+    doneRef.current?.focus();
+  };
   const waText = `Hola, soy ${values.name.trim()}. Acabo de enviar mi inscripción al ${p.short} desde la web de IDESIE y me interesa mucho la formación. ¿Me contáis los siguientes pasos?`;
   const waHref = `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`;
 
@@ -175,36 +154,14 @@ export default function EnrollForm() {
         </h3>
         <p className="mt-4 text-lg leading-relaxed text-white">
           {booked
-            ? `Te llega la confirmación a ${values.email.trim()}. Admisiones te llamará a esa hora para hablar de tu perfil y del ${p.short}.`
+            ? `${formatDateIn(booked.at, booked.tz)} a las ${formatTimeIn(booked.at, booked.tz)}${booked.countryName ? ` (hora de ${booked.countryName})` : ''}. Te llega la confirmación a ${values.email.trim()}, con un enlace por si necesitas cambiarla. Admisiones te llamará a esa hora para hablar de tu perfil y del ${p.short}.`
             : 'Último paso: elige día y hora para tu llamada de 30 minutos con admisiones. Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.'}
         </p>
 
-        {!booked && (
-          <div className="relative mt-6 bg-white cut overflow-hidden min-h-[640px]">
-            {!calendarLoaded && (
-              <div className="absolute inset-0 flex items-center justify-center gap-2 text-[15px] text-[var(--blue-deep)]" aria-hidden="true">
-                <Loader2 className="w-5 h-5 animate-spin" /> Cargando el calendario…
-              </div>
-            )}
-            {embedDomain && (
-              <iframe
-                src={calendarSrc}
-                title="Calendario para elegir el día y la hora de la llamada con admisiones"
-                onLoad={() => setCalendarLoaded(true)}
-                className="relative w-full h-[700px] border-0"
-              />
-            )}
+        {!booked && lead && (
+          <div className="mt-6">
+            <CallScheduler leadId={lead.id} token={lead.token} phone={values.phone} onBooked={onBooked} />
           </div>
-        )}
-        {!booked && (
-          <a
-            href={calendlyUrl({ name: values.name.trim(), email: values.email.trim() })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 text-[15px] text-[#e6efff] underline underline-offset-4 self-start"
-          >
-            ¿No se ve bien? Abrir el calendario en otra pestaña <ExternalLink className="w-4 h-4" aria-hidden="true" />
-          </a>
         )}
 
         <div className="mt-8 border-t border-white/25 pt-6">

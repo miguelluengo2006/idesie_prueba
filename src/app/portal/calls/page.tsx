@@ -10,6 +10,7 @@ import type { Lead } from '@/app/portal/leads/context';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import { leadWaContext, statusMeta } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
+import AvailabilityEditor from '@/components/portal/AvailabilityEditor';
 import { EmptyState, Page, Skeleton, untilLabel } from '@/components/portal/ui';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { cn } from '@/lib/utils';
@@ -61,7 +62,7 @@ export default function CallsPage() {
   const today = todayInBookingTz();
 
   const groups = useMemo(() => {
-    const calls = leads.filter((l) => l.kind === 'call' && l.call_at);
+    const calls = leads.filter((l) => !!l.call_at);
     const upcoming = upcomingCalls(calls, now);
     const upcomingIds = new Set(upcoming.map((l) => l.id));
     const byTime = (asc: boolean) => (a: Lead, b: Lead) =>
@@ -126,11 +127,11 @@ export default function CallsPage() {
   }
 
   const selected = selectedId ? leads.find((l) => l.id === selectedId) || null : null;
-  const totalCalls = leads.filter((l) => l.kind === 'call').length;
+  const totalCalls = leads.filter((l) => !!l.call_at).length;
   const nextId = groups.upcoming[0]?.id;
 
   return (
-    <Page title="Llamadas" subtitle={totalCalls > 0 ? 'Agenda de llamadas reservadas desde la web' : undefined} width="max-w-4xl">
+    <Page title="Llamadas" subtitle={totalCalls > 0 ? 'Agenda de llamadas reservadas desde la web y la landing' : undefined} width="max-w-4xl">
       {/* Semana */}
       <div className="card-liquid rounded-3xl p-2.5 md:p-3 pn-in">
         <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Filtrar por día">
@@ -269,6 +270,8 @@ export default function CallsPage() {
           </section>
         ))
       )}
+
+      {session?.access_token && <AvailabilityEditor token={session.access_token} canEdit />}
 
       <LeadDetailModal lead={selected} onClose={closeModal} accessToken={session?.access_token} onChange={refetch} allLeads={leads} onOpenLead={setSelectedId} />
     </Page>

@@ -43,8 +43,8 @@ export interface WaContext {
   cohortName?: string | null;
   /** Inicio de su convocatoria (YYYY-MM-DD) */
   startsAt?: string | null;
-  /** Enlace de reserva; por defecto el calendario de IDESIE */
-  calendlyUrl?: string;
+  /** Enlace de reserva; por defecto la página de contacto con el calendario de IDESIE */
+  bookingUrl?: string;
 }
 
 /** «ana lópez» → «Ana»; un email o nada → '' (el saludo queda sin nombre). */
@@ -58,7 +58,7 @@ export function waMessage(intent: WaIntent, ctx: WaContext = {}): string {
   if (intent === 'blank') return '';
   const name = firstName(ctx.name);
   const hello = name ? `Hola ${name}, te escribimos de ${CONTACT.name}.` : `Hola, te escribimos de ${CONTACT.name}.`;
-  const calendar = ctx.calendlyUrl || CONTACT.calendlyUrl;
+  const calendar = ctx.bookingUrl || CONTACT.bookingUrl;
   const about = ctx.interest ? ` sobre ${ctx.interest}` : '';
   const start = ctx.startsAt ? ` El curso empieza el ${formatStartDate(ctx.startsAt)}.` : '';
   const group = ctx.cohortName ? ` (${ctx.cohortName})` : '';

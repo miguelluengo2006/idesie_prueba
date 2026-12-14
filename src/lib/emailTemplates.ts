@@ -1,4 +1,4 @@
-import { formatCallDate, formatCallTime } from '@/lib/booking';
+import { BOOKING_TZ, formatCallDate, formatCallTime, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { whatsappDigits } from '@/lib/contact';
 
 /**
@@ -171,7 +171,7 @@ export function leadEmail(lead: LeadMailData, opts: EmailOptions): RenderedEmail
   const receivedAt = opts.receivedAt || new Date();
   const isCall = lead.kind === 'call' && !!lead.callAt;
   const isPack = !!lead.pack;
-  // Quien pide una llamada elige el hueco en Calendly: aquí solo sabemos que la quiere
+  // Quien pide una llamada y aún no ha elegido hueco: aquí solo sabemos que la quiere
   const wantsCall = lead.kind === 'call' && !lead.callAt;
   const who = lead.company ? `${lead.name} (${lead.company})` : lead.name;
   const when = isCall ? `${formatCallDate(lead.callAt!)} · ${formatCallTime(lead.callAt!)}` : '';
@@ -398,8 +398,8 @@ export interface LeadAckData {
   name: string;
   /** Programa que ha pedido («Máster BIM Presencial (Madrid)»…) */
   interest: string;
-  /** Calendario para reservar la llamada, ya con su nombre y email */
-  calendlyUrl: string;
+  /** Página para elegir día y hora de la llamada (enlace personal) */
+  bookingUrl: string;
   /** Chat de WhatsApp de admisiones con el mensaje escrito */
   whatsappUrl: string;
   brand?: string;
@@ -424,7 +424,7 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
         <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">Una llamada de 30 minutos con admisiones</div>
         <p style="margin:8px 0 0;font:400 15px/1.6 ${FONT};color:${C.ink};">Hablamos de tu perfil, resolvemos tus dudas (empresa, horarios, título, visado si vienes de fuera) y, si encajas, te explicamos cómo reservar tu plaza. Sin compromiso.</p>
       </div>
-      <div style="margin:22px 0 8px;">${button(d.calendlyUrl, 'Elegir día y hora', true)}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
+      <div style="margin:22px 0 8px;">${button(d.bookingUrl, 'Elegir día y hora', true)}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
       <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Si prefieres no reservar, te escribimos nosotros por WhatsApp o te llamamos en las próximas horas laborables. Puedes responder a este correo con cualquier duda.</p>`,
     subject
   );
@@ -433,10 +433,78 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
     `${hello} gracias por tu interés en el ${d.interest}.`,
     '',
     'Siguiente paso: una llamada de 30 minutos con admisiones para hablar de tu perfil y resolver tus dudas, sin compromiso.',
-    `Elige día y hora: ${d.calendlyUrl}`,
+    `Elige día y hora: ${d.bookingUrl}`,
     `O escríbenos por WhatsApp: ${d.whatsappUrl}`,
     '',
     'Si prefieres no reservar, te escribimos nosotros en las próximas horas laborables.',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+export interface CallBookedData {
+  name: string;
+  /** Instante de la llamada */
+  at: Date;
+  /** Zona horaria de la persona (su país) */
+  tz: string;
+  countryName?: string | null;
+  interest?: string | null;
+  /** Enlace personal para cambiar o cancelar */
+  manageUrl: string;
+  whatsappUrl: string;
+  /** «booked» primera reserva, «moved» cambio de hora, «cancelled» cancelada */
+  mode: 'booked' | 'moved' | 'cancelled';
+  brand?: string;
+}
+
+/** Confirmación a quien reserva (o cambia o cancela) la llamada, con la hora de su país y la de Madrid. */
+export function callBookedEmail(d: CallBookedData): RenderedEmail {
+  const brand = d.brand || 'IDESIE';
+  const first = d.name.trim().split(/\s+/)[0] || '';
+  const hello = first ? `Hola ${first},` : 'Hola,';
+  const day = formatDateIn(d.at, d.tz, { withYear: true });
+  const time = formatTimeIn(d.at, d.tz);
+  const sameTz = formatTimeIn(d.at, d.tz) === formatTimeIn(d.at, BOOKING_TZ) && formatDateIn(d.at, d.tz) === formatDateIn(d.at, BOOKING_TZ);
+  const where = d.countryName ? `hora de ${d.countryName}` : 'tu hora';
+  const madrid = sameTz ? '' : `${formatDateIn(d.at, BOOKING_TZ)} a las ${formatTimeIn(d.at, BOOKING_TZ)} en Madrid`;
+
+  const subject =
+    d.mode === 'cancelled'
+      ? 'Tu llamada con admisiones está cancelada'
+      : d.mode === 'moved'
+        ? `Llamada cambiada: ${day.toLowerCase()} a las ${time}`
+        : `Llamada confirmada: ${day.toLowerCase()} a las ${time}`;
+  const title = d.mode === 'cancelled' ? 'Llamada cancelada' : d.mode === 'moved' ? 'Hemos cambiado tu llamada' : 'Tu llamada está confirmada';
+  const intro =
+    d.mode === 'cancelled'
+      ? 'Hemos cancelado tu llamada con admisiones. Si quieres, puedes reservar otra cuando te venga bien.'
+      : `Te llamará una persona de admisiones${d.interest ? ` para hablar del <strong style="color:${C.ink};">${esc(d.interest)}</strong>` : ''}: unos 30 minutos para conocer tu perfil y resolver tus dudas, sin compromiso.`;
+
+  const html = customerShell(
+    brand,
+    `<h1 style="margin:0;font:800 26px/1.15 ${FONT};letter-spacing:-.02em;color:${C.ink};">${esc(title)}</h1>
+      <p style="margin:12px 0 0;font:400 16px/1.5 ${FONT};color:${C.muted};">${esc(hello)} ${intro}</p>
+      ${
+        d.mode === 'cancelled'
+          ? ''
+          : `<div style="margin:22px 0;background:${C.soft};border:1px solid ${C.line};border-radius:14px;padding:18px 20px;">
+        <div style="font:700 12px/1 ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${C.muted};">Cuándo</div>
+        <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">${esc(day)} · ${esc(time)}</div>
+        <p style="margin:6px 0 0;font:400 14px/1.5 ${FONT};color:${C.muted};">${esc(where)}${madrid ? ` · ${esc(madrid)}` : ''} · 30 minutos. Te llamamos al teléfono que nos diste.</p>
+      </div>`
+      }
+      <div style="margin:22px 0 8px;">${button(d.manageUrl, d.mode === 'cancelled' ? 'Reservar otra llamada' : 'Cambiar o cancelar', d.mode === 'cancelled')}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
+      ${d.mode === 'cancelled' ? '' : `<p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Te adjuntamos la invitación para que la añadas a tu calendario.</p>`}`,
+    subject
+  );
+
+  const text = [
+    `${hello} ${intro.replace(/<[^>]+>/g, '')}`,
+    '',
+    ...(d.mode === 'cancelled' ? [] : [`Cuándo: ${day} a las ${time} (${where})${madrid ? ` · ${madrid}` : ''} · 30 minutos.`, '']),
+    `${d.mode === 'cancelled' ? 'Reservar otra llamada' : 'Cambiar o cancelar'}: ${d.manageUrl}`,
+    `WhatsApp: ${d.whatsappUrl}`,
   ].join('\n');
 
   return { subject, html, text };

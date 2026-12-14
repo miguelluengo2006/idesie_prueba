@@ -23,13 +23,13 @@ describe('whatsapp del panel', () => {
     const m = waMessage('call', { name: 'Ana López', interest: 'Máster BIM Full Time' });
     expect(m).toContain('Hola Ana');
     expect(m).toContain('Máster BIM Full Time');
-    expect(m).toContain('https://calendly.com/idesie-info/30min');
+    expect(m).toContain('https://www.idesie.com/contacto');
   });
 
   it('el recordatorio dice cuándo es la llamada si ya está fijada', () => {
     const m = waMessage('reminder', { name: 'Ana', callAt: '2026-11-03T16:00:00Z' });
     expect(m).toMatch(/martes, 3 de noviembre a las 17:00/);
-    expect(waMessage('reminder', { name: 'Ana' })).toContain('calendly.com');
+    expect(waMessage('reminder', { name: 'Ana' })).toContain('idesie.com/contacto');
   });
 
   it('matrícula y bienvenida mencionan la convocatoria y su fecha de inicio', () => {

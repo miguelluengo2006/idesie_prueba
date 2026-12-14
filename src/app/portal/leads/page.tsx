@@ -141,7 +141,7 @@ export default function LeadsPage() {
   // Llamada próxima de cada persona: la suya propia o la de otra solicitud con el mismo email / teléfono
   const callOf = useMemo(() => {
     const byKey = new Map<string, Lead>();
-    for (const c of upcomingCalls(leads.filter((l) => l.kind === 'call'))) {
+    for (const c of upcomingCalls(leads.filter((l) => !!l.call_at))) {
       for (const k of contactKeys(c)) if (!byKey.has(k)) byKey.set(k, c);
     }
     return (l: Lead): Lead | null => {

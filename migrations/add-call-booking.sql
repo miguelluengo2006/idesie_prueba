@@ -1,23 +1,16 @@
--- Call booking on leads: a lead can now be a scheduled call (kind = 'call')
--- with a date/time, a phone number and answers to the pre-call questions.
--- Additive and idempotent — safe to run more than once. Existing rows keep
--- working as plain proposal requests (kind = 'proposal').
+-- Reserva de llamadas propia (sustituye a Calendly).
+-- booking_settings: horario semanal (hora de Madrid) y días cerrados que el equipo edita desde CRM → Llamadas.
+CREATE TABLE IF NOT EXISTS booking_settings (
+  owner_id UUID PRIMARY KEY,
+  weekly JSONB NOT NULL DEFAULT '{}'::jsonb,
+  blocked_dates TEXT[] NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE booking_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON booking_settings FROM anon, authenticated;
 
-ALTER TABLE leads ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'proposal';
-ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone TEXT;
-ALTER TABLE leads ADD COLUMN IF NOT EXISTS call_at TIMESTAMPTZ;
-ALTER TABLE leads ADD COLUMN IF NOT EXISTS answers JSONB;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'leads_kind_check') THEN
-    ALTER TABLE leads ADD CONSTRAINT leads_kind_check CHECK (kind IN ('proposal', 'call'));
-  END IF;
-END $$;
-
-CREATE INDEX IF NOT EXISTS idx_leads_call_at ON leads(call_at) WHERE call_at IS NOT NULL;
-
--- One active call per time slot. Cancelled calls (status = 'lost') free the slot.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_leads_call_slot
-  ON leads(owner_id, call_at)
-  WHERE kind = 'call' AND call_at IS NOT NULL AND status <> 'lost';
+-- Una sola llamada por franja: dos personas no pueden reservar la misma hora aunque lo hagan a la vez.
+-- Una llamada cancelada (call_at a null) o un lead descartado (lost) liberan la franja.
+CREATE UNIQUE INDEX IF NOT EXISTS leads_one_call_per_slot
+  ON leads (owner_id, call_at)
+  WHERE call_at IS NOT NULL AND status <> 'lost';

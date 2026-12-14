@@ -10,7 +10,7 @@ import { sanitizeAnswers } from '@/lib/booking';
 import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
 import { phoneKey } from '@/lib/leadActions';
-import { calendlyUrl } from '@/lib/calendly';
+import { manageCallUrl } from '@/lib/bookingServer';
 import { CONTACT } from '@/lib/bim';
 
 const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
@@ -39,8 +39,8 @@ function sanitizeUtm(input: any): Record<string, string> | null {
 }
 
 // POST /api/public/contact - request from the public site (no auth).
-//   kind "call"     → quiere una llamada: teléfono y respuestas previas. El día y la hora los elige en Calendly,
-//                      así que aquí no hay franja: se guarda como lead y el panel lo ve en Leads
+//   kind "call"     → quiere una llamada: teléfono y respuestas previas. El día y la hora los elige después en el
+//                      calendario propio (POST /api/public/booking con el id y la firma que devolvemos aquí)
 //   kind "proposal" → free-text proposal request (default when no kind is sent)
 //   source "landing" → the ads landing form: WhatsApp + name (+ business/interest); email is optional
 //                      and ad attribution (utm_*, fbclid) is stored with the lead
@@ -306,7 +306,7 @@ export async function POST(req: NextRequest) {
           const ack = leadAckEmail({
             name,
             interest,
-            calendlyUrl: calendlyUrl({ name, email }),
+            bookingUrl: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)),
             whatsappUrl: `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`,
             brand: owner.business_name || undefined,
           });

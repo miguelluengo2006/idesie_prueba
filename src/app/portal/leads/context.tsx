@@ -85,9 +85,9 @@ export function useLeadsContext() {
 
 // ---- derived views shared by the dashboard, calls and requests pages ----
 
-/** Calls that are still on the calendar: booked, not cancelled (lost) and not yet marked as done. */
+/** Calls that are still on the calendar: booked (from any form), not cancelled (lost) and not yet marked as done. */
 export function isPendingCall(l: Lead): boolean {
-  return l.kind === 'call' && !!l.call_at && l.status === 'new';
+  return !!l.call_at && l.status === 'new';
 }
 
 export function upcomingCalls(leads: Lead[], now: number = Date.now()): Lead[] {
@@ -97,7 +97,7 @@ export function upcomingCalls(leads: Lead[], now: number = Date.now()): Lead[] {
     .sort((a, b) => new Date(a.call_at!).getTime() - new Date(b.call_at!).getTime());
 }
 
-/** New requests that still need a first reply (calls are tracked on their own page). */
+/** New requests that still need a first reply (calls, including those booked after a form, are tracked on their own page). */
 export function newRequests(leads: Lead[]): Lead[] {
-  return leads.filter((l) => l.kind !== 'call' && l.status === 'new');
+  return leads.filter((l) => l.kind !== 'call' && !l.call_at && l.status === 'new');
 }

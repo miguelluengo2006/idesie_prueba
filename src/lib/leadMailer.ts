@@ -42,6 +42,8 @@ export interface LeadMailMessage {
   idempotencyKey?: string;
   /** Cabeceras extra (p. ej. List-Unsubscribe en las campañas) */
   headers?: Record<string, string>;
+  /** Adjuntos (p. ej. la invitación .ics de la llamada); `content` en base64 */
+  attachments?: { filename: string; content: string; contentType?: string }[];
 }
 
 /** El mismo remitente y proveedor, pero con otro destinatario (campañas: un email por contacto). */
@@ -69,6 +71,9 @@ export async function sendLeadMail(mailer: LeadMailer, msg: LeadMailMessage): Pr
       ...(msg.text ? { text: msg.text } : {}),
       ...(msg.replyTo ? { reply_to: msg.replyTo } : {}),
       ...(msg.headers ? { headers: msg.headers } : {}),
+      ...(msg.attachments?.length
+        ? { attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content, ...(a.contentType ? { content_type: a.contentType } : {}) })) }
+        : {}),
     }),
   });
   if (!res.ok) {

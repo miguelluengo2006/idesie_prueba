@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { metaTrack } from '@/lib/metaPixel';
-import { ArrowUpRight, CheckCircle2, ExternalLink, Loader2 } from 'lucide-react';
-import { BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS } from '@/lib/booking';
-import { calendlyUrl, isCalendlyScheduled } from '@/lib/calendly';
+import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS, formatDateIn, formatTimeIn } from '@/lib/booking';
+import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
 import { readAttribution } from '@/lib/attribution';
 
 const inputClass =
@@ -30,7 +30,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
 
 /**
  * Reserva de llamada en dos pasos: primero nos deja sus datos (así nunca se pierde un contacto, aunque no llegue
- * a reservar) y después elige el día y la hora en el calendario de Calendly, incrustado ya con su nombre y email.
+ * a reservar) y después elige el día y la hora en el calendario propio, con las horas de su país.
  * Se muestra en la página y en el diálogo que abren todos los botones de «Agendar llamada».
  */
 export default function BookCallForm({
@@ -59,29 +59,17 @@ export default function BookCallForm({
 
   const [status, setStatus] = useState<'idle' | 'sending'>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [leadId, setLeadId] = useState<string | null>(null);
-  const [booked, setBooked] = useState(false);
-  const [calendarLoaded, setCalendarLoaded] = useState(false);
+  const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
+  const [booked, setBooked] = useState<BookedCall | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const toggleNeed = (n: string) => setNeeds((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
 
-  // El dominio sale del navegador, así que se calcula tras montar (el servidor no lo conoce)
-  const [embedDomain, setEmbedDomain] = useState('');
-  useEffect(() => setEmbedDomain(window.location.hostname), []);
-  const calendarSrc = useMemo(() => calendlyUrl({ name, email, embedDomain }), [name, email, embedDomain]);
-
-  // Calendly avisa desde su iframe cuando la persona termina de reservar
-  useEffect(() => {
-    if (step !== 2) return;
-    const onMessage = (e: MessageEvent) => {
-      if (!isCalendlyScheduled(e.origin, e.data)) return;
-      setBooked(true);
-      metaTrack('Schedule', { content_name: pack || 'Llamada' }, leadId ? `call-${leadId}` : undefined);
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [step, pack, leadId]);
+  const onBooked = (b: BookedCall) => {
+    setBooked(b);
+    metaTrack('Schedule', { content_name: pack || 'Llamada' }, lead ? `call-${lead.id}` : undefined);
+    topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +93,7 @@ export default function BookCallForm({
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar. Inténtalo de nuevo.');
       // Lead = contacto conseguido; eventID evita duplicados con un posible envío desde servidor
       metaTrack('Lead', { content_name: pack || 'Llamada' }, data.id ? `lead-${data.id}` : undefined);
-      setLeadId(data.id || null);
+      setLead(data.id && data.token ? { id: data.id, token: data.token } : null);
       setStep(2);
       topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (err: any) {
@@ -237,36 +225,14 @@ export default function BookCallForm({
             <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--signal)]" aria-hidden="true" />
             <span>
               {booked
-                ? `Llamada reservada, ${name.split(' ')[0]}. Te llega la confirmación a ${email}.`
+                ? `Llamada reservada, ${name.split(' ')[0]}: ${formatDateIn(booked.at, booked.tz).toLowerCase()} a las ${formatTimeIn(booked.at, booked.tz)}${booked.countryName ? ` (hora de ${booked.countryName})` : ''}. Te llega la confirmación a ${email}.`
                 : `Gracias, ${name.split(' ')[0]}. Ya tenemos tus datos: elige ahora el día y la hora de la llamada.`}
             </span>
           </p>
 
-          <div className="relative rounded-2xl overflow-hidden bg-white min-h-[640px]">
-            {!calendarLoaded && (
-              <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-[#0a1f44]/60" aria-hidden="true">
-                <Loader2 className="w-4 h-4 animate-spin" /> Cargando el calendario…
-              </div>
-            )}
-            {embedDomain && (
-              <iframe
-                src={calendarSrc}
-                title="Calendario para elegir el día y la hora de la llamada"
-                onLoad={() => setCalendarLoaded(true)}
-                className="relative w-full h-[700px] border-0"
-              />
-            )}
-          </div>
+          {!booked && lead && <CallScheduler leadId={lead.id} token={lead.token} phone={phone} onBooked={onBooked} />}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-5">
-            <a
-              href={calendlyUrl({ name, email })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm text-white/55 hover:text-white transition-colors"
-            >
-              ¿No se ve bien? Abrir el calendario en otra pestaña <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </a>
+          <div className="flex flex-wrap items-center justify-end gap-3 mt-5">
             {onClose && (
               <button
                 type="button"
