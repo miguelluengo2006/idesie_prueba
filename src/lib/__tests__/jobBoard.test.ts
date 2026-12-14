@@ -75,3 +75,53 @@ describe('bolsa de empleo · personas con acceso', () => {
     expect(normalizeEmail(undefined)).toBe('');
   });
 });
+
+import { companyOfferFromBody, offerFromRow, publicOffer } from '@/lib/jobBoard';
+
+describe('bolsa de empleo · canal de empresas', () => {
+  const now = new Date('2026-12-14T10:00:00Z');
+  const ok = {
+    company: 'Constructora Ejemplo', cif: 'b-12345678', sector: 'Constructora', web: 'ejemplo.com',
+    contactName: 'Laura Gómez', contactEmail: 'RRHH@Ejemplo.com', contactPhone: '+34 600 000 000',
+    title: 'BIM Coordinator MEP', location: 'Madrid', modality: 'Híbrida', contract: 'Indefinido', vacancies: 2,
+    salary: '32.000 – 38.000 €', expiresAt: '2027-01-31', description: 'Coordinación de modelos MEP en obra de edificación residencial.',
+    requirements: '- Revit MEP', profiles: ['BIM Coordinator', 'Inventado', 'BIM Coordinator'], anonymous: true, privacy: true,
+  };
+
+  it('acepta una oferta completa, la deja en revisión y limpia los datos', () => {
+    const r = companyOfferFromBody(ok, now);
+    if (!('row' in r)) throw new Error(r.error);
+    expect(r.row).toMatchObject({
+      source: 'empresa', status: 'pending', company_cif: 'B12345678', company_web: 'https://ejemplo.com/',
+      contact_email: 'rrhh@ejemplo.com', modality: 'hibrido', vacancies: 2, profiles: ['BIM Coordinator'], anonymous: true,
+    });
+    expect(r.contactEmail).toBe('rrhh@ejemplo.com');
+  });
+
+  it('rechaza lo incompleto o manipulado con un mensaje claro', () => {
+    const bad: [Record<string, unknown>, RegExp][] = [
+      [{ privacy: false }, /privacidad/],
+      [{ contactEmail: 'no-es-email' }, /email/],
+      [{ cif: '<b>' }, /CIF/],
+      [{ sector: 'Hackers' }, /sector/],
+      [{ contract: 'Esclavo' }, /contrato/],
+      [{ vacancies: 0 }, /vacantes/],
+      [{ vacancies: 5000 }, /vacantes/],
+      [{ web: 'javascript:alert(1)' }, /web/],
+      [{ expiresAt: '2020-01-01' }, /futura/],
+      [{ description: 'corta' }, /Describe/],
+      [{ modality: 'luna' }, /modalidad/],
+    ];
+    for (const [patch, msg] of bad) {
+      const r = companyOfferFromBody({ ...ok, ...patch }, now);
+      expect('error' in r && r.error, JSON.stringify(patch)).toMatch(msg);
+    }
+  });
+
+  it('a los alumnos nunca les llegan el CIF ni los datos de contacto, y la anónima no muestra el nombre', () => {
+    const o = offerFromRow({ id: '1', title: 'X', company: 'Real S.A.', modality: 'presencial', status: 'published', created_at: '', source: 'empresa', anonymous: true, company_cif: 'B1', contact_email: 'a@b.com' });
+    const p = publicOffer(o);
+    expect(p.company).toBe('Empresa confidencial');
+    expect(JSON.stringify(p)).not.toMatch(/B1|a@b\.com|Real S\.A\./);
+  });
+});

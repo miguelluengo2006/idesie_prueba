@@ -80,3 +80,21 @@ ALTER TABLE job_login_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job_applications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON job_board_members, job_offers, job_login_tokens, job_sessions, job_applications FROM anon, authenticated;
+
+-- 6) Ofertas enviadas por empresas desde la web (canal externo): entran «En revisión» y IDESIE las publica.
+--    La empresa sigue su oferta con un enlace privado (solo se guarda su huella).
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'crm' CHECK (source IN ('crm', 'empresa'));
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS company_cif TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS company_sector TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS company_web TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS contact_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS contact_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS contact_phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS vacancies INTEGER NOT NULL DEFAULT 1 CHECK (vacancies BETWEEN 1 AND 100);
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS profiles TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS anonymous BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS tracking_hash TEXT UNIQUE;
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS privacy_accepted_at TIMESTAMPTZ;
+ALTER TABLE job_offers ADD COLUMN IF NOT EXISTS submit_ip TEXT;
+ALTER TABLE job_offers DROP CONSTRAINT IF EXISTS job_offers_status_check;
+ALTER TABLE job_offers ADD CONSTRAINT job_offers_status_check CHECK (status IN ('pending', 'draft', 'published', 'closed', 'rejected'));

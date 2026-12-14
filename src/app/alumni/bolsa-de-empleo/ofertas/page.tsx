@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { ArrowRight, Briefcase, MapPin } from 'lucide-react';
 import JobBoardFrame from '@/components/jobs/JobBoardFrame';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { JOB_BOARD_PATH, MODALITY_LABEL, OFFERS_PATH, isOfferVisible, offerFromRow } from '@/lib/jobBoard';
+import { JOB_BOARD_PATH, MODALITY_LABEL, OFFERS_PATH, isOfferVisible, offerFromRow, publicCompanyName } from '@/lib/jobBoard';
 import { currentMember } from '@/lib/jobBoardServer';
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +44,7 @@ export default async function OfertasPage() {
                 className="group flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 rounded-2xl bg-[#fff] p-5 md:p-6 ring-1 ring-transparent hover:ring-[#0063e6] transition-shadow"
               >
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#0063e6]">{o.company}</p>
+                  <p className="text-sm font-semibold text-[#0063e6]">{publicCompanyName(o)}</p>
                   <h2 className="font-kinetic font-bold text-lg md:text-xl text-[#0a1f44] mt-1 leading-snug">{o.title}</h2>
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#0d1522]/65 mt-2">
                     {o.location && (

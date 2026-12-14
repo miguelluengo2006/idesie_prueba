@@ -16,7 +16,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-const OFFER_HREF = `mailto:${CONTACT.email}?subject=${encodeURIComponent('Oferta de empleo para la bolsa de IDESIE')}`;
 
 /** Acceso a la bolsa de empleo: mensaje de marca a la izquierda y formulario de entrada a la derecha. */
 export default async function BolsaDeEmpleoPage() {
@@ -56,11 +55,11 @@ export default async function BolsaDeEmpleoPage() {
           <div className="border-t border-[#0a1f44]/12 mt-8 pt-6">
             <p className="font-semibold text-[#0a1f44]">¿Eres una empresa?</p>
             <p className="text-sm text-[#0d1522]/70 mt-1.5">
-              Envíanos tu oferta sin necesidad de cuenta. La revisamos y la compartimos con nuestros alumnos.
+              Publica tu oferta sin necesidad de cuenta. La revisamos y la compartimos con nuestros alumnos.
             </p>
-            <a href={OFFER_HREF} className="inline-flex items-center gap-1.5 mt-3 font-semibold text-[#0052cc] hover:gap-2.5 transition-all">
+            <Link href="/empresas/publicar-oferta" className="inline-flex items-center gap-1.5 mt-3 font-semibold text-[#0052cc] hover:gap-2.5 transition-all">
               Enviar una oferta de empleo <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </a>
+            </Link>
           </div>
         </div>
       </section>

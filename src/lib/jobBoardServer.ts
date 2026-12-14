@@ -173,3 +173,98 @@ export function linkOrigin(req: Request): string {
   if (process.env.NODE_ENV === 'production') return SITE_URL;
   return new URL(req.url).origin;
 }
+
+/* ── Canal de empresas ───────────────────────────────────────────────────── */
+
+export const COMPANY_FORM_PATH = '/empresas/publicar-oferta';
+export const COMPANY_TRACK_PATH = '/empresas/seguimiento-oferta';
+
+/** Envía un email con Resend. Devuelve false si no está configurado o falla (nunca lanza). */
+export async function sendJobMail(to: string, mail: { subject: string; html: string; text: string }, replyTo?: string): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key || !to) return false;
+  try {
+    const { sendLeadMail } = await import('@/lib/leadMailer');
+    await sendLeadMail({ resendApiKey: key, from: process.env.RESEND_FROM?.trim() || 'IDESIE <onboarding@resend.dev>', to }, { ...mail, replyTo });
+    return true;
+  } catch (e) {
+    console.error('[bolsa] email no enviado', e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/** A quién avisar en IDESIE de una oferta nueva de empresa. */
+export const idesieNotifyEmail = () => process.env.LEAD_NOTIFY_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || 'info@idesie.com';
+
+/** Guarda la oferta de la empresa con su enlace de seguimiento (solo la huella). Devuelve el id y el token en claro. */
+export async function createCompanyOffer(row: Record<string, unknown>, ip: string): Promise<{ id: string; token: string }> {
+  const { token, hash } = newToken();
+  const { data, error } = await supabaseAdmin.from('job_offers').insert({ ...row, tracking_hash: hash, submit_ip: ip }).select('id').single();
+  if (error) throw new Error(error.message);
+  return { id: data.id, token };
+}
+
+/** La oferta de ese enlace de seguimiento, o null. */
+export async function offerByTrackingToken(token: string) {
+  if (!isWellFormedToken(token)) return null;
+  const { data } = await supabaseAdmin.from('job_offers').select('*').eq('tracking_hash', hashToken(token)).eq('source', 'empresa').maybeSingle();
+  return data;
+}
+
+function shell(title: string, body: string) {
+  return `<!doctype html><html lang="es"><body style="margin:0;background:#eef3fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#0d1522">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#0a1f44;padding:22px 28px;color:#ffffff;font:700 12px/1 sans-serif;letter-spacing:.24em;text-transform:uppercase">${esc(title)}</td></tr>
+<tr><td style="padding:28px;font-size:15px;line-height:1.6">${body}</td></tr></table></td></tr></table></body></html>`;
+}
+const btn = (href: string, label: string) =>
+  `<a href="${esc(href)}" style="display:inline-block;background:#0063e6;color:#ffffff;border-radius:999px;padding:13px 24px;font:700 15px/1 sans-serif;text-decoration:none">${esc(label)}</a>`;
+
+/** A la empresa, al recibir su oferta. */
+export function companyReceivedEmail(o: { title: string; contactName: string }, trackLink: string) {
+  const hi = `Hola, ${o.contactName.split(' ')[0]}:`;
+  return {
+    subject: `Hemos recibido tu oferta: ${o.title}`,
+    text: `${hi}\n\nHemos recibido tu oferta «${o.title}». Nuestro equipo la revisa y, cuando esté publicada en la bolsa de empleo de IDESIE, te avisaremos. Las candidaturas de alumnos y alumni te llegarán a este email.\n\nSigue el estado de tu oferta y ciérrala cuando cubras el puesto:\n${trackLink}\n\nGuarda este enlace: es privado y no hace falta cuenta.\n\nIDESIE · Recluta Talento`,
+    html: shell(
+      'Recluta Talento IDESIE',
+      `<p style="margin:0 0 14px">${esc(hi)}</p><p style="margin:0 0 14px">Hemos recibido tu oferta <b>${esc(o.title)}</b>. Nuestro equipo la revisa y, cuando esté publicada en la bolsa de empleo de IDESIE, te avisaremos. Las candidaturas de alumnos y alumni te llegarán a este email.</p><p style="margin:0 0 22px">Desde este enlace puedes seguir el estado de tu oferta y cerrarla cuando cubras el puesto:</p>${btn(trackLink, 'Seguir mi oferta')}<p style="margin:22px 0 0;font-size:13px;color:#5b6577">Guarda este correo: el enlace es privado y no necesitas cuenta.</p>`
+    ),
+  };
+}
+
+/** A la empresa, cuando IDESIE publica su oferta (el enlace de seguimiento es el del primer correo: no se guarda en claro). */
+export function companyPublishedEmail(o: { title: string; contactName: string }) {
+  return {
+    subject: `Tu oferta ya está publicada: ${o.title}`,
+    text: `Hola, ${o.contactName.split(' ')[0]}:\n\nTu oferta «${o.title}» ya está publicada en la bolsa de empleo de IDESIE. Te enviaremos cada candidatura a este email.\n\nPuedes seguirla y cerrarla con el enlace del correo de confirmación que te enviamos al recibirla.\n\nIDESIE · Recluta Talento`,
+    html: shell(
+      'Recluta Talento IDESIE',
+      `<p style="margin:0 0 14px">Hola, ${esc(o.contactName.split(' ')[0])}:</p><p style="margin:0 0 14px">Tu oferta <b>${esc(o.title)}</b> ya está publicada en la bolsa de empleo de IDESIE. Te enviaremos cada candidatura a este email.</p><p style="margin:0;font-size:13px;color:#5b6577">Puedes seguirla y cerrarla con el enlace del correo de confirmación que te enviamos al recibirla.</p>`
+    ),
+  };
+}
+
+/** A la empresa, con cada candidatura (responder al email escribe directamente al candidato). */
+export function candidateEmail(o: { title: string }, c: { name: string; email: string; kind: string; program: string; message: string }) {
+  const who = c.name || c.email;
+  const profile = `${c.kind === 'alumno' ? 'Alumno de IDESIE' : 'Alumni de IDESIE'}${c.program ? ` · ${c.program}` : ''}`;
+  return {
+    subject: `Nueva candidatura para ${o.title}: ${who}`,
+    text: `Nueva candidatura para «${o.title}»\n\n${who} <${c.email}>\n${profile}\n\n${c.message || '(sin mensaje)'}\n\nResponde a este email para escribirle directamente.\n\nIDESIE · Recluta Talento`,
+    html: shell(
+      'Nueva candidatura',
+      `<p style="margin:0 0 6px;font-size:13px;color:#5b6577">${esc(o.title)}</p><p style="margin:0;font-size:18px;font-weight:700;color:#0a1f44">${esc(who)}</p><p style="margin:4px 0 0"><a href="mailto:${esc(c.email)}" style="color:#0052cc">${esc(c.email)}</a> · ${esc(profile)}</p>${c.message ? `<div style="margin:18px 0 0;padding:14px 16px;background:#eef3fc;border-radius:12px;white-space:pre-line">${esc(c.message)}</div>` : ''}<p style="margin:20px 0 0;font-size:13px;color:#5b6577">Responde a este email para escribirle directamente.</p>`
+    ),
+  };
+}
+
+/** A IDESIE, cuando llega una oferta de empresa para revisar. */
+export function newCompanyOfferEmail(o: { title: string; company: string; contactName: string; contactEmail: string }, panelLink: string) {
+  return {
+    subject: `Oferta nueva para revisar: ${o.title} · ${o.company}`,
+    text: `${o.company} ha enviado la oferta «${o.title}» (contacto: ${o.contactName}, ${o.contactEmail}). Revísala y publícala desde el CRM: ${panelLink}`,
+    html: shell('Bolsa de empleo · oferta nueva', `<p style="margin:0 0 6px"><b>${esc(o.company)}</b> ha enviado la oferta <b>${esc(o.title)}</b>.</p><p style="margin:0 0 22px">Contacto: ${esc(o.contactName)} · ${esc(o.contactEmail)}</p>${btn(panelLink, 'Revisar en el CRM')}`),
+  };
+}

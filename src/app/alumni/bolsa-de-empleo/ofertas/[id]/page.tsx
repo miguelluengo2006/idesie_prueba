@@ -6,7 +6,7 @@ import JobBoardFrame from '@/components/jobs/JobBoardFrame';
 import ApplyForm from '@/components/jobs/ApplyForm';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { isValidUUID } from '@/lib/validation';
-import { JOB_BOARD_PATH, MODALITY_LABEL, OFFERS_PATH, isOfferVisible, offerFromRow } from '@/lib/jobBoard';
+import { JOB_BOARD_PATH, MODALITY_LABEL, OFFERS_PATH, isOfferVisible, offerFromRow, publicCompanyName } from '@/lib/jobBoard';
 import { currentMember } from '@/lib/jobBoardServer';
 
 export const dynamic = 'force-dynamic';
@@ -52,6 +52,7 @@ export default async function OfertaPage({ params }: { params: Promise<{ id: str
     ['Ubicación', o.location],
     ['Modalidad', MODALITY_LABEL[o.modality]],
     ['Contrato', o.contract],
+    ['Vacantes', o.vacancies > 1 ? String(o.vacancies) : ''],
     ['Salario', o.salary],
     ['Cierre', o.expiresAt ? new Date(o.expiresAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : ''],
   ].filter(([, v]) => v);
@@ -63,8 +64,17 @@ export default async function OfertaPage({ params }: { params: Promise<{ id: str
       </Link>
       <div className="grid lg:grid-cols-[1fr_20rem] gap-8 mt-6">
         <article className="rounded-2xl bg-[#fff] p-6 md:p-10">
-          <p className="text-sm font-semibold text-[#0063e6]">{o.company}</p>
+          <p className="text-sm font-semibold text-[#0063e6]">{publicCompanyName(o)}</p>
           <h1 className="font-kinetic font-bold text-2xl md:text-4xl text-[#0a1f44] mt-2 leading-tight">{o.title}</h1>
+          {o.profiles.length > 0 && (
+            <ul className="flex flex-wrap gap-2 mt-4" aria-label="Perfiles que buscan">
+              {o.profiles.map((p) => (
+                <li key={p} className="rounded-full bg-[#e9f0fc] text-[#0052cc] px-3 py-1 text-xs font-semibold">
+                  {p}
+                </li>
+              ))}
+            </ul>
+          )}
           {o.description && (
             <section className="mt-8">
               <h2 className="font-kinetic font-bold text-lg text-[#0a1f44] mb-3">El puesto</h2>
@@ -99,7 +109,7 @@ export default async function OfertaPage({ params }: { params: Promise<{ id: str
             ) : (
               <p className="font-semibold">¿Te interesa? Avísanos y te ponemos en contacto con la empresa.</p>
             )}
-            <ApplyForm offerId={o.id} alreadyApplied={!!mine} />
+            <ApplyForm offerId={o.id} alreadyApplied={!!mine} sharesWithCompany={o.source === 'empresa'} />
           </div>
         </aside>
       </div>

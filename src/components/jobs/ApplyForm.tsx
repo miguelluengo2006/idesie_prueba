@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 /** «Me interesa»: guarda la candidatura con un mensaje opcional. El equipo la ve en el CRM. */
-export default function ApplyForm({ offerId, alreadyApplied }: { offerId: string; alreadyApplied: boolean }) {
+export default function ApplyForm({ offerId, alreadyApplied, sharesWithCompany = false }: { offerId: string; alreadyApplied: boolean; sharesWithCompany?: boolean }) {
   const [done, setDone] = useState(alreadyApplied);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -12,7 +12,7 @@ export default function ApplyForm({ offerId, alreadyApplied }: { offerId: string
   if (done)
     return (
       <p role="status" className="flex items-center gap-2 mt-4 text-sm text-[#d4f3dc]">
-        <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> Nos has dicho que te interesa. Te escribiremos.
+        <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" /> {sharesWithCompany ? 'Candidatura enviada a la empresa.' : 'Nos has dicho que te interesa. Te escribiremos.'}
       </p>
     );
 
@@ -51,6 +51,11 @@ export default function ApplyForm({ offerId, alreadyApplied }: { offerId: string
           placeholder="Cuéntanos por qué encajas"
         />
       </label>
+      <p className="text-xs text-[#c9d9f0]">
+        {sharesWithCompany
+          ? 'Al pulsar, enviamos tu nombre, tu email y este mensaje a la empresa para que pueda contactarte.'
+          : 'Al pulsar, el equipo de IDESIE recibe tu nombre, tu email y este mensaje.'}
+      </p>
       {error && <p role="alert" className="text-sm text-[#ffb4a8]">{error}</p>}
       <button type="submit" disabled={sending} className="btn w-full justify-center bg-[#fff] text-[#0a1f44] hover:bg-[#ffba08] disabled:opacity-70">
         {sending && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Me interesa

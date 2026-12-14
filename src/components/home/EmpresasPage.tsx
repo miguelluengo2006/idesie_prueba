@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { SubPageShell } from './SubPage';
 import Section from './Section';
@@ -48,6 +49,22 @@ export default function EmpresasPage() {
           ))}
         </ul>
       </Section>
+
+      <section aria-labelledby="recluta-title" className="field-navy px-4 md:px-6 py-14 md:py-16">
+        <Reveal className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[var(--signal)]">Recluta Talento IDESIE</p>
+            <h2 id="recluta-title" className="font-kinetic font-bold text-2xl md:text-4xl leading-[1.15] mt-3">¿Buscas talento BIM? Publica tu oferta gratis</h2>
+            <p className="text-[#c9d9f0] mt-3 leading-relaxed">La revisamos, la publicamos en la bolsa de empleo de alumnos y alumni y te llegan las candidaturas por email.</p>
+          </div>
+          <Link href="/empresas/publicar-oferta" className="btn btn-cta shrink-0">
+            Publicar una oferta
+            <span className="btn-dot">
+              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </span>
+          </Link>
+        </Reveal>
+      </section>
 
       <Section field="tint" id="incompany" labelledBy="incompany-title">
         <Reveal className="max-w-4xl mb-12">

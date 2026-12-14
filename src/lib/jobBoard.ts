@@ -25,11 +25,25 @@ export const normalizeEmail = (email: unknown) => (typeof email === 'string' ? e
 
 /* ── Ofertas ─────────────────────────────────────────────────────────────── */
 
-export type OfferStatus = 'draft' | 'published' | 'closed';
+export type OfferStatus = 'pending' | 'draft' | 'published' | 'closed' | 'rejected';
 export type OfferModality = 'presencial' | 'hibrido' | 'remoto';
 
 export const MODALITY_LABEL: Record<OfferModality, string> = { presencial: 'Presencial', hibrido: 'Híbrido', remoto: 'En remoto' };
-export const STATUS_LABEL: Record<OfferStatus, string> = { draft: 'Borrador', published: 'Publicada', closed: 'Cerrada' };
+export const STATUS_LABEL: Record<OfferStatus, string> = {
+  pending: 'En revisión',
+  draft: 'Borrador',
+  published: 'Publicada',
+  closed: 'Cerrada',
+  rejected: 'Rechazada',
+};
+
+/** Opciones del formulario de empresas (diseño «Canal de ofertas externas»). */
+export const COMPANY_SECTORS = ['Constructora', 'Ingeniería', 'Arquitectura', 'Consultoría', 'Promotora / Property', 'Otro'] as const;
+export const CONTRACT_TYPES = ['Indefinido', 'Temporal', 'Prácticas', 'Freelance'] as const;
+export const TARGET_PROFILES = ['BIM Manager', 'BIM Coordinator', 'BIM Design Manager', 'Modelador BIM', 'Project Manager', 'Instalaciones / MEP', 'Prácticas'] as const;
+
+/** Nombre que ven los alumnos: las empresas pueden publicar de forma anónima. */
+export const publicCompanyName = (o: Pick<JobOffer, 'company' | 'anonymous'>) => (o.anonymous ? 'Empresa confidencial' : o.company);
 
 export interface JobOffer {
   id: string;
@@ -46,6 +60,13 @@ export interface JobOffer {
   publishedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
+  /** «crm» si la creó IDESIE; «empresa» si llegó por el formulario público */
+  source: 'crm' | 'empresa';
+  vacancies: number;
+  profiles: string[];
+  anonymous: boolean;
+  /** Datos de la empresa y su contacto (solo CRM; nunca se envían a los alumnos) */
+  companyInfo: { cif: string; sector: string; web: string; contactName: string; contactEmail: string; contactPhone: string };
 }
 
 export function offerFromRow(r: Record<string, any>): JobOffer {
@@ -64,7 +85,25 @@ export function offerFromRow(r: Record<string, any>): JobOffer {
     publishedAt: r.published_at ?? null,
     expiresAt: r.expires_at ?? null,
     createdAt: r.created_at,
+    source: r.source === 'empresa' ? 'empresa' : 'crm',
+    vacancies: Number(r.vacancies) || 1,
+    profiles: Array.isArray(r.profiles) ? r.profiles : [],
+    anonymous: !!r.anonymous,
+    companyInfo: {
+      cif: r.company_cif ?? '',
+      sector: r.company_sector ?? '',
+      web: r.company_web ?? '',
+      contactName: r.contact_name ?? '',
+      contactEmail: r.contact_email ?? '',
+      contactPhone: r.contact_phone ?? '',
+    },
   };
+}
+
+/** Lo que pueden ver los alumnos de una oferta: sin datos de contacto ni CIF, y con el nombre anónimo si toca. */
+export function publicOffer(o: JobOffer) {
+  const { companyInfo: _hidden, ...rest } = o;
+  return { ...rest, company: publicCompanyName(o) };
 }
 
 const clean = (v: unknown, max: number) =>
@@ -187,4 +226,95 @@ export function parseMemberList(text: string): { members: { email: string; name:
     members.push({ email, name: clean(name.replace(/["']/g, ''), 120) });
   }
   return { members, invalid };
+}
+
+/* ── Canal de empresas ───────────────────────────────────────────────────── */
+
+const MODALITY_FROM_FORM: Record<string, OfferModality> = { presencial: 'presencial', hibrido: 'hibrido', hibrida: 'hibrido', remoto: 'remoto', remota: 'remoto' };
+
+/**
+ * Valida la oferta que envía una empresa desde la web (sin cuenta). Todo lo que llega se trata como no fiable:
+ * longitudes máximas, listas cerradas, sin caracteres de control y enlaces solo http(s).
+ * Devuelve la fila para job_offers (en revisión) o el primer error en lenguaje claro.
+ */
+export function companyOfferFromBody(body: any, now = new Date()): { row: Record<string, unknown>; contactEmail: string } | { error: string } {
+  if (!body || typeof body !== 'object') return { error: 'Datos no válidos.' };
+  const company = clean(body.company, 120);
+  const cif = clean(body.cif, 20).toUpperCase().replace(/\s|-/g, '');
+  const sector = clean(body.sector, 40);
+  const contactName = clean(body.contactName, 120);
+  const contactEmail = normalizeEmail(clean(body.contactEmail, 254));
+  const contactPhone = clean(body.contactPhone, 25);
+  const title = clean(body.title, 160);
+  const description = clean(body.description, 8000);
+
+  if (company.length < 2) return { error: 'Indica el nombre de la empresa.' };
+  if (!/^[A-Z0-9]{5,20}$/.test(cif)) return { error: 'Revisa el CIF (solo letras y números).' };
+  if (!(COMPANY_SECTORS as readonly string[]).includes(sector)) return { error: 'Elige el sector.' };
+  if (contactName.length < 3) return { error: 'Indica el nombre de la persona de contacto.' };
+  if (!EMAIL_RE.test(contactEmail)) return { error: 'Revisa el email de contacto.' };
+  if (contactPhone && !/^[+()\d\s.-]{6,25}$/.test(contactPhone)) return { error: 'Revisa el teléfono.' };
+  if (title.length < 3) return { error: 'Indica el puesto.' };
+  if (description.length < 30) return { error: 'Describe el puesto y sus funciones (al menos un par de frases).' };
+  if (body.privacy !== true) return { error: 'Tienes que aceptar la política de privacidad.' };
+
+  const modality = MODALITY_FROM_FORM[clean(body.modality, 20).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')];
+  if (!modality) return { error: 'Elige la modalidad.' };
+  const contract = clean(body.contract, 40);
+  if (!(CONTRACT_TYPES as readonly string[]).includes(contract)) return { error: 'Elige el tipo de contrato.' };
+  const vacancies = Number(body.vacancies);
+  if (!Number.isInteger(vacancies) || vacancies < 1 || vacancies > 100) return { error: 'El número de vacantes debe estar entre 1 y 100.' };
+
+  let web = clean(body.web, 300);
+  if (web) {
+    if (!/^https?:\/\//i.test(web)) web = `https://${web}`;
+    try {
+      const u = new URL(web);
+      if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error();
+      web = u.toString();
+    } catch {
+      return { error: 'Revisa la web de la empresa.' };
+    }
+  }
+
+  let expiresAt: string | null = null;
+  if (body.expiresAt) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.expiresAt))) return { error: 'Revisa la fecha límite.' };
+    const d = new Date(`${body.expiresAt}T23:59:00+01:00`);
+    if (Number.isNaN(d.getTime()) || d <= now) return { error: 'La fecha límite tiene que ser futura.' };
+    if (d.getTime() - now.getTime() > 366 * 24 * 3600_000) return { error: 'La fecha límite no puede ser de dentro de más de un año.' };
+    expiresAt = d.toISOString();
+  }
+
+  const profiles = Array.isArray(body.profiles)
+    ? [...new Set(body.profiles.filter((p: unknown) => (TARGET_PROFILES as readonly string[]).includes(p as string)) as string[])]
+    : [];
+
+  return {
+    contactEmail,
+    row: {
+      source: 'empresa',
+      status: 'pending',
+      title,
+      company,
+      company_cif: cif,
+      company_sector: sector,
+      company_web: web,
+      contact_name: contactName,
+      contact_email: contactEmail,
+      contact_phone: contactPhone,
+      location: clean(body.location, 120),
+      modality,
+      contract,
+      vacancies,
+      salary: clean(body.salary, 120),
+      description,
+      requirements: clean(body.requirements, 4000),
+      profiles,
+      anonymous: body.anonymous === true,
+      expires_at: expiresAt,
+      privacy_accepted_at: now.toISOString(),
+      updated_at: now.toISOString(),
+    },
+  };
 }

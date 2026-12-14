@@ -69,6 +69,21 @@ function OfferForm({ initial, token, onDone, onClose }: { initial: Offer | null;
         }}
         className="grid gap-4"
       >
+        {initial?.source === 'empresa' && (
+          <div className="rounded-xl border border-[var(--portal-line-strong)] bg-white/[0.03] p-4 text-sm grid sm:grid-cols-2 gap-x-6 gap-y-1.5">
+            <p className="sm:col-span-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--signal)] mb-1">Enviada por la empresa desde la web</p>
+            <p><span className="text-white/50">CIF:</span> {initial.companyInfo.cif || '—'}</p>
+            <p><span className="text-white/50">Sector:</span> {initial.companyInfo.sector || '—'}</p>
+            <p><span className="text-white/50">Contacto:</span> {initial.companyInfo.contactName}</p>
+            <p><span className="text-white/50">Email:</span> <a className="text-[var(--signal)] hover:underline" href={`mailto:${initial.companyInfo.contactEmail}`}>{initial.companyInfo.contactEmail}</a></p>
+            <p><span className="text-white/50">Teléfono:</span> {initial.companyInfo.contactPhone || '—'}</p>
+            <p><span className="text-white/50">Web:</span> {initial.companyInfo.web ? <a className="text-[var(--signal)] hover:underline" href={initial.companyInfo.web} target="_blank" rel="noopener noreferrer">{initial.companyInfo.web}</a> : '—'}</p>
+            <p><span className="text-white/50">Vacantes:</span> {initial.vacancies}</p>
+            <p><span className="text-white/50">Anónima:</span> {initial.anonymous ? 'Sí, los alumnos ven «Empresa confidencial»' : 'No'}</p>
+            {initial.profiles.length > 0 && <p className="sm:col-span-2"><span className="text-white/50">Perfiles:</span> {initial.profiles.join(', ')}</p>}
+            <p className="sm:col-span-2 text-xs text-white/45 mt-1">Al publicarla se avisa a la empresa por email, y cada candidatura le llega directamente.</p>
+          </div>
+        )}
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={lblCls} htmlFor="jo-title">Puesto</label>
@@ -190,6 +205,8 @@ function offerState(o: Offer) {
   if (o.status === 'published' && !isOfferVisible(o)) return { label: 'Caducada', cls: 'text-amber-300 bg-amber-400/10' };
   if (o.status === 'published') return { label: STATUS_LABEL.published, cls: 'text-emerald-300 bg-emerald-400/10' };
   if (o.status === 'closed') return { label: STATUS_LABEL.closed, cls: 'text-white/45 bg-white/[0.06]' };
+  if (o.status === 'pending') return { label: STATUS_LABEL.pending, cls: 'text-amber-300 bg-amber-400/15' };
+  if (o.status === 'rejected') return { label: STATUS_LABEL.rejected, cls: 'text-red-300 bg-red-400/10' };
   return { label: STATUS_LABEL.draft, cls: 'text-sky-300 bg-sky-400/10' };
 }
 
@@ -219,6 +236,16 @@ export default function JobsPage() {
   useEffect(() => {
     if (token) load();
   }, [token, load]);
+
+  // Desde el email «Oferta nueva para revisar»: /portal/jobs?open=ID abre esa oferta
+  useEffect(() => {
+    if (!offers) return;
+    const id = new URLSearchParams(window.location.search).get('open');
+    if (!id) return;
+    const found = offers.find((o) => o.id === id);
+    if (found) setEditing(found);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [offers]);
 
   const act = async (fn: () => Promise<unknown>) => {
     try {
@@ -262,7 +289,7 @@ export default function JobsPage() {
     >
       <div role="tablist" aria-label="Bolsa de empleo" className="inline-flex rounded-xl border border-[var(--portal-line)] p-1 gap-1">
         {([
-          ['offers', `Ofertas${offers ? ` · ${offers.length}` : ''}`],
+          ['offers', `Ofertas${offers ? ` · ${offers.length}` : ''}${offers?.some((o) => o.status === 'pending') ? ` (${offers.filter((o) => o.status === 'pending').length} en revisión)` : ''}`],
           ['members', `Personas con acceso${members ? ` · ${members.filter((m) => m.active).length}` : ''}`],
         ] as const).map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('min-h-9 px-4 rounded-lg text-sm cursor-pointer', tab === k ? 'bg-white/[0.1] text-white font-semibold' : 'text-white/60 hover:text-white')}>
@@ -288,6 +315,7 @@ export default function JobsPage() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <button onClick={() => setEditing(o)} className="text-left min-w-0 flex-1 basis-64 cursor-pointer">
                         <span className="font-semibold">{o.title}</span>
+                        {o.source === 'empresa' && <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.08] text-white/60">Empresa</span>}
                         <span className="block text-xs text-white/50 mt-0.5 truncate">
                           {o.company}{o.location ? ` · ${o.location}` : ''} · {MODALITY_LABEL[o.modality]} · {o.publishedAt ? `publicada ${fmt(o.publishedAt)}` : `creada ${fmt(o.createdAt)}`}{o.expiresAt ? ` · cierra ${fmt(o.expiresAt)}` : ''}
                         </span>
@@ -297,6 +325,9 @@ export default function JobsPage() {
                       </button>
                       <span className={cn('text-xs font-medium px-2.5 py-1 rounded-full', s.cls)}>{s.label}</span>
                       <div className="flex items-center gap-1">
+                        {o.status === 'pending' && (
+                          <button onClick={() => window.confirm(`¿Rechazar «${o.title}»? No se publicará (la empresa lo verá en su seguimiento).`) && setStatus(o, 'rejected')} className="min-h-9 px-3 rounded-lg text-xs text-white/70 hover:text-red-300 hover:bg-white/[0.06] cursor-pointer">Rechazar</button>
+                        )}
                         {o.status === 'published' ? (
                           <button onClick={() => setStatus(o, 'closed')} className="min-h-9 px-3 rounded-lg text-xs text-white/70 hover:text-white hover:bg-white/[0.06] cursor-pointer">Cerrar</button>
                         ) : (
