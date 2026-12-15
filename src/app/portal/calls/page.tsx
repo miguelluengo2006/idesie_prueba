@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarX, Check, Mail, Phone, PhoneCall, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { usePortalRoleContext } from '@/app/portal/context';
-import { useLeadsContext, upcomingCalls } from '@/app/portal/leads/context';
+import { isPendingCall, useLeadsContext, upcomingCalls } from '@/app/portal/leads/context';
 import type { Lead } from '@/app/portal/leads/context';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import { leadWaContext, statusMeta } from '@/components/portal/leadMeta';
@@ -69,7 +69,7 @@ export default function CallsPage() {
       (new Date(a.call_at!).getTime() - new Date(b.call_at!).getTime()) * (asc ? 1 : -1);
     return {
       upcoming,
-      unmarked: calls.filter((l) => l.status === 'new' && !upcomingIds.has(l.id)).sort(byTime(false)),
+      unmarked: calls.filter((l) => isPendingCall(l) && !upcomingIds.has(l.id)).sort(byTime(false)),
       done: calls.filter((l) => l.status === 'call' || l.status === 'enrolled' || l.status === 'paid').sort(byTime(false)),
       cancelled: calls.filter((l) => l.status === 'lost').sort(byTime(false)),
     };
@@ -195,7 +195,7 @@ export default function CallsPage() {
             <ul className="space-y-2.5">
               {items.map((l, idx) => {
                 const meta = statusMeta(l.status, 'call');
-                const actionable = l.status === 'new';
+                const actionable = isPendingCall(l);
                 const isNext = l.id === nextId;
                 return (
                   <li

@@ -173,9 +173,9 @@ export async function POST(req: NextRequest) {
     next_action_at: at.toISOString(),
     updated_at: new Date().toISOString(),
   };
-  // En CRM → Llamadas una llamada pendiente es un lead en «Nuevo» con hora; al marcarla hecha pasa a «Llamada».
-  // Si ya estaba en seguimiento (contactado, seguimiento o con una llamada anterior hecha), vuelve a «Nuevo» para que aparezca.
-  if (['contacted', 'followup', 'call'].includes(l.status)) update.status = 'new';
+  // En CRM → Llamadas una llamada está pendiente mientras no se marque hecha (pasa a «Llamada»). Si ya tenía una
+  // llamada anterior hecha y reserva otra, vuelve a «Nuevo» para que la nueva aparezca; el resto de etapas se respetan.
+  if (l.status === 'call') update.status = 'new';
 
   const { error } = await supabaseAdmin.from('leads').update(update).eq('id', l.id);
   if (error) {

@@ -85,9 +85,13 @@ export function useLeadsContext() {
 
 // ---- derived views shared by the dashboard, calls and requests pages ----
 
-/** Calls that are still on the calendar: booked (from any form), not cancelled (lost) and not yet marked as done. */
+/**
+ * Llamadas que siguen en la agenda: con hora reservada y sin marcar como hecha («Llamada», «Matriculado», «Pagado»)
+ * ni descartada. Escribirle por WhatsApp o pasarle a seguimiento no la saca de la agenda.
+ */
+const PENDING_CALL_STATUSES = ['new', 'contacted', 'admission', 'followup'];
 export function isPendingCall(l: Lead): boolean {
-  return !!l.call_at && l.status === 'new';
+  return !!l.call_at && PENDING_CALL_STATUSES.includes(l.status);
 }
 
 export function upcomingCalls(leads: Lead[], now: number = Date.now()): Lead[] {

@@ -92,12 +92,12 @@ describe('POST /api/public/booking', () => {
     expect(res.status).toBe(409);
   });
 
-  it('moves an existing call and puts a contacted lead back to pending', async () => {
+  it('moves an existing call and keeps a contacted lead in its stage', async () => {
     state.lead.call_at = '2026-12-16T15:00:00.000Z';
     state.lead.status = 'contacted';
     const res = await POST(req('POST', { id: ID, token: leadToken(ID), at: AT }));
     expect((await res.json()).mode).toBe('moved');
-    expect(state.updated.status).toBe('new');
+    expect(state.updated.status).toBeUndefined();
     expect(state.updated.notes).toContain('Ha cambiado su llamada');
   });
 });
