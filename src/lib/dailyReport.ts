@@ -19,6 +19,7 @@ export interface ReportLead {
   created_at: string;
   updated_at?: string | null;
   last_contact_at?: string | null;
+  contact_attempts?: number | null;
   next_action_at?: string | null;
   call_at?: string | null;
 }

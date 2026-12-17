@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
   const { data: leads, error } = await supabaseAdmin
     .from('leads')
-    .select('id, name, phone, status, source, created_at, updated_at, last_contact_at, next_action_at, call_at')
+    .select('id, name, phone, status, source, created_at, updated_at, last_contact_at, next_action_at, call_at, contact_attempts')
     .eq('owner_id', owner.id);
   if (error) return NextResponse.json({ error: 'Leads fetch failed' }, { status: 500 });
 

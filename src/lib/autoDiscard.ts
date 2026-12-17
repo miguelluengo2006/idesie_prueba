@@ -10,7 +10,7 @@ export async function runAutoDiscard(supabase: SupabaseClient, ownerId: string, 
   try {
     const { data } = await supabase
       .from('leads')
-      .select('id, status, notes, created_at, updated_at, last_contact_at, next_action_at, call_at')
+      .select('id, status, notes, created_at, updated_at, last_contact_at, next_action_at, call_at, contact_attempts')
       .eq('owner_id', ownerId)
       .in('status', ['new', 'contacted', 'admission', 'call', 'followup']);
     const stale = (data || []).filter((l: any) => shouldAutoDiscard(l, now.getTime()));

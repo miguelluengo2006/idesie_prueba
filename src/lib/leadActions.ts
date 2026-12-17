@@ -182,6 +182,8 @@ export interface DiscardCheck {
   last_contact_at?: string | null;
   next_action_at?: string | null;
   call_at?: string | null;
+  /** Intentos de contacto apuntados (WhatsApp, llamada, «No contesta»…) */
+  contact_attempts?: number | null;
 }
 
 /** Última vez que pasó algo con el lead (alta, cambio, nota o contacto), con el arranque de la regla como suelo. */
@@ -200,6 +202,9 @@ export function daysUntilDiscard(l: DiscardCheck, now = Date.now()): number | nu
   // Pospuesto a propósito o con una llamada futura: no está abandonado
   if (l.next_action_at && new Date(l.next_action_at).getTime() > now) return null;
   if (l.call_at && new Date(l.call_at).getTime() > now) return null;
+  // Nadie lo ha intentado contactar: no se descarta (sería perder un lead pagado sin una sola llamada).
+  // Se queda en «Hoy toca» en rojo hasta que alguien lo atienda.
+  if (!(l.contact_attempts && l.contact_attempts > 0) && !l.last_contact_at) return null;
   const left = AUTO_DISCARD_DAYS - (now - lastActivity(l)) / 86400000;
   return Math.max(0, Math.ceil(left));
 }

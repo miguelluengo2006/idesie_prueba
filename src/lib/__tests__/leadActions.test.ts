@@ -65,7 +65,7 @@ import { AUTO_DISCARD_SINCE, autoDiscardNote, daysUntilDiscard, shouldAutoDiscar
 describe('descarte automático a los 7 días sin actualización', () => {
   const since = new Date(AUTO_DISCARD_SINCE).getTime();
   const day = 86400000;
-  const open = (over: any = {}) => ({ status: 'contacted' as const, created_at: new Date(since + day).toISOString(), ...over });
+  const open = (over: any = {}) => ({ status: 'contacted' as const, contact_attempts: 1, created_at: new Date(since + day).toISOString(), ...over });
 
   it('cuenta desde la última actualización y descarta al llegar a 7 días', () => {
     const l = open({ updated_at: new Date(since + 2 * day).toISOString() });
@@ -90,5 +90,20 @@ describe('descarte automático a los 7 días sin actualización', () => {
 
   it('deja una nota explicando por qué', () => {
     expect(autoDiscardNote('Previa', new Date(since))).toMatch(/^Previa\n\[.*\] Descartado automáticamente: 7 días sin ninguna actualización/);
+  });
+});
+
+
+describe('el descarte automático no toca lo que nadie ha contactado', () => {
+  const since = new Date(AUTO_DISCARD_SINCE).getTime();
+  const day = 86400000;
+  it('un lead nuevo sin ningún intento de contacto no se descarta nunca', () => {
+    const l = { status: 'new' as const, created_at: new Date(since + day).toISOString(), contact_attempts: 0 };
+    expect(daysUntilDiscard(l, since + 60 * day)).toBeNull();
+    expect(shouldAutoDiscard(l, since + 60 * day)).toBe(false);
+  });
+  it('con un intento de contacto sí cuenta la semana', () => {
+    const l = { status: 'contacted' as const, created_at: new Date(since + day).toISOString(), contact_attempts: 1, last_contact_at: new Date(since + day).toISOString() };
+    expect(shouldAutoDiscard(l, since + 9 * day)).toBe(true);
   });
 });
