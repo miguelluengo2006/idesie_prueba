@@ -117,3 +117,18 @@ describe('memoria del CRM', () => {
     expect(out.split('\n')[1]).toMatch(/^\[línea \d+\]/);
   });
 });
+
+describe('Tomás', () => {
+  it('se presenta como Tomás, asistente virtual, y su objetivo es agendar la llamada', () => {
+    const p = buildSystemPrompt(setterKnowledge());
+    expect(p).toContain('Te llamas Tomás');
+    expect(p).toContain('asistente virtual');
+    expect(p).toMatch(/objetivo es uno: que la persona agende una llamada/);
+    expect(p).toMatch(/Nunca hables de precios/);
+  });
+
+  it('no conoce ningún precio, reserva ni financiación', () => {
+    const k = setterKnowledge();
+    expect(k).not.toMatch(/€|\bprecio|IVA incluido|se reserva con|financiaci/i);
+  });
+});
