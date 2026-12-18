@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import crypto from 'crypto';
 import { parseInbound, validSignature, waRecipient, withinServiceWindow } from '@/lib/whatsappCloud';
-import { buildSystemPrompt, setterTurn, toModelMessages } from '@/lib/setter/brain';
+import { bookedCall, buildSystemPrompt, crmNotes, setterTurn, toModelMessages } from '@/lib/setter/brain';
 import { followupDue } from '@/lib/setter/engine';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 
@@ -87,5 +87,33 @@ describe('un turno de la IA (Claude simulado)', () => {
     expect(updates[0].answers.setter).toEqual({ pais: 'Colombia', modalidad: 'online' });
     expect(updates[0].notes).toMatch(/IA: Arquitecta en Colombia/);
     expect(calls[1].messages.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 't1' });
+  });
+});
+
+describe('memoria del CRM', () => {
+  const now = new Date('2026-12-18T10:00:00Z');
+  const base = { id: 'l1', name: 'Ana', phone: '600000000', email: null, status: 'call', answers: {}, message: null, created_at: '2026-12-10T10:00:00Z' };
+
+  it('mete las notas del equipo y la llamada reservada en el contexto', () => {
+    const lead = { ...base, notes: '[17/12] Marcos: llamada, arquitecta, quiere online', call_at: '2026-12-20T16:30:00Z' };
+    const ctx = toModelMessages(lead, [{ author: 'lead', body: 'hola', created_at: '2026-12-18T09:00:00Z' }], now)[0].content;
+    expect(ctx).toContain('arquitecta, quiere online');
+    expect(ctx).toContain('llamada reservada');
+    expect(ctx).toContain('17:30'); // 16:30 UTC = 17:30 en Madrid
+  });
+
+  it('no habla de llamadas pasadas ni de notas vacías', () => {
+    expect(bookedCall('2026-12-01T10:00:00Z', now)).toBe('');
+    expect(bookedCall(null, now)).toBe('');
+    expect(crmNotes('')).toBe('');
+  });
+
+  it('se queda con lo último de las notas largas, por líneas enteras', () => {
+    const notes = Array.from({ length: 200 }, (_, i) => `[línea ${i}] algo que pasó con este lead`).join('\n');
+    const out = crmNotes(notes);
+    expect(out).toContain('[línea 199]');
+    expect(out).not.toContain('[línea 0]');
+    expect(out.length).toBeLessThan(1800);
+    expect(out.split('\n')[1]).toMatch(/^\[línea \d+\]/);
   });
 });

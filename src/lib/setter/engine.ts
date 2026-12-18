@@ -9,7 +9,7 @@ import { phoneKey } from '@/lib/leadActions';
 import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
 import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
 
-const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at';
+const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
 /** Días (desde el último mensaje nuestro sin respuesta) para cada recordatorio. */
 export const FOLLOWUP_DAYS = [1, 3, 7];

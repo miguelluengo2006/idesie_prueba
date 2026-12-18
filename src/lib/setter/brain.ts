@@ -23,6 +23,8 @@ export interface SetterLead {
   answers: any;
   message: string | null;
   created_at: string;
+  /** Llamada con admisiones ya reservada, si la hay. */
+  call_at?: string | null;
 }
 
 export interface SetterMessage {
@@ -51,6 +53,8 @@ Reglas que no puedes romper:
 - Si dice que no le interesa o que no escribamos más, respétalo, despídete en una frase y usa cambiar_etapa con «lost».
 
 CRM: usa guardar_datos cada vez que aprendas algo nuevo (titulación, país, modalidad, cuándo empezar) y cambiar_etapa cuando cambie la situación: «contacted» cuando conteste por primera vez, «admission» cuando encaje y quiera seguir, «followup» si lo deja para más adelante, «lost» si no le interesa o no cumple los requisitos.
+
+Memoria: al principio de la conversación tienes un contexto interno con lo que ya sabe el CRM: datos guardados, notas del equipo (llamadas, correos, lo que contó a otra persona) y si ya tiene llamada reservada. Úsalo como si lo recordaras tú: no vuelvas a preguntar lo que ya consta y sigue el hilo de lo que el equipo habló con esa persona. Nunca menciones que tienes notas ni un CRM.
 
 Tu respuesta final es el texto exacto del WhatsApp que se envía. Si no hace falta contestar (por ejemplo, solo ha dado las gracias después de despedirte), responde exactamente: [SIN_RESPUESTA]
 
@@ -98,14 +102,44 @@ export const SETTER_TOOLS = [
   },
 ] as const;
 
+const NOTES_MEMORY_CHARS = 1500;
+
+/** Lo último de las notas del CRM (las escribe el equipo y la IA), cortado por líneas completas. */
+export function crmNotes(notes: string | null | undefined): string {
+  const text = (notes || '').trim();
+  if (!text) return '';
+  let tail = text;
+  if (text.length > NOTES_MEMORY_CHARS) {
+    tail = text.slice(-NOTES_MEMORY_CHARS);
+    const cut = tail.indexOf('\n');
+    if (cut >= 0 && cut < tail.length - 1) tail = tail.slice(cut + 1);
+  }
+  return `Notas del CRM (lo que el equipo y tú habéis apuntado de este lead; tenlo en cuenta y no vuelvas a preguntar lo que ya está aquí):\n${tail}`;
+}
+
+/** Si tiene una llamada reservada en el futuro, la fecha en hora de Madrid y qué hacer con ella. */
+export function bookedCall(callAt: string | null | undefined, now = new Date()): string {
+  if (!callAt) return '';
+  const when = new Date(callAt);
+  if (Number.isNaN(when.getTime()) || when.getTime() <= now.getTime()) return '';
+  const fmt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(when);
+  return `Ya tiene una llamada reservada con admisiones el ${fmt} (hora de Madrid). No le ofrezcas otra; si sale el tema, recuérdasela, y si quiere cambiarla, mándale su enlace (enlace_llamada), que sirve también para cambiar o cancelar.`;
+}
+
 /**
  * La conversación en el formato de la API: un primer mensaje con el contexto del lead y después los mensajes,
  * juntando los seguidos del mismo lado (la API exige que se alternen).
  */
-export function toModelMessages(lead: SetterLead, history: SetterMessage[]): { role: 'user' | 'assistant'; content: string }[] {
+export function toModelMessages(lead: SetterLead, history: SetterMessage[], now = new Date()): { role: 'user' | 'assistant'; content: string }[] {
   const interest = lead.answers?.needs?.[0] || 'Máster BIM';
   const known = lead.answers?.setter ? `Datos ya guardados: ${JSON.stringify(lead.answers.setter)}.` : '';
-  const ctx = `[Contexto interno, no es un mensaje de la persona] Lead: ${lead.name}. Interés: ${interest}. Etapa en el CRM: ${lead.status}. Entró el ${new Date(lead.created_at).toLocaleDateString('es-ES')}. ${known}`.trim();
+  const ctx = [
+    `[Contexto interno, no es un mensaje de la persona] Lead: ${lead.name}. Interés: ${interest}. Etapa en el CRM: ${lead.status}. Entró el ${new Date(lead.created_at).toLocaleDateString('es-ES')}. ${known}`.trim(),
+    bookedCall(lead.call_at, now),
+    crmNotes(lead.notes),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const out: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: ctx }];
   for (const m of history) {
     const role = m.author === 'lead' ? 'user' : 'assistant';
