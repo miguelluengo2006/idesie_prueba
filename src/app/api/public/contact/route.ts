@@ -1,5 +1,6 @@
 import { getClientIp, reportSuspicious } from '@/lib/security';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { setterEnabled, startConversation } from '@/lib/setter/engine';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit, isValidEmail, sanitizeString } from '@/lib/validation';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
@@ -322,6 +323,19 @@ export async function POST(req: NextRequest) {
       }
     } else if (!mailer) {
       console.warn('Contact form: no email configured (RESEND_API_KEY) — lead saved, no email sent.');
+    }
+
+    // Setter con IA: primer WhatsApp en cuanto entra un lead nuevo con teléfono (si está configurado; si no, no hace nada)
+    if (lead?.id && !duplicateOf && phone && setterEnabled()) {
+      const newLeadId = lead.id;
+      try {
+        after(async () => {
+          const r = await startConversation(supabaseAdmin, newLeadId).catch((e) => ({ sent: false, reason: String(e) }));
+          if (!r.sent && r.reason && !/apagado|no aplica/.test(r.reason)) console.warn('setter: primer mensaje no enviado:', r.reason);
+        });
+      } catch (e) {
+        console.error('setter: no se pudo programar el primer mensaje', e);
+      }
     }
 
     return NextResponse.json({ success: true, id: lead?.id, token: lead?.id ? leadToken(lead.id) : undefined });

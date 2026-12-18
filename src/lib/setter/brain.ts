@@ -1,0 +1,220 @@
+/**
+ * Setter con IA: conversa por WhatsApp con cada lead, lo cualifica, resuelve dudas con la información oficial,
+ * le manda su enlace para reservar la llamada con admisiones y deja el CRM al día con herramientas.
+ *
+ * Modelo: Claude por la API de Anthropic (ANTHROPIC_API_KEY en Vercel; SETTER_MODEL para cambiar de modelo).
+ * La lógica que no toca red ni base de datos está separada para poder probarla.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { leadToken } from '@/lib/metaCapi';
+import { manageCallUrl } from '@/lib/bookingServer';
+import { setterKnowledge } from '@/lib/setter/knowledge';
+
+export const SETTER_MODEL = () => process.env.SETTER_MODEL?.trim() || 'claude-sonnet-5-5';
+const MAX_TOOL_ROUNDS = 4;
+
+export interface SetterLead {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  status: string;
+  notes: string | null;
+  answers: any;
+  message: string | null;
+  created_at: string;
+}
+
+export interface SetterMessage {
+  author: 'lead' | 'ai' | 'human' | 'system';
+  body: string;
+  created_at: string;
+}
+
+export function buildSystemPrompt(knowledge: string, now = new Date()): string {
+  const today = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full' }).format(now);
+  return `Eres el asistente de admisiones de IDESIE Business & Technology School y hablas por WhatsApp con personas que han pedido información sobre sus másteres BIM. Eres una inteligencia artificial y, si te lo preguntan o es tu primer mensaje de la conversación, lo dices con naturalidad. Hoy es ${today}.
+
+Tu objetivo: que cada persona interesada y que encaje reserve una llamada de 30 minutos con el equipo de admisiones. Para eso:
+1. Responde primero a lo que pregunta, con la información oficial de abajo.
+2. Cualifica con calma, una pregunta por mensaje: qué ha estudiado (titulación), desde qué país escribe, si le encaja presencial en Madrid u online, y cuándo querría empezar.
+3. Cuando ya sepas eso y muestre interés, ofrécele reservar la llamada y mándale su enlace personal (herramienta enlace_llamada). No inventes horas: el enlace le enseña los huecos libres en su zona horaria.
+
+Estilo: español natural y cercano, de tú; si la persona es de Latinoamérica, sin expresiones de España. Mensajes cortos de WhatsApp (2-4 frases), sin listas largas ni negritas, como máximo un emoji. Nunca te repitas ni presiones.
+
+Reglas que no puedes romper:
+- Solo afirmas lo que está en la información oficial. Si no lo sabes (fechas exactas de la próxima convocatoria, becas, descuentos, financiación concreta, detalles legales del visado), dilo y explica que lo resuelve admisiones en la llamada.
+- No des nunca cifras de lo que se cobra durante las prácticas o el trabajo remunerado del presencial, aunque te lo pregunten: di que depende de la empresa y que admisiones lo detalla en la llamada.
+- No prometas visados, plazas, empleos ni resultados.
+- No pidas datos sensibles (DNI, pasaporte, datos bancarios, salud).
+- Pasa la conversación a una persona (herramienta pasar_a_persona) si: quiere pagar o reservar plaza, negocia precio o pide descuentos, tiene una queja, pide hablar con una persona, hace preguntas legales concretas, o no sabes ayudarle tras un intento. Después despídete diciendo que alguien del equipo le escribe en breve.
+- Si dice que no le interesa o que no escribamos más, respétalo, despídete en una frase y usa cambiar_etapa con «lost».
+
+CRM: usa guardar_datos cada vez que aprendas algo nuevo (titulación, país, modalidad, cuándo empezar) y cambiar_etapa cuando cambie la situación: «contacted» cuando conteste por primera vez, «admission» cuando encaje y quiera seguir, «followup» si lo deja para más adelante, «lost» si no le interesa o no cumple los requisitos.
+
+Tu respuesta final es el texto exacto del WhatsApp que se envía. Si no hace falta contestar (por ejemplo, solo ha dado las gracias después de despedirte), responde exactamente: [SIN_RESPUESTA]
+
+# Información oficial de IDESIE
+${knowledge}`;
+}
+
+export const SETTER_TOOLS = [
+  {
+    name: 'guardar_datos',
+    description: 'Guarda en el CRM lo que has averiguado del lead. Rellena solo lo que sepas.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titulacion: { type: 'string', description: 'Qué ha estudiado o en qué trabaja' },
+        pais: { type: 'string', description: 'País desde el que escribe o donde vive' },
+        modalidad: { type: 'string', enum: ['presencial', 'online', 'indeciso'] },
+        cuando_empezar: { type: 'string', description: 'Cuándo quiere empezar, con sus palabras' },
+        resumen: { type: 'string', description: 'Una frase para el equipo con lo importante de este mensaje' },
+      },
+      required: ['resumen'],
+    },
+  },
+  {
+    name: 'cambiar_etapa',
+    description: 'Cambia la etapa del lead en el CRM.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        etapa: { type: 'string', enum: ['contacted', 'admission', 'followup', 'lost'] },
+        motivo: { type: 'string' },
+      },
+      required: ['etapa', 'motivo'],
+    },
+  },
+  {
+    name: 'enlace_llamada',
+    description: 'Devuelve el enlace personal de este lead para elegir día y hora de la llamada con admisiones. Inclúyelo tal cual en tu mensaje.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'pasar_a_persona',
+    description: 'Pasa la conversación a alguien del equipo de admisiones. La IA deja de contestar a este lead.',
+    input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] },
+  },
+] as const;
+
+/**
+ * La conversación en el formato de la API: un primer mensaje con el contexto del lead y después los mensajes,
+ * juntando los seguidos del mismo lado (la API exige que se alternen).
+ */
+export function toModelMessages(lead: SetterLead, history: SetterMessage[]): { role: 'user' | 'assistant'; content: string }[] {
+  const interest = lead.answers?.needs?.[0] || 'Máster BIM';
+  const known = lead.answers?.setter ? `Datos ya guardados: ${JSON.stringify(lead.answers.setter)}.` : '';
+  const ctx = `[Contexto interno, no es un mensaje de la persona] Lead: ${lead.name}. Interés: ${interest}. Etapa en el CRM: ${lead.status}. Entró el ${new Date(lead.created_at).toLocaleDateString('es-ES')}. ${known}`.trim();
+  const out: { role: 'user' | 'assistant'; content: string }[] = [{ role: 'user', content: ctx }];
+  for (const m of history) {
+    const role = m.author === 'lead' ? 'user' : 'assistant';
+    const text = m.author === 'human' ? `[Mensaje del equipo] ${m.body}` : m.author === 'system' ? `[Plantilla enviada] ${m.body}` : m.body;
+    const last = out[out.length - 1];
+    if (last.role === role) last.content += `\n${text}`;
+    else out.push({ role, content: text });
+  }
+  // La conversación tiene que terminar con la persona: si no, no hay nada que contestar
+  return out;
+}
+
+type ToolUse = { type: 'tool_use'; id: string; name: string; input: any };
+
+async function callClaude(system: string, messages: any[]): Promise<any> {
+  const key = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!key) throw new Error('Falta ANTHROPIC_API_KEY');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: SETTER_MODEL(), max_tokens: 800, system, tools: SETTER_TOOLS, messages }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${data?.error?.message || 'error'}`);
+  return data;
+}
+
+function stamp(now = new Date()): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(now);
+}
+
+/** Ejecuta una herramienta sobre el CRM y devuelve lo que se le contesta al modelo. */
+export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: ToolUse, siteOrigin: string): Promise<{ result: string; handoff?: boolean }> {
+  const note = (text: string) => (lead.notes ? `${lead.notes}\n[${stamp()}] IA: ${text}` : `[${stamp()}] IA: ${text}`);
+  const input = tool.input || {};
+  switch (tool.name) {
+    case 'guardar_datos': {
+      const setter = { ...(lead.answers?.setter || {}) };
+      for (const k of ['titulacion', 'pais', 'modalidad', 'cuando_empezar'] as const) {
+        if (typeof input[k] === 'string' && input[k].trim()) setter[k] = String(input[k]).slice(0, 200);
+      }
+      const answers = { ...(lead.answers || {}), setter };
+      const notes = note(String(input.resumen || 'datos actualizados').slice(0, 300));
+      await supabase.from('leads').update({ answers, notes, updated_at: new Date().toISOString() }).eq('id', lead.id);
+      lead.answers = answers;
+      lead.notes = notes;
+      return { result: 'Guardado.' };
+    }
+    case 'cambiar_etapa': {
+      const etapa = ['contacted', 'admission', 'followup', 'lost'].includes(input.etapa) ? input.etapa : null;
+      if (!etapa) return { result: 'Etapa no válida.' };
+      // Nunca hacer retroceder a quien ya tiene llamada o está matriculado
+      if (['call', 'enrolled', 'paid'].includes(lead.status) && etapa !== 'lost') return { result: `Se mantiene en «${lead.status}».` };
+      const notes = note(`etapa → ${etapa}: ${String(input.motivo || '').slice(0, 200)}`);
+      const update: Record<string, unknown> = { status: etapa, notes, updated_at: new Date().toISOString() };
+      if (etapa === 'lost') {
+        update.setter_mode = 'off';
+        update.next_action_at = null;
+      }
+      await supabase.from('leads').update(update).eq('id', lead.id);
+      lead.status = etapa;
+      lead.notes = notes;
+      return { result: 'Etapa actualizada.' };
+    }
+    case 'enlace_llamada':
+      return { result: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)) };
+    case 'pasar_a_persona': {
+      const notes = note(`pasa a una persona: ${String(input.motivo || '').slice(0, 200)}`);
+      await supabase
+        .from('leads')
+        .update({ setter_mode: 'human', notes, next_action_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('id', lead.id);
+      lead.notes = notes;
+      return { result: 'Hecho: el equipo de admisiones se encarga. Despídete diciendo que te escriben en breve.', handoff: true };
+    }
+    default:
+      return { result: 'Herramienta desconocida.' };
+  }
+}
+
+/** Un turno del setter: lee la conversación, usa las herramientas que necesite y devuelve el texto a enviar (o null). */
+export async function setterTurn(
+  supabase: SupabaseClient,
+  lead: SetterLead,
+  history: SetterMessage[],
+  siteOrigin: string
+): Promise<{ reply: string | null; handoff: boolean }> {
+  const system = buildSystemPrompt(setterKnowledge());
+  const messages: any[] = toModelMessages(lead, history);
+  if (messages[messages.length - 1].role !== 'user') return { reply: null, handoff: false };
+  let handoff = false;
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const res = await callClaude(system, messages);
+    const uses: ToolUse[] = (res.content || []).filter((c: any) => c.type === 'tool_use');
+    if (res.stop_reason === 'tool_use' && uses.length && round < MAX_TOOL_ROUNDS) {
+      messages.push({ role: 'assistant', content: res.content });
+      const results = [];
+      for (const u of uses) {
+        const r = await runTool(supabase, lead, u, siteOrigin);
+        if (r.handoff) handoff = true;
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: r.result });
+      }
+      messages.push({ role: 'user', content: results });
+      continue;
+    }
+    const text = (res.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n').trim();
+    if (!text || text.includes('[SIN_RESPUESTA]')) return { reply: null, handoff };
+    return { reply: text.slice(0, 1500), handoff };
+  }
+  return { reply: null, handoff };
+}

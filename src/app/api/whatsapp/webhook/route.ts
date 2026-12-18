@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse, after } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { parseInbound, validSignature } from '@/lib/whatsappCloud';
+import { agencyOwner } from '@/lib/bookingServer';
+import { recordInbound, replyIfAi } from '@/lib/setter/engine';
+
+/**
+ * Webhook de la API de WhatsApp Business (Meta → Configuración de la app → WhatsApp → Webhook).
+ * URL: https://www.idesie.com/api/whatsapp/webhook · token de verificación: WHATSAPP_VERIFY_TOKEN · campo: messages.
+ */
+export const maxDuration = 60;
+
+// Meta comprueba la URL al configurarla
+export function GET(req: NextRequest) {
+  const p = req.nextUrl.searchParams;
+  const verify = process.env.WHATSAPP_VERIFY_TOKEN?.trim();
+  if (verify && p.get('hub.mode') === 'subscribe' && p.get('hub.verify_token') === verify) {
+    return new NextResponse(p.get('hub.challenge') || '', { status: 200 });
+  }
+  return new NextResponse('Forbidden', { status: 403 });
+}
+
+export async function POST(req: NextRequest) {
+  const raw = await req.text();
+  // Solo avisos firmados por Meta con el secreto de la app
+  if (!validSignature(raw, req.headers.get('x-hub-signature-256'))) {
+    return new NextResponse('Invalid signature', { status: 401 });
+  }
+  let payload: any;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ ok: true });
+  }
+  const messages = parseInbound(payload);
+  if (!messages.length) return NextResponse.json({ ok: true }); // estados de entrega, lecturas…
+
+  const owner = await agencyOwner();
+  if (!owner) return NextResponse.json({ ok: true });
+  const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/^http:\/\/idesie\.com/, 'https://www.idesie.com') || new URL(req.url).origin;
+
+  // Se guarda ya (Meta espera un 200 rápido) y la IA contesta después, con unos segundos de margen
+  // por si la persona está escribiendo varios mensajes seguidos.
+  const toAnswer: { leadId: string; waId: string }[] = [];
+  for (const m of messages) {
+    const r = await recordInbound(supabaseAdmin, owner.id, m);
+    if (r) toAnswer.push({ leadId: r.lead.id, waId: m.waId });
+  }
+  after(async () => {
+    await new Promise((res) => setTimeout(res, 6000));
+    for (const t of toAnswer) {
+      try {
+        await replyIfAi(supabaseAdmin, t.leadId, t.waId, siteOrigin);
+      } catch (e) {
+        console.error('setter: no se pudo contestar', e);
+      }
+    }
+  });
+  return NextResponse.json({ ok: true });
+}

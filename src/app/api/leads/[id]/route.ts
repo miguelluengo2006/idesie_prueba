@@ -88,6 +88,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
+  // Quién lleva la conversación de WhatsApp: la IA, una persona o nadie
+  if (body.setter_mode !== undefined) {
+    if (!['ai', 'human', 'off'].includes(body.setter_mode)) return NextResponse.json({ error: 'Modo no válido' }, { status: 400 });
+    updates.setter_mode = body.setter_mode;
+  }
+
   if (body.notes !== undefined) {
     updates.notes = body.notes ? sanitizeString(body.notes, 4000) : null;
   }

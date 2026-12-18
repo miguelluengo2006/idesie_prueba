@@ -1,0 +1,165 @@
+/**
+ * El motor del setter: une WhatsApp, el CRM y la IA.
+ *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono.
+ *  - handleInbound: cada mensaje que llega por WhatsApp se guarda en su lead y, si la IA lleva la conversación, contesta.
+ *  - runFollowups: si no responde, hasta 3 recordatorios (al día siguiente, a los 3 días y a los 7) y se para.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { phoneKey } from '@/lib/leadActions';
+import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
+import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
+
+const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at';
+const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
+/** Días (desde el último mensaje nuestro sin respuesta) para cada recordatorio. */
+export const FOLLOWUP_DAYS = [1, 3, 7];
+
+export function setterEnabled(): boolean {
+  return whatsappConfigured() && !!process.env.ANTHROPIC_API_KEY?.trim() && process.env.SETTER_ENABLED !== 'false';
+}
+
+function firstName(name: string): string {
+  const f = (name || '').trim().split(/\s+/)[0] || '';
+  return f.includes('@') || /\d/.test(f) ? '' : f.charAt(0).toUpperCase() + f.slice(1).toLowerCase();
+}
+
+async function saveMessage(
+  supabase: SupabaseClient,
+  row: { owner_id: string; lead_id: string; direction: 'in' | 'out'; author: SetterMessage['author']; body: string; wa_message_id?: string | null; status?: string }
+): Promise<boolean> {
+  const { error } = await supabase.from('wa_messages').insert(row);
+  return !error; // un wa_message_id repetido (Meta reenvía avisos) falla por la restricción única: no se duplica
+}
+
+async function history(supabase: SupabaseClient, leadId: string): Promise<SetterMessage[]> {
+  const { data } = await supabase.from('wa_messages').select('author, body, created_at').eq('lead_id', leadId).order('created_at', { ascending: true }).limit(40);
+  return (data || []) as SetterMessage[];
+}
+
+/** Lo que cuenta como «hemos contactado» para el CRM (Hoy toca y el descarte automático). */
+function contactUpdate(lead: any, now = new Date()) {
+  return {
+    last_contact_at: now.toISOString(),
+    contact_attempts: (lead.contact_attempts || 0) + 1,
+    next_action_at: new Date(now.getTime() + 86400000).toISOString(),
+    updated_at: now.toISOString(),
+  };
+}
+
+/** Primer mensaje al lead (plantilla aprobada, porque es él quien no ha escrito todavía). */
+export async function startConversation(supabase: SupabaseClient, leadId: string): Promise<{ sent: boolean; reason?: string }> {
+  if (!setterEnabled()) return { sent: false, reason: 'setter apagado o sin configurar' };
+  const template = process.env.WHATSAPP_TEMPLATE_FIRST?.trim();
+  if (!template) return { sent: false, reason: 'falta WHATSAPP_TEMPLATE_FIRST' };
+  const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
+  if (!lead || lead.setter_mode !== 'ai' || !OPEN.includes(lead.status)) return { sent: false, reason: 'no aplica' };
+  const to = waRecipient(lead.phone);
+  if (!to) return { sent: false, reason: 'teléfono sin prefijo de país' };
+  const interest = lead.answers?.needs?.[0] || 'Máster BIM';
+  const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola', interest]);
+  if (!res.ok) return { sent: false, reason: res.error };
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'system', body: `Primer contacto (plantilla «${template}») sobre ${interest}`, wa_message_id: res.id, status: 'sent' });
+  await supabase.from('leads').update({ ...contactUpdate(lead), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
+  return { sent: true };
+}
+
+/** Busca el lead de ese teléfono (el más reciente abierto) o crea uno nuevo si nos escribe alguien que no conocemos. */
+async function findOrCreateLead(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<any> {
+  const key = phoneKey(msg.from);
+  const { data: recent } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).order('created_at', { ascending: false }).limit(1000);
+  const mine = (recent || []).filter((l: any) => key && phoneKey(l.phone) === key);
+  const open = mine.find((l: any) => OPEN.includes(l.status)) || mine[0];
+  if (open) return open;
+  const { data: created } = await supabase
+    .from('leads')
+    .insert({
+      owner_id: ownerId,
+      name: msg.name || `WhatsApp +${msg.from}`,
+      email: '',
+      phone: `+${msg.from}`,
+      message: 'Nos ha escrito directamente por WhatsApp.',
+      source: 'whatsapp',
+      kind: 'proposal',
+      answers: { origin: { referrer: 'whatsapp', landing: '', page: '' } },
+      next_action_at: new Date().toISOString(),
+    })
+    .select(LEAD_FIELDS)
+    .single();
+  return created;
+}
+
+/** Guarda un mensaje entrante. Devuelve el lead si hay que contestar (la IA lleva la conversación). */
+export async function recordInbound(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<{ lead: any; isNew: boolean } | null> {
+  const lead = await findOrCreateLead(supabase, ownerId, msg);
+  if (!lead) return null;
+  const isNew = await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'in', author: 'lead', body: msg.text, wa_message_id: msg.waId, status: 'received' });
+  if (!isNew) return null;
+  const now = new Date(msg.timestamp || Date.now()).toISOString();
+  await supabase.from('leads').update({ wa_last_inbound_at: now, setter_followups: 0, updated_at: new Date().toISOString() }).eq('id', lead.id);
+  lead.wa_last_inbound_at = now;
+  return { lead, isNew };
+}
+
+/** La IA contesta, salvo que una persona haya tomado la conversación o haya llegado otro mensaje justo después. */
+export async function replyIfAi(supabase: SupabaseClient, leadId: string, triggeredByWaId: string, siteOrigin: string): Promise<{ replied: boolean; reason?: string }> {
+  if (!setterEnabled()) return { replied: false, reason: 'setter apagado' };
+  const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
+  if (!lead || lead.setter_mode !== 'ai') return { replied: false, reason: 'lo lleva una persona' };
+  // Si la persona manda varios mensajes seguidos, contesta solo al último (todos van en el historial)
+  const { data: last } = await supabase.from('wa_messages').select('wa_message_id').eq('lead_id', leadId).eq('direction', 'in').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (last?.wa_message_id && last.wa_message_id !== triggeredByWaId) return { replied: false, reason: 'hay un mensaje más reciente' };
+  const to = waRecipient(lead.phone);
+  if (!to || !withinServiceWindow(lead.wa_last_inbound_at)) return { replied: false, reason: 'fuera de la ventana de 24 h' };
+
+  const { reply } = await setterTurn(supabase, lead as SetterLead, await history(supabase, leadId), siteOrigin);
+  if (!reply) return { replied: false, reason: 'no hacía falta contestar' };
+  const res = await sendText(to, reply);
+  if (!res.ok) return { replied: false, reason: res.error };
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'ai', body: reply, wa_message_id: res.id, status: 'sent' });
+  const { data: fresh } = await supabase.from('leads').select('contact_attempts').eq('id', leadId).maybeSingle();
+  await supabase.from('leads').update(contactUpdate(fresh || lead)).eq('id', lead.id);
+  return { replied: true };
+}
+
+/** Mensaje escrito por alguien del equipo desde el CRM: se envía por la API y la IA deja de contestar a ese lead. */
+export async function sendHumanMessage(supabase: SupabaseClient, leadId: string, body: string): Promise<{ ok: boolean; error?: string }> {
+  const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
+  if (!lead) return { ok: false, error: 'Lead no encontrado' };
+  const to = waRecipient(lead.phone);
+  if (!to) return { ok: false, error: 'El teléfono no tiene prefijo de país' };
+  if (!withinServiceWindow(lead.wa_last_inbound_at)) return { ok: false, error: 'Han pasado más de 24 h desde su último mensaje: WhatsApp solo deja escribir con una plantilla aprobada. Usa el botón de WhatsApp normal.' };
+  const res = await sendText(to, body);
+  if (!res.ok) return { ok: false, error: res.error };
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body, wa_message_id: res.id, status: 'sent' });
+  await supabase.from('leads').update({ ...contactUpdate(lead), setter_mode: 'human' }).eq('id', lead.id);
+  return { ok: true };
+}
+
+/** ¿Toca recordatorio? Sin respuesta desde nuestro último mensaje y han pasado los días de su turno. */
+export function followupDue(lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null }, now = Date.now()): boolean {
+  const n = lead.setter_followups || 0;
+  if (n >= FOLLOWUP_DAYS.length || !lead.last_contact_at) return false;
+  const lastOut = new Date(lead.last_contact_at).getTime();
+  if (lead.wa_last_inbound_at && new Date(lead.wa_last_inbound_at).getTime() > lastOut) return false; // ya contestó
+  const wait = (FOLLOWUP_DAYS[n] - (n ? FOLLOWUP_DAYS[n - 1] : 0)) * 86400000;
+  return now - lastOut >= wait - 3600000;
+}
+
+/** Recordatorios del día (los lanza la tarea diaria). Devuelve cuántos se han enviado. */
+export async function runFollowups(supabase: SupabaseClient, ownerId: string): Promise<number> {
+  const template = process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim();
+  if (!setterEnabled() || !template) return 0;
+  const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').in('status', ['new', 'contacted', 'followup']);
+  let sent = 0;
+  for (const lead of data || []) {
+    if (!followupDue(lead)) continue;
+    const to = waRecipient(lead.phone);
+    if (!to) continue;
+    const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola']);
+    if (!res.ok) continue;
+    await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio ${(lead.setter_followups || 0) + 1} (plantilla «${template}»)`, wa_message_id: res.id, status: 'sent' });
+    await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: (lead.setter_followups || 0) + 1 }).eq('id', lead.id);
+    sent++;
+  }
+  return sent;
+}

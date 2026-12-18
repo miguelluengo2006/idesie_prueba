@@ -25,6 +25,7 @@ import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { formatCallDate, formatCallTime } from '@/lib/booking';
 import { contactKeys, leadWaContext, statusMeta, statusOptions, timeAgo, leadOrigin } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
+import WhatsAppThread from '@/components/portal/WhatsAppThread';
 import { formatStartDate, type Cohort } from '@/lib/admissions';
 import { cn } from '@/lib/utils';
 
@@ -46,7 +47,7 @@ const ANSWER_ROWS: { key: 'budget' | 'timeline'; label: string }[] = [
   { key: 'timeline', label: 'Cuándo empezar' },
 ];
 
-type Tab = 'resumen' | 'historial';
+type Tab = 'resumen' | 'whatsapp' | 'historial';
 
 const initials = (name: string) =>
   name
@@ -152,6 +153,7 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
 
   const TABS: { value: Tab; label: string; icon: typeof UserRound; badge?: number }[] = [
     { value: 'resumen', label: 'Resumen', icon: UserRound },
+    { value: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { value: 'historial', label: 'Historial', icon: History, badge: related.length > 1 ? related.length : undefined },
   ];
 
@@ -446,6 +448,8 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
               </div>
             </>
           )}
+
+          {tab === 'whatsapp' && <WhatsAppThread leadId={lead.id} token={accessToken} onChange={onChange} />}
 
           {tab === 'historial' && (
             <ol className="relative space-y-3 pl-5 before:absolute before:left-[7px] before:top-1 before:bottom-1 before:w-px before:bg-[var(--portal-line-strong)]">

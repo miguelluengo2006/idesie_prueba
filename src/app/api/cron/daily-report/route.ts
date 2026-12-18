@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendTelegram, telegramConfigured } from '@/lib/telegram';
 import { buildDailyReport, type MetaDay } from '@/lib/dailyReport';
 import { runAutoDiscard } from '@/lib/autoDiscard';
+import { runFollowups } from '@/lib/setter/engine';
 
 /**
  * GET /api/cron/daily-report — lo llama Vercel Cron cada mañana (ver vercel.json).
@@ -43,6 +44,8 @@ export async function GET(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
 
   const discarded = await runAutoDiscard(supabaseAdmin, owner.id);
+  // Setter con IA: recordatorios por WhatsApp a quien no ha contestado (1, 3 y 7 días)
+  const followups = await runFollowups(supabaseAdmin, owner.id).catch(() => 0);
 
   const { data: leads, error } = await supabaseAdmin
     .from('leads')
@@ -56,5 +59,5 @@ export async function GET(req: NextRequest) {
     ? await sendTelegram(discarded ? `${text}\n\n🗑 Descartados hoy por 7 días sin actualizar: ${discarded}` : text, { label: 'Abrir el CRM', url: `${siteBase}/portal/leads` })
     : false;
 
-  return NextResponse.json({ sent, discarded });
+  return NextResponse.json({ sent, discarded, followups });
 }
