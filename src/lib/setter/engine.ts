@@ -114,7 +114,12 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
   const { reply } = await setterTurn(supabase, lead as SetterLead, await history(supabase, leadId), siteOrigin);
   if (!reply) return { replied: false, reason: 'no hacía falta contestar' };
   const res = await sendText(to, reply);
-  if (!res.ok) return { replied: false, reason: res.error };
+  if (!res.ok) {
+    // Que se vea en la conversación del CRM: la respuesta que no salió y por qué
+    console.error('setter: WhatsApp no aceptó la respuesta', res.error);
+    await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'ai', body: `${reply}\n\n[No enviado: ${String(res.error || 'error desconocido').slice(0, 300)}]`, status: 'failed' });
+    return { replied: false, reason: res.error };
+  }
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'ai', body: reply, wa_message_id: res.id, status: 'sent' });
   const { data: fresh } = await supabase.from('leads').select('contact_attempts').eq('id', leadId).maybeSingle();
   await supabase.from('leads').update(contactUpdate(fresh || lead)).eq('id', lead.id);

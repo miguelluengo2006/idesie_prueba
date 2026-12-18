@@ -9,7 +9,7 @@
  */
 import crypto from 'crypto';
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = 'https://graph.facebook.com/v25.0';
 
 const sha = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
 

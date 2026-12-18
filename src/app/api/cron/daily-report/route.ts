@@ -19,7 +19,7 @@ async function metaYesterday(): Promise<MetaDay | null> {
   if (!token) return null;
   const account = process.env.META_AD_ACCOUNT?.trim() || 'act_877483069095769';
   try {
-    const url = `https://graph.facebook.com/v21.0/${account}/insights?date_preset=yesterday&level=account&breakdowns=country&fields=spend,actions&limit=100&access_token=${encodeURIComponent(token)}`;
+    const url = `https://graph.facebook.com/v25.0/${account}/insights?date_preset=yesterday&level=account&breakdowns=country&fields=spend,actions&limit=100&access_token=${encodeURIComponent(token)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const data = await res.json();
