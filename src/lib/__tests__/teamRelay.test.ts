@@ -43,3 +43,22 @@ describe('equipo por Telegram', () => {
     expect(body.reply_parameters).toEqual({ message_id: 55, allow_sending_without_reply: true });
   });
 });
+
+describe('dos bots', () => {
+  it('las conversaciones van por el bot del equipo, no por el de avisos', async () => {
+    process.env.TELEGRAM_BOT_TOKEN = 'AVISOS';
+    process.env.TELEGRAM_CHAT_ID = '1';
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    // sin bot de conversaciones configurado no se manda nada (y nunca por el de avisos)
+    expect(await sendTelegram('hola', undefined, undefined, 'team')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    process.env.TELEGRAM_TEAM_BOT_TOKEN = 'EQUIPO';
+    process.env.TELEGRAM_TEAM_CHAT_ID = '-200';
+    await sendTelegram('hola', undefined, undefined, 'team');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.telegram.org/botEQUIPO/sendMessage');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).chat_id).toBe('-200');
+    delete process.env.TELEGRAM_TEAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_TEAM_CHAT_ID;
+  });
+});

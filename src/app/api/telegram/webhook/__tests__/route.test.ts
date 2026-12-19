@@ -30,12 +30,12 @@ const msg = (text: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   process.env.TELEGRAM_WEBHOOK_SECRET = 's3cret';
-  process.env.TELEGRAM_CHAT_ID = '-100';
+  process.env.TELEGRAM_TEAM_CHAT_ID = '-100';
 });
 afterEach(() => {
   vi.clearAllMocks();
   delete process.env.TELEGRAM_WEBHOOK_SECRET;
-  delete process.env.TELEGRAM_CHAT_ID;
+  delete process.env.TELEGRAM_TEAM_CHAT_ID;
 });
 
 describe('POST /api/telegram/webhook', () => {
@@ -53,7 +53,7 @@ describe('POST /api/telegram/webhook', () => {
     sendHumanMessage.mockResolvedValue({ ok: true });
     await POST(req(msg('Hola Ana, te llamo ahora')));
     expect(sendHumanMessage).toHaveBeenCalledWith(expect.anything(), LEAD, 'Hola Ana, te llamo ahora');
-    expect(sendTelegram).toHaveBeenCalledWith('✅ Enviado por WhatsApp.', undefined, 9);
+    expect(sendTelegram).toHaveBeenCalledWith('✅ Enviado por WhatsApp.', undefined, 9, 'team');
   });
 
   it('avisa si WhatsApp no deja enviarlo', async () => {

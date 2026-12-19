@@ -18,9 +18,22 @@ export function telegramConfigured(): boolean {
   return !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 }
 
-export async function sendTelegram(text: string, button?: { label: string; url: string }, replyTo?: number): Promise<boolean> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+/**
+ * Dos bots: «alerts» (avisos de leads, informe diario, seguridad) y «team», el de las conversaciones de WhatsApp
+ * (TELEGRAM_TEAM_BOT_TOKEN + TELEGRAM_TEAM_CHAT_ID). Si el de conversaciones no está configurado, no se envía nada por él.
+ */
+export type TelegramBot = 'alerts' | 'team';
+
+export function telegramTarget(bot: TelegramBot = 'alerts'): { token: string; chatId: string } | null {
+  const token = (bot === 'team' ? process.env.TELEGRAM_TEAM_BOT_TOKEN : process.env.TELEGRAM_BOT_TOKEN)?.trim();
+  const chatId = (bot === 'team' ? process.env.TELEGRAM_TEAM_CHAT_ID : process.env.TELEGRAM_CHAT_ID)?.trim();
+  return token && chatId ? { token, chatId } : null;
+}
+
+export async function sendTelegram(text: string, button?: { label: string; url: string }, replyTo?: number, bot: TelegramBot = 'alerts'): Promise<boolean> {
+  const target = telegramTarget(bot);
+  const token = target?.token;
+  const chatId = target?.chatId;
   if (!token || !chatId) return false;
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {

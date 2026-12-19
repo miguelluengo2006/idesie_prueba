@@ -11,8 +11,8 @@ import { leadIdFromReply, parseTeamReply } from '@/lib/setter/teamRelay';
  *  - /ia → Tomás vuelve a llevar la conversación · /parar → no se le escribe más
  *
  * Seguridad: solo se aceptan avisos con la contraseña TELEGRAM_WEBHOOK_SECRET (cabecera de Telegram)
- * y que vengan del grupo TELEGRAM_CHAT_ID.
- * Conexión (una vez): https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://www.idesie.com/api/telegram/webhook&secret_token=<SECRET>&allowed_updates=["message"]
+ * y que vengan del chat del bot de conversaciones (TELEGRAM_TEAM_CHAT_ID).
+ * Conexión (una vez): https://api.telegram.org/bot<TELEGRAM_TEAM_BOT_TOKEN>/setWebhook?url=https://www.idesie.com/api/telegram/webhook&secret_token=<SECRET>&allowed_updates=["message"]
  */
 export const maxDuration = 30;
 
@@ -30,13 +30,13 @@ export async function POST(req: NextRequest) {
   const update = await req.json().catch(() => null);
   const msg = update?.message;
   // Solo el grupo del equipo; el resto se ignora (siempre 200, para que Telegram no reintente)
-  if (!msg || String(msg.chat?.id) !== String(process.env.TELEGRAM_CHAT_ID || '').trim()) return NextResponse.json({ ok: true });
+  if (!msg || String(msg.chat?.id) !== String(process.env.TELEGRAM_TEAM_CHAT_ID || '').trim()) return NextResponse.json({ ok: true });
 
   const command = parseTeamReply(msg.text);
   if (command.kind === 'ignore') return NextResponse.json({ ok: true });
   const leadId = leadIdFromReply(msg.reply_to_message?.text);
   if (!leadId) {
-    await sendTelegram('Para contestar a un lead, <b>responde</b> (mantén pulsado → Responder) al aviso de su conversación.', undefined, msg.message_id);
+    await sendTelegram('Para contestar a un lead, <b>responde</b> (mantén pulsado → Responder) al aviso de su conversación.', undefined, msg.message_id, 'team');
     return NextResponse.json({ ok: true });
   }
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const mode = command.kind;
     const { data: lead } = await supabaseAdmin.from('leads').select('id, notes').eq('id', leadId).maybeSingle();
     if (!lead) {
-      await sendTelegram('❌ No encuentro ese lead en el CRM.', undefined, msg.message_id);
+      await sendTelegram('❌ No encuentro ese lead en el CRM.', undefined, msg.message_id, 'team');
       return NextResponse.json({ ok: true });
     }
     const stamp = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
@@ -54,11 +54,11 @@ export async function POST(req: NextRequest) {
       .from('leads')
       .update({ setter_mode: mode, notes: lead.notes ? `${lead.notes}\n${line}` : line, updated_at: new Date().toISOString() })
       .eq('id', leadId);
-    await sendTelegram(mode === 'ai' ? '🤖 Hecho: Tomás vuelve a llevar esta conversación.' : '🔕 Hecho: no se le escribirá más.', undefined, msg.message_id);
+    await sendTelegram(mode === 'ai' ? '🤖 Hecho: Tomás vuelve a llevar esta conversación.' : '🔕 Hecho: no se le escribirá más.', undefined, msg.message_id, 'team');
     return NextResponse.json({ ok: true });
   }
 
   const res = await sendHumanMessage(supabaseAdmin, leadId, command.text);
-  await sendTelegram(res.ok ? '✅ Enviado por WhatsApp.' : `❌ No se ha enviado: ${res.error || 'error desconocido'}`, undefined, msg.message_id);
+  await sendTelegram(res.ok ? '✅ Enviado por WhatsApp.' : `❌ No se ha enviado: ${res.error || 'error desconocido'}`, undefined, msg.message_id, 'team');
   return NextResponse.json({ ok: true });
 }

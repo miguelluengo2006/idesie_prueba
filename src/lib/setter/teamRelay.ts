@@ -6,8 +6,8 @@
  *  - Respuesta: en Telegram se «responde» a ese aviso y el texto sale por WhatsApp desde el número de admisiones.
  *    Comandos (respondiendo al aviso): /ia devuelve la conversación a Tomás · /parar deja de escribir a ese lead.
  *
- * Variables: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (el grupo del equipo) y TELEGRAM_WEBHOOK_SECRET
- * (la contraseña que Telegram manda en cada aviso a /api/telegram/webhook).
+ * Va por un bot propio, distinto del de avisos: TELEGRAM_TEAM_BOT_TOKEN, TELEGRAM_TEAM_CHAT_ID (el grupo o chat
+ * del equipo) y TELEGRAM_WEBHOOK_SECRET (la contraseña que Telegram manda en cada aviso a /api/telegram/webhook).
  */
 import { sendTelegram } from '@/lib/telegram';
 
@@ -41,11 +41,11 @@ export function crmButton(site: string) {
 }
 
 export async function notifyHandoff(site: string, lead: RelayLead, reason: string, lastMessage?: string | null): Promise<boolean> {
-  return sendTelegram(handoffText(lead, reason, lastMessage), crmButton(site));
+  return sendTelegram(handoffText(lead, reason, lastMessage), crmButton(site), undefined, 'team');
 }
 
 export async function notifyInbound(site: string, lead: RelayLead, body: string): Promise<boolean> {
-  return sendTelegram(inboundText(lead, body), crmButton(site));
+  return sendTelegram(inboundText(lead, body), crmButton(site), undefined, 'team');
 }
 
 /** El id del lead que va en el aviso al que se está respondiendo. */
