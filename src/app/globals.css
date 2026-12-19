@@ -1750,3 +1750,151 @@ select {
 .portal-ui[data-theme='light'] .pn-sky { color-scheme: dark; --color-white: #e8eefc; --color-black: #0a0a0a; border-radius: 16px; }
 /* En el panel, solo el título de la página va en display; los subtítulos, en la letra de texto */
 .portal-ui :is(h2, h3, h4) { font-family: var(--font-sans, inherit); letter-spacing: -0.01em; }
+
+/* ---- Botones secundarios, menú «⋯», pestañas y filtros de etapa (Resumen y Leads) ---- */
+.portal-ui .pn-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-line-strong);
+  background: var(--portal-surface);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-ink);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+.portal-ui .pn-btn-ghost:hover { border-color: color-mix(in srgb, var(--signal) 55%, transparent); }
+.portal-ui .pn-btn-ghost:disabled { opacity: 0.45; cursor: default; }
+.portal-ui .pn-btn-ghost:focus-visible,
+.portal-ui .pn-menu-item:focus-visible,
+.portal-ui .pn-tab:focus-visible,
+.portal-ui .pn-filter:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.portal-ui .pn-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 200px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--portal-line-strong);
+  background: var(--portal-surface);
+  box-shadow: 0 12px 32px rgba(10, 31, 68, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+.portal-ui .pn-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--portal-ink);
+  cursor: pointer;
+}
+.portal-ui .pn-menu-item:hover { background: var(--portal-surface-2); }
+.portal-ui .pn-menu-item svg { width: 16px; height: 16px; color: var(--portal-muted); flex-shrink: 0; }
+.portal-ui .pn-menu-danger,
+.portal-ui .pn-menu-danger svg { color: var(--danger); }
+
+/* Pestañas de página: «Hoy toca» / «Todos» */
+.portal-ui .pn-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--portal-line); }
+.portal-ui .pn-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--portal-muted);
+  cursor: pointer;
+}
+.portal-ui .pn-tab:hover { color: var(--portal-ink); }
+.portal-ui .pn-tab[aria-selected='true'] { color: var(--portal-ink); font-weight: 600; }
+.portal-ui .pn-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--signal);
+}
+.portal-ui .pn-tab-count {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--portal-surface-2);
+  border: 1px solid var(--portal-line);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.portal-ui .pn-tab-count-hot { background: var(--signal); border-color: transparent; color: var(--signal-ink); }
+
+/* Filtro de etapa: texto + número, sin colores de fondo */
+.portal-ui .pn-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.portal-ui .pn-filter:hover { color: var(--portal-ink); background: var(--portal-surface-2); }
+.portal-ui .pn-filter[aria-pressed='true'] { color: var(--portal-ink); background: var(--portal-surface); box-shadow: inset 0 0 0 1px var(--portal-line-strong); font-weight: 600; }
+.portal-ui .pn-filter-n { font-variant-numeric: tabular-nums; color: var(--portal-muted); font-weight: 500; }
+
+/* Etapa en la tabla: punto de color y texto; el desplegable no pinta fondo */
+.portal-ui select.pn-stage-select {
+  appearance: none;
+  height: 30px;
+  padding: 0 26px 0 22px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a869a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-ink);
+  cursor: pointer;
+}
+.portal-ui select.pn-stage-select:hover { border-color: var(--portal-line-strong); }
+.portal-ui .pn-stage-dot { position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 999px; pointer-events: none; }
+
+/* Filas de tabla de leads */
+.portal-ui .pn-table th { font-size: 12px; font-weight: 500; color: var(--portal-muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--portal-line); }
+.portal-ui .pn-table td { padding: 12px; border-bottom: 1px solid var(--portal-line); vertical-align: middle; }
+.portal-ui .pn-table tbody tr:last-child td { border-bottom: 0; }
+.portal-ui .pn-table tbody tr { cursor: pointer; transition: background 0.12s; }
+.portal-ui .pn-table tbody tr:hover { background: color-mix(in srgb, var(--signal) 4%, transparent); }
+
+/* Barra de objetivo (Resumen): relleno + marca de dónde tocaría ir */
+.portal-ui .pn-goal-track { position: relative; height: 12px; border-radius: 999px; background: var(--portal-surface-2); box-shadow: inset 0 0 0 1px var(--portal-line); }
+.portal-ui .pn-goal-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--signal); transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.portal-ui .pn-goal-mark { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 2px; background: var(--portal-ink); }
+@media (prefers-reduced-motion: reduce) { .portal-ui .pn-goal-fill { transition: none; } }

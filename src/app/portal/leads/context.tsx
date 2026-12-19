@@ -105,8 +105,9 @@ export function isPendingCall(l: Lead): boolean {
 
 export function upcomingCalls(leads: Lead[], now: number = Date.now()): Lead[] {
   // Keep a call listed until 30 min after it starts, so "in progress" calls don't vanish.
+  // En «Llamada» también cuenta si aún no ha llegado la hora (la etapa es «agendada o hecha»).
   return leads
-    .filter((l) => isPendingCall(l) && new Date(l.call_at!).getTime() + 30 * 60000 >= now)
+    .filter((l) => (isPendingCall(l) || (l.status === 'call' && !!l.call_at)) && new Date(l.call_at!).getTime() + 30 * 60000 >= now)
     .sort((a, b) => new Date(a.call_at!).getTime() - new Date(b.call_at!).getTime());
 }
 

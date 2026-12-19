@@ -10,6 +10,7 @@ import { daysUntilDiscard, phoneFlag } from '@/lib/leadActions';
 import { leadInterest, leadWaContext, statusMeta } from '@/components/portal/leadMeta';
 import { conversationState, lastPreview } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
+import { MoreMenu } from '@/components/portal/ui';
 
 const CLOSED: Lead['status'][] = ['lost', 'enrolled', 'paid'];
 
@@ -101,8 +102,7 @@ export default function TodayQueue({
   }, [leads]);
   const [busy, setBusy] = useState<string | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
-  const [snoozeFor, setSnoozeFor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   const act = async (lead: Lead, action: LeadAction, extra: { detail?: string; days?: number } = {}) => {
@@ -117,7 +117,6 @@ export default function TodayQueue({
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo guardar');
       setCalling(null);
-      setSnoozeFor(null);
       await onChange();
     } catch (e: any) {
       setError(`${lead.name}: ${e.message}`);
@@ -134,25 +133,12 @@ export default function TodayQueue({
 
   const urgent = due.filter((l) => waiting(l).urgent).length;
   const shown = expanded ? due : due.slice(0, 8);
-  const btn = 'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border border-white/15 hover:border-[var(--portal-line-strong)] text-white/75 hover:text-white transition-colors cursor-pointer disabled:opacity-40';
+  const btn = 'pn-btn-ghost';
 
   return (
-    <section aria-labelledby="today-title" className="card-liquid rounded-3xl p-4 md:p-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 id="today-title" className="flex items-center gap-2 text-base font-semibold">
-          <AlarmClock className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" />
-          Hoy toca
-          <span className="tabular-nums text-white/60 font-normal">{due.length + passed.length}</span>
-        </h2>
-        {due.length > 0 && (
-          <p className={cn('text-xs', urgent ? 'text-[var(--danger,#e5484d)] font-semibold' : 'text-white/50')}>
-            {urgent ? `${urgent} con retraso: empieza por arriba` : 'Al día'}
-          </p>
-        )}
-      </div>
-
+    <section aria-label="Hoy toca" className="space-y-4">
       {passed.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-[var(--signal)]/40 bg-[var(--signal)]/[0.07] p-3">
+        <div className="rounded-2xl border border-[var(--signal)]/40 bg-[var(--signal)]/[0.06] px-4 py-3">
           <p className="text-xs font-semibold text-[var(--signal)] flex items-center gap-1.5">
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
             Tomás te ha pasado {passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}
@@ -178,11 +164,17 @@ export default function TodayQueue({
       )}
 
       {due.length === 0 ? (
-        <p className="mt-3 text-sm text-white/55 flex items-center gap-2">
+        <p className="card-liquid rounded-2xl px-4 py-4 text-sm text-white/60 flex items-center gap-2">
           <Check className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" /> No queda nadie por contactar hoy.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-white/10">
+        <div className="card-liquid rounded-2xl overflow-hidden">
+        {urgent > 0 && (
+          <p className="px-4 py-2.5 text-xs font-semibold text-[var(--danger)] border-b border-[var(--portal-line)]">
+            {urgent === 1 ? '1 lleva retraso' : `${urgent} llevan retraso`}: empieza por arriba
+          </p>
+        )}
+        <ul className="divide-y divide-[var(--portal-line)]">
           {shown.map((lead) => {
             const w = waiting(lead);
             const meta = statusMeta(lead.status, lead.kind);
@@ -190,7 +182,7 @@ export default function TodayQueue({
             const note = lastNote(lead.notes);
             const isBusy = busy === lead.id;
             return (
-              <li key={lead.id} className="py-3 flex flex-col lg:flex-row lg:items-center gap-3">
+              <li key={lead.id} className="px-4 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
                 <button onClick={() => onOpen(lead.id)} className="flex-1 min-w-0 text-left cursor-pointer">
                   <span className="flex items-center gap-2 flex-wrap">
                     <span className="text-base leading-none" aria-hidden="true">{phoneFlag(lead.phone)}</span>
@@ -231,35 +223,23 @@ export default function TodayQueue({
                   ) : (
                     <>
                       {lead.phone && (
-                        <Link href={`/portal/conversaciones?lead=${lead.id}`} className={btn}>
-                          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                        <Link href={`/portal/conversaciones?lead=${lead.id}`} className="pn-btn-ghost">
+                          <MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp
                         </Link>
                       )}
                       {lead.phone && (
-                        <a href={`tel:${lead.phone}`} onClick={() => setCalling(lead.id)} className={btn}>
-                          <Phone className="w-3.5 h-3.5" /> Llamar
+                        <a href={`tel:${lead.phone}`} onClick={() => setCalling(lead.id)} className="pn-btn-ghost">
+                          <Phone className="w-4 h-4" aria-hidden="true" /> Llamar
                         </a>
                       )}
-                      <button disabled={isBusy} onClick={() => setCalling(lead.id)} className={btn} title="Apuntar el resultado de una llamada">
-                        Resultado
-                      </button>
-                      <div className="relative">
-                        <button disabled={isBusy} onClick={() => setSnoozeFor(snoozeFor === lead.id ? null : lead.id)} className={btn} aria-expanded={snoozeFor === lead.id}>
-                          Posponer <ChevronDown className="w-3.5 h-3.5" />
-                        </button>
-                        {snoozeFor === lead.id && (
-                          <div className="absolute right-0 top-9 z-20 card-liquid rounded-2xl p-1 flex flex-col min-w-32">
-                            {[1, 3, 7, 14].map((d) => (
-                              <button key={d} onClick={() => act(lead, 'snooze', { days: d })} className="text-left text-xs px-3 py-2 rounded-xl hover:bg-white/[0.06] cursor-pointer">
-                                {d === 1 ? 'Mañana' : `${d} días`}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <button disabled={isBusy} onClick={() => discard(lead)} className={cn(btn, 'hover:text-[var(--danger,#e5484d)]')}>
-                        Descartar
-                      </button>
+                      <MoreMenu
+                        label={`Más acciones para ${lead.name}`}
+                        items={[
+                          { label: 'Apuntar resultado de llamada', icon: <Check />, onSelect: () => setCalling(lead.id), disabled: isBusy },
+                          ...[1, 3, 7].map((d) => ({ label: d === 1 ? 'Posponer a mañana' : `Posponer ${d} días`, icon: <Clock />, onSelect: () => act(lead, 'snooze', { days: d }), disabled: isBusy })),
+                          { label: 'Descartar', icon: <X />, onSelect: () => discard(lead), danger: true, disabled: isBusy },
+                        ]}
+                      />
                     </>
                   )}
                 </div>
@@ -267,6 +247,7 @@ export default function TodayQueue({
             );
           })}
         </ul>
+        </div>
       )}
 
       {due.length > 8 && (

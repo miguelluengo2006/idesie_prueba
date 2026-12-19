@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** Página del panel: cabecera (título + acciones) fija y contenido con scroll, con el mismo ancho y márgenes en todas. */
@@ -146,4 +146,67 @@ export function untilLabel(iso: string, now: number = Date.now()): string {
   if (h < 24) return `en ${h} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
   const d = Math.round(h / 24);
   return `en ${d} ${d === 1 ? 'día' : 'días'}`;
+}
+
+/** Menú «⋯» con acciones secundarias: se cierra al elegir, al pulsar fuera o con Escape. */
+export function MoreMenu({
+  label = 'Más acciones',
+  items,
+  className,
+  children,
+}: {
+  label?: string;
+  items: { label: string; icon?: React.ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }[];
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={children ? undefined : label}
+        title={children ? undefined : label}
+        className={cn('pn-btn-ghost', className)}
+      >
+        {children ?? <MoreHorizontal className="w-4 h-4" aria-hidden="true" />}
+      </button>
+      {open && (
+        <div role="menu" className="pn-menu">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              role="menuitem"
+              type="button"
+              disabled={it.disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onSelect();
+              }}
+              className={cn('pn-menu-item', it.danger && 'pn-menu-danger')}
+            >
+              {it.icon}
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

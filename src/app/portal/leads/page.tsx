@@ -39,9 +39,10 @@ import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
 import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
 import Link from 'next/link';
 import { STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
-import TodayQueue from '@/components/portal/TodayQueue';
+import TodayQueue, { dueToday, handoffs } from '@/components/portal/TodayQueue';
 import LeadConstellation from '@/components/portal/constellation/LeadConstellation';
-import { EmptyState, Page, Skeleton } from '@/components/portal/ui';
+import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
+import { phoneFlag } from '@/lib/leadActions';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
 
@@ -101,6 +102,9 @@ export default function LeadsPage() {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [mode, setMode] = useState<'list' | 'board' | 'map'>('list');
+  // Pestaña: «Hoy toca» (la cola de trabajo) o «Todos los leads». Se recuerda en ?vista=todos
+  const vista = searchParams?.get('vista');
+  const changeTab = (t: 'today' | 'all') => router.replace(`/portal/leads?vista=${t === 'all' ? 'todos' : 'hoy'}`, { scroll: false });
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -129,7 +133,7 @@ export default function LeadsPage() {
 
   const closeModal = () => {
     setSelectedId(null);
-    if (openParam) router.replace('/portal/leads');
+    if (openParam) router.replace(vista ? `/portal/leads?vista=${vista}` : '/portal/leads');
   };
 
   const move = async (lead: Lead, next: Lead['status']) => {
@@ -210,16 +214,6 @@ export default function LeadsPage() {
     />
   ) : null;
 
-  const importButton = (
-    <button
-      onClick={() => setImportOpen(true)}
-      className="flex items-center gap-1.5 px-3 h-9 border border-white/15 hover:border-[var(--portal-line-strong)] text-white/70 hover:text-white rounded-full text-xs font-medium transition-colors cursor-pointer"
-      aria-label="Importar leads de Facebook"
-    >
-      <Upload className="w-4 h-4" aria-hidden="true" />
-      <span className="hidden md:inline">Importar Facebook</span>
-    </button>
-  );
   const importModal = importOpen ? (
     <ImportLeadsModal token={session?.access_token} cohorts={cohorts} onClose={() => setImportOpen(false)} onImported={refetch} />
   ) : null;
@@ -241,30 +235,25 @@ export default function LeadsPage() {
   const actions = (
     <>
       {newLeadButton}
-      {importButton}
-      <div className="hidden sm:inline-flex pn-seg" role="group" aria-label="Vista">
-        {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero'], ['map', Orbit, 'Constelación']] as const).map(([m, Icon, label]) => (
-          <button
-            key={m}
-            onClick={() => changeMode(m)}
-            aria-pressed={mode === m}
-            className="pn-seg-btn"
-          >
-            <Icon className="w-3.5 h-3.5" /> {label}
-          </button>
-        ))}
-      </div>
-      {leads.length > 0 && (
-        <button
-          onClick={() => exportLeadsCsv(leads)}
-          className="flex items-center gap-1.5 px-3 h-9 border border-white/15 hover:border-[var(--portal-line-strong)] text-white/70 hover:text-white rounded-full text-xs font-medium transition-colors cursor-pointer"
-          aria-label="Exportar CSV"
-        >
-          <Download className="w-4 h-4" />
-          <span className="hidden md:inline">Exportar CSV</span>
-        </button>
-      )}
+      <MoreMenu
+        items={[
+          { label: 'Importar leads de Facebook', icon: <Upload />, onSelect: () => setImportOpen(true) },
+          ...(leads.length > 0 ? [{ label: 'Exportar CSV', icon: <Download />, onSelect: () => exportLeadsCsv(leads) }] : []),
+          { label: cohorts.length ? 'Nueva convocatoria' : 'Crear la convocatoria del máster', icon: <CalendarClock />, onSelect: () => setCohortModal({}) },
+        ]}
+      />
     </>
+  );
+
+  const viewToggle = (
+    <div className="pn-seg" role="group" aria-label="Vista">
+      {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero'], ['map', Orbit, 'Constelación']] as const).map(([m, Icon, label]) => (
+        <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={label} title={label} className="pn-seg-btn !px-2.5">
+          <Icon className="w-4 h-4" aria-hidden="true" />
+          <span className="hidden xl:inline">{label}</span>
+        </button>
+      ))}
+    </div>
   );
 
   if (loading) {
@@ -279,7 +268,7 @@ export default function LeadsPage() {
 
   if (leads.length === 0) {
     return (
-      <Page title="Leads" actions={<>{newLeadButton}{importButton}</>}>
+      <Page title="Leads" actions={actions}>
         <EmptyState
           icon={<Inbox className="w-6 h-6" />}
           title="Sin leads todavía"
@@ -333,7 +322,7 @@ export default function LeadsPage() {
             {!compact && note && lead.kind !== 'call' && conversationState(lead) === 'none' && <p className="text-sm text-white/50 line-clamp-1 mt-2">{note}</p>}
           </button>
 
-          {!compact && (lead.phone || lead.email || lead.status === 'new') && (
+          {!compact && lead.phone && (
             <div className="flex flex-col border-l border-white/10 divide-y divide-white/10 shrink-0 w-12">
               {lead.phone && (
                 <a href={`tel:${lead.phone}`} aria-label={`Llamar a ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
@@ -344,22 +333,6 @@ export default function LeadsPage() {
                 <Link href={`/portal/conversaciones?lead=${lead.id}`} aria-label={`WhatsApp con ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
                   <MessageCircle className="w-4 h-4" />
                 </Link>
-              )}
-              {lead.email && (
-                <a href={`mailto:${lead.email}`} aria-label={`Email a ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
-                  <Mail className="w-4 h-4" />
-                </a>
-              )}
-              {lead.status === 'new' && (
-                <button
-                  onClick={() => move(lead, 'admission')}
-                  disabled={busyId === lead.id}
-                  aria-label="Pasar a admisión"
-                  title="Pasar a admisión"
-                  className="flex-1 min-h-10 flex items-center justify-center hover:bg-[var(--signal)]/15 text-[var(--signal)] disabled:opacity-40 cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                </button>
               )}
             </div>
           )}
@@ -383,71 +356,61 @@ export default function LeadsPage() {
   };
 
   const Table = () => (
-    <div className="hidden md:block card-liquid rounded-3xl overflow-hidden">
-      <table className="w-full text-sm">
+    <div className="hidden md:block card-liquid rounded-2xl overflow-hidden">
+      <table className="pn-table w-full text-sm">
         <thead>
-          <tr className="pn-title text-left border-b border-white/10">
-            <th scope="col" className="px-4 py-3 font-medium">Persona</th>
-            <th scope="col" className="px-3 py-3 font-medium">Interés y origen</th>
-            <th scope="col" className="px-3 py-3 font-medium">Etapa</th>
-            <th scope="col" className="px-3 py-3 font-medium">WhatsApp</th>
-            <th scope="col" className="px-3 py-3 font-medium">Llamada</th>
-            <th scope="col" className="px-3 py-3 font-medium">Recibido</th>
-            <th scope="col" className="px-3 py-3 w-28"><span className="sr-only">Acciones</span></th>
+          <tr>
+            <th scope="col" className="!pl-5">Persona</th>
+            <th scope="col">Etapa</th>
+            <th scope="col">Conversación</th>
+            <th scope="col" className="hidden lg:table-cell">Interés y origen</th>
+            <th scope="col" className="text-right !pr-5">Entró</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/10">
+        <tbody>
           {filtered.map((lead) => {
             const call = callOf(lead);
             const interest = leadInterest(lead);
-            const channel = leadChannel(lead);
-            const act = 'w-8 h-8 inline-flex items-center justify-center rounded-full hover:bg-white/[0.08] text-white/65 hover:text-white';
+            const origin = leadOrigin(lead) || leadChannel(lead).label;
+            const campaign = leadChannel(lead).campaign;
             return (
-              <tr key={lead.id} className="hover:bg-white/[0.04] transition-colors align-middle">
-                <td className="px-4 py-3 max-w-[230px]">
+              <tr key={lead.id} onClick={() => setSelectedId(lead.id)}>
+                <td className="!pl-5 max-w-[240px]">
                   <button onClick={() => setSelectedId(lead.id)} className="text-left cursor-pointer block w-full min-w-0">
-                    <span className="block font-semibold truncate hover:text-[var(--signal)] transition-colors">{lead.name}</span>
-                    <span className="block text-xs text-white/50 truncate tabular-nums">{lead.phone || lead.email || lead.company || '—'}</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-base leading-none shrink-0" aria-hidden="true">{phoneFlag(lead.phone)}</span>
+                      <span className="font-semibold truncate">{lead.name}</span>
+                    </span>
+                    <span className="block text-xs text-white/50 truncate tabular-nums mt-0.5 pl-6">{lead.phone || lead.email || '—'}</span>
                   </button>
                 </td>
-                <td className="px-3 py-3 max-w-[240px]">
-                  {interest && <span className="block text-sm truncate">{interest}</span>}
-                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-white/50 flex-wrap">
-                    <span className="rounded-full border border-white/15 px-2 py-px">{channel.label}</span>
-                    {leadOrigin(lead) && <span className="truncate">{leadOrigin(lead)}</span>}
-                    {channel.campaign && <span className="truncate text-[var(--signal)]">{channel.campaign}</span>}
+                <td onClick={(e) => e.stopPropagation()} className="cursor-default">
+                  <span className="relative inline-block">
+                    <span className={cn('pn-stage-dot', statusMeta(lead.status).dotColor)} aria-hidden="true" />
+                    <select
+                      value={lead.status}
+                      disabled={busyId === lead.id}
+                      onChange={(e) => move(lead, e.target.value as Lead['status'])}
+                      aria-label={`Etapa de ${lead.name}`}
+                      className="pn-stage-select disabled:opacity-50"
+                    >
+                      {statusOptions(lead.kind).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
                   </span>
-                </td>
-                <td className="px-3 py-3">
-                  <select
-                    value={lead.status}
-                    disabled={busyId === lead.id}
-                    onChange={(e) => move(lead, e.target.value as Lead['status'])}
-                    aria-label={`Estado de ${lead.name}`}
-                    className={cn('h-8 w-36 rounded-full pl-3 pr-7 text-xs font-medium cursor-pointer disabled:opacity-50', statusMeta(lead.status, lead.kind).badgeClass)}
-                  >
-                    {statusOptions(lead.kind).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  {lead.cohort_id && cohortName.get(lead.cohort_id) && <span className="block mt-1 pl-1 text-[11px] text-white/40 truncate max-w-36">{cohortName.get(lead.cohort_id)}</span>}
-                </td>
-                <td className="px-3 py-3 max-w-[260px]">
-                  <ConversationCell lead={lead} />
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap">
-                  {call ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400"><PhoneCall className="w-3.5 h-3.5" />{callWhen(call.call_at!)}</span>
-                  ) : (
-                    <span className="text-xs text-white/35">—</span>
+                  {call && (
+                    <span className="flex items-center gap-1 mt-0.5 pl-2 text-xs font-medium text-[var(--signal)] whitespace-nowrap">
+                      <PhoneCall className="w-3 h-3" aria-hidden="true" /> {callWhen(call.call_at!)}
+                    </span>
                   )}
                 </td>
-                <td className="px-3 py-3 text-xs text-white/50 whitespace-nowrap">{timeAgo(lead.created_at)}</td>
-                <td className="px-3 py-3">
-                  <div className="flex items-center justify-end gap-0.5">
-                    {lead.phone && <a href={`tel:${lead.phone}`} aria-label={`Llamar a ${lead.name}`} title="Llamar" className={act}><Phone className="w-4 h-4" /></a>}
-                    {lead.phone && <Link href={`/portal/conversaciones?lead=${lead.id}`} aria-label={`WhatsApp con ${lead.name}`} title="WhatsApp" className={act}><MessageCircle className="w-4 h-4" /></Link>}
-                    {lead.email && <a href={`mailto:${lead.email}`} aria-label={`Email a ${lead.name}`} title="Email" className={act}><Mail className="w-4 h-4" /></a>}
-                  </div>
+                <td className="max-w-[300px]" onClick={(e) => e.stopPropagation()}>
+                  <ConversationCell lead={lead} />
                 </td>
+                <td className="hidden lg:table-cell max-w-[220px]">
+                  <span className="block truncate">{interest || '—'}</span>
+                  <span className="block text-xs text-white/50 truncate" title={campaign ? `Campaña ${campaign}` : undefined}>{origin}</span>
+                </td>
+                <td className="text-right !pr-5 text-xs text-white/50 whitespace-nowrap">{timeAgo(lead.created_at)}</td>
               </tr>
             );
           })}
@@ -456,70 +419,76 @@ export default function LeadsPage() {
     </div>
   );
 
+  const todayCount = dueToday(leads).length + handoffs(leads).length;
+  // Sin nada pendiente hoy, se abre directamente la lista completa
+  const tab: 'today' | 'all' = vista === 'todos' || (vista !== 'hoy' && todayCount === 0) ? 'all' : 'today';
+  const stageFilters = ([
+    { v: 'all', label: 'Todos' },
+    ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
+    { v: 'lost', label: 'Descartados' },
+  ] as { v: StatusFilter; label: string }[]);
+
   return (
-    <Page title="Leads" subtitle={`${leads.length} en total`} actions={actions}>
-      <TodayQueue leads={leads} cohorts={cohorts} token={session?.access_token} onChange={refetch} onOpen={setSelectedId} />
-
-      <CohortPanel
-        cohorts={cohorts}
-        leads={leads}
-        selected={cohortSel}
-        onSelect={setCohortSel}
-        onNew={() => setCohortModal({})}
-        onEdit={(cohort) => setCohortModal({ cohort })}
-      />
-
-      {/* Etapas: una barra con el número de cada una; en la lista, cada pestaña filtra */}
-      <div className="pn-stages" role="group" aria-label="Etapas">
-        {([
-          { v: 'all', label: 'Todos' },
-          ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
-          { v: 'lost', label: 'Descartados' },
-        ] as { v: StatusFilter; label: string }[]).map((k) => (
-          <button
-            key={k.v}
-            onClick={() => mode === 'list' && setStatus(status === k.v && k.v !== 'all' ? 'all' : k.v)}
-            aria-pressed={mode === 'list' && status === k.v}
-            disabled={mode !== 'list'}
-            className={cn('pn-stage', mode !== 'list' && 'cursor-default')}
-          >
-            <span className="pn-stage-label"><span className={cn('w-1.5 h-1.5 rounded-full', k.v === 'all' ? 'bg-white/40' : statusMeta(k.v).dotColor)} aria-hidden="true" />{k.label}</span>
-            <span className="pn-stage-count">{counts[k.v] ?? 0}</span>
-          </button>
-        ))}
+    <Page title="Leads" subtitle={`${leads.length} en total${todayCount ? ` · ${todayCount} te ${todayCount === 1 ? 'toca' : 'tocan'} hoy` : ''}`} actions={actions}>
+      <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--portal-line)]">
+      <div className="pn-tabs !border-b-0" role="tablist" aria-label="Qué ver">
+        <button role="tab" aria-selected={tab === 'today'} onClick={() => changeTab('today')} className="pn-tab">
+          Hoy toca <span className={cn('pn-tab-count', todayCount > 0 && 'pn-tab-count-hot')}>{todayCount}</span>
+        </button>
+        <button role="tab" aria-selected={tab === 'all'} onClick={() => changeTab('all')} className="pn-tab">
+          Todos los leads <span className="pn-tab-count">{leads.length}</span>
+        </button>
+      </div>
+      {tab === 'all' && (
+        <div className="flex items-center gap-2 pb-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="w-4 h-4 text-white/35 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar nombre, email, teléfono…"
+                aria-label="Buscar leads"
+                className="w-full sm:w-64 h-9 pl-10 pr-3 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none placeholder:text-white/35"
+              />
+            </div>
+            {viewToggle}
+          </div>
+      )}
       </div>
 
-      {/* Barra de filtros */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
-        <div className="flex items-center gap-2 overflow-x-auto -mx-1 px-1 pb-1">
-          <span className="text-xs text-white/50">
-            {mode === 'list'
-              ? `${filtered.length} ${filtered.length === 1 ? 'lead' : 'leads'}${status !== 'all' ? ` en ${STATUS_FILTERS.find((f) => f.value === status)?.label.toLowerCase()}` : ''}`
-              : mode === 'board'
-                ? 'Mueve cada lead de izquierda a derecha con «Pasar a…».'
-                : 'La búsqueda y la convocatoria elegida también filtran la constelación.'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="sm:hidden flex rounded-full border border-white/12 p-0.5 bg-white/[0.03]" role="group" aria-label="Vista">
-            {([['list', List], ['board', KanbanSquare], ['map', Orbit]] as const).map(([m, Icon]) => (
-              <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={m === 'list' ? 'Lista' : m === 'board' ? 'Tablero' : 'Constelación'} className={cn('w-9 h-8 flex items-center justify-center rounded-full cursor-pointer', mode === m ? 'bg-[var(--signal)] text-black' : 'text-white/55')}>
-                <Icon className="w-4 h-4" />
+      {tab === 'today' ? (
+        <TodayQueue leads={leads} cohorts={cohorts} token={session?.access_token} onChange={refetch} onOpen={setSelectedId} />
+      ) : (
+      <>
+      {cohorts.length > 0 && (
+        <CohortPanel
+          cohorts={cohorts}
+          leads={leads}
+          selected={cohortSel}
+          onSelect={setCohortSel}
+          onNew={() => setCohortModal({})}
+          onEdit={(cohort) => setCohortModal({ cohort })}
+        />
+      )}
+
+      {/* Filtro por etapa (la búsqueda y la vista van junto a las pestañas) */}
+      <div>
+        {mode === 'list' ? (
+          <div className="flex items-center gap-1 overflow-x-auto -mx-1 px-1" role="group" aria-label="Filtrar por etapa">
+            {stageFilters.map((k) => (
+              <button key={k.v} onClick={() => setStatus(k.v)} aria-pressed={status === k.v} className="pn-filter">
+                {k.v !== 'all' && <span className={cn('w-1.5 h-1.5 rounded-full', statusMeta(k.v).dotColor)} aria-hidden="true" />}
+                {k.label}
+                <span className="pn-filter-n">{counts[k.v] ?? 0}</span>
               </button>
             ))}
           </div>
-          <div className="relative flex-1 lg:flex-none">
-            <Search className="w-4 h-4 text-white/35 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar nombre, email, teléfono…"
-              aria-label="Buscar leads"
-              className="w-full lg:w-72 pl-10 pr-3 py-2.5 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none placeholder:text-white/30"
-            />
-          </div>
-        </div>
+        ) : (
+          <p className="text-sm text-white/55">
+            {mode === 'board' ? 'Mueve cada lead a la siguiente etapa con «Pasar a…».' : 'La búsqueda también filtra la constelación.'}
+          </p>
+        )}
       </div>
 
       {mode === 'map' ? (
@@ -558,6 +527,8 @@ export default function LeadsPage() {
             );
           })}
         </div>
+      )}
+      </>
       )}
 
       {newLeadModal}
