@@ -69,7 +69,7 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
   const to = waRecipient(lead.phone);
   if (!to) return { sent: false, reason: 'teléfono sin prefijo de país' };
   const interest = lead.answers?.needs?.[0] || 'Máster BIM';
-  const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola', interest]);
+  const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal', interest]);
   if (!res.ok) return { sent: false, reason: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'system', body: `Primer contacto (plantilla «${template}») sobre ${interest}`, wa_message_id: res.id, status: 'sent' });
   await supabase.from('leads').update({ ...contactUpdate(lead), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
@@ -170,7 +170,7 @@ export async function sendTeamTemplate(supabase: SupabaseClient, leadId: string)
   if (!lead) return { ok: false, error: 'Lead no encontrado' };
   const to = waRecipient(lead.phone);
   if (!to) return { ok: false, error: 'El teléfono no tiene prefijo de país' };
-  const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola']);
+  const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal']);
   if (!res.ok) return { ok: false, error: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body: `Plantilla de seguimiento («${template}»)`, wa_message_id: res.id, status: 'sent' });
   await supabase.from('leads').update({ ...contactUpdate(lead), setter_mode: 'human' }).eq('id', lead.id);
@@ -220,7 +220,7 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string): P
     if (!followupDue(lead)) continue;
     const to = waRecipient(lead.phone);
     if (!to) continue;
-    const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola']);
+    const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal']);
     if (!res.ok) continue;
     await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio ${(lead.setter_followups || 0) + 1} (plantilla «${template}»)`, wa_message_id: res.id, status: 'sent' });
     await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: (lead.setter_followups || 0) + 1 }).eq('id', lead.id);
