@@ -63,7 +63,8 @@ export default function ProcessPage() {
   if (loading) {
     return (
       <Page title="Proceso de admisión">
-        <div className="grid gap-3 lg:grid-cols-7">{[0, 1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-64" />)}</div>
+        <Skeleton className="h-16" />
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)}
       </Page>
     );
   }
@@ -99,7 +100,7 @@ export default function ProcessPage() {
             className="w-full sm:w-64 pl-10 pr-3 py-2 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none placeholder:text-white/30"
           />
         </div>
-        <p className="hidden md:block text-xs text-white/45 ml-auto">Arrastra a cada persona a su etapa, o usa las flechas de la tarjeta.</p>
+        <p className="hidden md:block text-xs text-white/45 ml-auto">Arrastra a cada persona a su paso, o usa los botones de su tarjeta.</p>
       </div>
 
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

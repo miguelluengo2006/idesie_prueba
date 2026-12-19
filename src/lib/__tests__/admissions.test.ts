@@ -13,9 +13,9 @@ describe('etapas del embudo', () => {
 
   it('avanza de una etapa a la siguiente y se detiene en pagado', () => {
     expect(nextStatus('new')).toBe('contacted');
-    expect(nextStatus('contacted')).toBe('admission');
-    expect(nextStatus('admission')).toBe('call');
-    expect(nextStatus('call')).toBe('followup');
+    expect(nextStatus('contacted')).toBe('call');
+    expect(nextStatus('call')).toBe('admission');
+    expect(nextStatus('admission')).toBe('followup');
     expect(nextStatus('followup')).toBe('enrolled');
     expect(nextStatus('enrolled')).toBe('paid');
     expect(nextStatus('paid')).toBeNull();
@@ -80,7 +80,7 @@ describe('convocatorias', () => {
 describe('línea de tiempo del proceso', () => {
   it('cuenta cuántos han llegado a cada etapa, sin los descartados', () => {
     const leads = [{ status: 'new' }, { status: 'admission' }, { status: 'call' }, { status: 'paid' }, { status: 'paid' }, { status: 'lost' }];
-    expect(reachCounts(leads)).toEqual({ new: 5, contacted: 4, admission: 4, call: 3, followup: 2, enrolled: 2, paid: 2 });
+    expect(reachCounts(leads)).toEqual({ new: 5, contacted: 4, call: 4, admission: 3, followup: 2, enrolled: 2, paid: 2 });
     expect(reachCounts([])).toEqual({ new: 0, contacted: 0, admission: 0, call: 0, followup: 0, enrolled: 0, paid: 0 });
   });
 

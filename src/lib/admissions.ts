@@ -13,13 +13,17 @@ export function isLeadStatus(v: unknown): v is LeadStatus {
 /** Las etapas del camino, sin «Descartado». */
 export type Stage = Exclude<LeadStatus, 'lost'>;
 
-/** Etapas por orden, de la primera a la última. «Descartado» queda fuera: no es un paso del camino. */
+/**
+ * Etapas por orden, de la primera a la última. «Descartado» queda fuera: no es un paso del camino.
+ * Primer contacto (nuevo → contactado), llamada y admisión (llamada → admisión) y decisión y cierre
+ * (lo está pensando → matriculado → pagado). La llamada con admisiones va antes de la admisión.
+ */
 export const PIPELINE: { status: Stage; label: string; hint: string }[] = [
   { status: 'new', label: 'Nuevo', hint: 'Sin atender' },
   { status: 'contacted', label: 'Contactado', hint: 'Ya hemos hablado con él' },
-  { status: 'admission', label: 'Admisión', hint: 'En proceso de admisión' },
-  { status: 'call', label: 'Llamada', hint: 'Llamada agendada o hecha' },
-  { status: 'followup', label: 'Seguimiento', hint: 'Pendiente de decidir' },
+  { status: 'call', label: 'Llamada', hint: 'Llamada con admisiones agendada o hecha' },
+  { status: 'admission', label: 'Admisión', hint: 'Encaja y ha empezado la admisión' },
+  { status: 'followup', label: 'Lo está pensando', hint: 'Tiene toda la información; falta que decida' },
   { status: 'enrolled', label: 'Matriculado', hint: 'Ha dado el paso' },
   { status: 'paid', label: 'Pagado', hint: 'Ya está en clase' },
 ];

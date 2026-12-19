@@ -81,7 +81,7 @@ export function buildDailyReport(leads: ReportLead[], opts: { now?: Date; meta?:
   }
 
   lines.push('');
-  lines.push(`🧭 <b>Embudo</b>: nuevos ${count('new')} · contactados ${count('contacted')} · admisión ${count('admission')} · llamada ${count('call')} · seguimiento ${count('followup')} · matriculados ${count('enrolled') + count('paid')}`);
+  lines.push(`🧭 <b>Embudo</b>: nuevos ${count('new')} · contactados ${count('contacted')} · llamada ${count('call')} · admisión ${count('admission')} · lo están pensando ${count('followup')} · matriculados ${count('enrolled') + count('paid')}`);
 
   lines.push('');
   lines.push(`✅ <b>Hoy toca: ${due.length}</b>`);

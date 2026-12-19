@@ -472,16 +472,10 @@ export default function LeadsPage() {
       {/* Etapas: una barra con el número de cada una; en la lista, cada pestaña filtra */}
       <div className="pn-stages" role="group" aria-label="Etapas">
         {([
-          { v: 'all', label: 'Todos', icon: List },
-          { v: 'new', label: 'Nuevos', icon: BellRing },
-          { v: 'contacted', label: 'Contactados', icon: MessageSquareText },
-          { v: 'admission', label: 'Admisión', icon: Inbox },
-          { v: 'call', label: 'Llamada', icon: PhoneCall },
-          { v: 'followup', label: 'Seguimiento', icon: CalendarClock },
-          { v: 'enrolled', label: 'Matriculados', icon: UserCheck },
-          { v: 'paid', label: 'Pagados', icon: CreditCard },
-          { v: 'lost', label: 'Descartados', icon: Download },
-        ] as const).map((k) => (
+          { v: 'all', label: 'Todos' },
+          ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
+          { v: 'lost', label: 'Descartados' },
+        ] as { v: StatusFilter; label: string }[]).map((k) => (
           <button
             key={k.v}
             onClick={() => mode === 'list' && setStatus(status === k.v && k.v !== 'all' ? 'all' : k.v)}
