@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import type { Cohort, LeadStatus } from '@/lib/admissions';
+import type { WaLast } from '@/lib/conversation';
 
 export interface LeadAnswers {
   needs?: string[];
@@ -35,6 +36,8 @@ export interface LeadAnswers {
   /** Avisos que la agencia ha dejado al cliente (los ve en su cuenta) */
   notices?: { id: string; title: string; body: string; created_at: string; read_at?: string | null }[];
   /** Carrito sin pagar (posible compra) */
+  /** Lo que Tomás ha averiguado por WhatsApp */
+  setter?: Record<string, string>;
   cart?: { items: { pack_id: string; name: string; qty: number; unit_eur: number; total_eur: number }[]; total_eur: number };
 }
 
@@ -63,6 +66,12 @@ export interface Lead {
   next_action_at?: string | null;
   last_contact_at?: string | null;
   contact_attempts?: number;
+  /** Quién lleva el WhatsApp: Tomás ('ai'), el equipo ('human') o nadie ('off') */
+  setter_mode?: 'ai' | 'human' | 'off' | null;
+  wa_last_inbound_at?: string | null;
+  /** Último mensaje de WhatsApp y cuántos hay (los añade GET /api/leads) */
+  wa_last?: WaLast | null;
+  wa_count?: number;
 }
 
 interface LeadsContextValue {

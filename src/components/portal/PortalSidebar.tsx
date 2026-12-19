@@ -15,6 +15,9 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  MessagesSquare,
+  Moon,
+  Sun,
   Package,
   Receipt,
   Route,
@@ -34,6 +37,8 @@ import { useAuth } from '@/components/AuthContext';
 import { useLeadsContext, newRequests, upcomingCalls } from '@/app/portal/leads/context';
 import type { PortalRole } from '@/components/portal/usePortalRole';
 import { OPEN_SEARCH_EVENT } from '@/components/portal/CommandPalette';
+import { usePortalTheme } from '@/components/portal/PortalTheme';
+import { conversationState } from '@/lib/conversation';
 
 interface NavItem {
   label: string;
@@ -41,7 +46,7 @@ interface NavItem {
   icon: LucideIcon;
   /** Exact match only (the dashboard lives at /portal, a prefix of everything else) */
   exact?: boolean;
-  badge?: 'calls' | 'leads';
+  badge?: 'calls' | 'leads' | 'chats';
 }
 
 interface NavGroup {
@@ -59,6 +64,7 @@ const AGENCY_GROUPS: NavGroup[] = [
       { label: 'Resumen', href: '/portal', icon: LayoutDashboard, exact: true },
       { label: 'Llamadas', href: '/portal/calls', icon: PhoneCall, badge: 'calls' },
       { label: 'Leads', href: '/portal/leads', icon: Inbox, badge: 'leads' },
+      { label: 'Conversaciones', href: '/portal/conversaciones', icon: MessagesSquare, badge: 'chats' },
       { label: 'Proceso', href: '/portal/timeline', icon: Route },
     ],
   },
@@ -101,7 +107,14 @@ const COLLAPSE_KEY = 'portal-nav-collapsed';
 
 function useBadges() {
   const { leads } = useLeadsContext();
-  return useMemo(() => ({ leads: newRequests(leads).length, calls: upcomingCalls(leads).length }), [leads]);
+  return useMemo(
+    () => ({
+      leads: newRequests(leads).length,
+      calls: upcomingCalls(leads).length,
+      chats: leads.filter((l) => conversationState(l) === 'needs_team').length,
+    }),
+    [leads],
+  );
 }
 
 function Badge({ n, dot }: { n: number; dot?: boolean }) {
@@ -180,6 +193,8 @@ function SidebarFooter({ role, collapsed, onNavigate }: { role: PortalRole; coll
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   const settingsActive = pathname?.startsWith('/portal/settings') ?? false;
+  const { theme, setTheme } = usePortalTheme();
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   const logout = async () => {
     await signOut();
@@ -189,6 +204,15 @@ function SidebarFooter({ role, collapsed, onNavigate }: { role: PortalRole; coll
   return (
     <div className="flex flex-col gap-1 border-t border-white/10 pt-3">
       <NavLink item={{ label: 'Ajustes', href: '/portal/settings', icon: SettingsIcon }} active={settingsActive} collapsed={collapsed} count={0} onNavigate={onNavigate} />
+      <button
+        onClick={() => setTheme(nextTheme)}
+        title={collapsed ? (nextTheme === 'dark' ? 'Tema oscuro' : 'Tema claro') : undefined}
+        aria-label={nextTheme === 'dark' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
+        className={cn('flex items-center rounded-xl text-sm font-medium text-white/55 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer', collapsed ? 'justify-center h-11 w-11 mx-auto' : 'gap-3 px-2.5 py-2')}
+      >
+        <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.05] shrink-0">{nextTheme === 'dark' ? <Moon className="w-[17px] h-[17px]" /> : <Sun className="w-[17px] h-[17px]" />}</span>
+        {!collapsed && (nextTheme === 'dark' ? 'Tema oscuro' : 'Tema claro')}
+      </button>
       <Link
         href="/"
         target="_blank"
@@ -258,6 +282,7 @@ export default function PortalSidebar({ role }: { role: PortalRole }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const { theme } = usePortalTheme();
   const brand = (compact?: boolean) => (
     <Link href="/portal" className="flex items-center gap-2.5 min-w-0" title={compact ? businessName : undefined}>
       {compact ? (
@@ -266,7 +291,7 @@ export default function PortalSidebar({ role }: { role: PortalRole }) {
         </span>
       ) : (
         <>
-          <IdesieLogo tone="white" className="h-8" />
+          <IdesieLogo tone={theme === 'dark' ? 'white' : 'blue'} className="h-8" />
           <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[var(--signal)] border border-[var(--portal-line-strong)] rounded-md px-1.5 py-0.5">Panel</span>
         </>
       )}
@@ -381,11 +406,11 @@ export function PortalBottomNav({ role }: { role: PortalRole }) {
   const badges = useBadges();
   if (role !== 'agency') return null;
 
-  const items: { label: string; href: string; icon: LucideIcon; exact?: boolean; badge?: 'calls' | 'leads' }[] = [
+  const items: { label: string; href: string; icon: LucideIcon; exact?: boolean; badge?: 'calls' | 'leads' | 'chats' }[] = [
     { label: 'Resumen', href: '/portal', icon: LayoutDashboard, exact: true },
     { label: 'Llamadas', href: '/portal/calls', icon: PhoneCall, badge: 'calls' },
     { label: 'Leads', href: '/portal/leads', icon: Inbox, badge: 'leads' },
-    { label: 'Contactos', href: '/portal/contacts', icon: Users },
+    { label: 'Chats', href: '/portal/conversaciones', icon: MessagesSquare, badge: 'chats' },
   ];
 
   return (

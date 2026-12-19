@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { awaitingTomas, conversationState, inboxOrder, lastPreview, tomasFacts } from '@/lib/conversation';
+import { awaitingFirstContact } from '@/lib/setter/engine';
+
+const now = Date.parse('2026-12-19T12:00:00Z');
+const base = { status: 'new', created_at: '2026-12-19T10:00:00Z' };
+const msg = (direction: 'in' | 'out', author: any, at = '2026-12-19T11:00:00Z') => ({ direction, author, body: 'hola', created_at: at });
+
+describe('conversationState', () => {
+  it('lead nuevo de Tomás sin mensajes: espera a Tomás', () => {
+    expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe('awaiting_tomas');
+    expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now)).toBe(true);
+  });
+  it('los antiguos (más de 10 días) ya no esperan a Tomás', () => {
+    expect(conversationState({ ...base, created_at: '2026-12-01T10:00:00Z', setter_mode: 'ai' }, now)).toBe('none');
+  });
+  it('si ya se le contactó, no espera a Tomás', () => {
+    expect(awaitingTomas({ ...base, setter_mode: 'ai', contact_attempts: 1 }, now)).toBe(false);
+  });
+  it('traspaso: la lleva el equipo y lo último es del lead', () => {
+    expect(conversationState({ ...base, status: 'admission', setter_mode: 'human', wa_count: 3, wa_last: msg('in', 'lead') as any }, now)).toBe('needs_team');
+  });
+  it('equipo al día y Tomás', () => {
+    expect(conversationState({ ...base, status: 'contacted', setter_mode: 'human', wa_count: 3, wa_last: msg('out', 'human') as any }, now)).toBe('team');
+    expect(conversationState({ ...base, status: 'contacted', setter_mode: 'ai', wa_count: 3, wa_last: msg('out', 'ai') as any }, now)).toBe('tomas');
+  });
+  it('un descartado que escribe no cuenta como «te necesita»', () => {
+    expect(conversationState({ ...base, status: 'lost', setter_mode: 'human', wa_count: 1, wa_last: msg('in', 'lead') as any }, now)).toBe('team');
+  });
+  it('pausado', () => {
+    expect(conversationState({ ...base, setter_mode: 'off' }, now)).toBe('paused');
+  });
+});
+
+describe('ayudas de la bandeja', () => {
+  it('vista previa con autor y sin el aviso de fallo', () => {
+    expect(lastPreview({ ...base, wa_last: { ...msg('out', 'ai'), body: 'Hola\n\n[No enviado: error]' } as any })).toBe('Tomás: Hola');
+    expect(lastPreview({ ...base, wa_last: msg('in', 'lead') as any })).toBe('hola');
+  });
+  it('datos de Tomás legibles', () => {
+    expect(tomasFacts({ ...base, answers: { setter: { titulacion: 'Arquitecta', modalidad: 'online' } } })).toEqual([
+      { label: 'Perfil', value: 'Arquitecta' },
+      { label: 'Modalidad', value: 'Online' },
+    ]);
+  });
+  it('primero quien te necesita', () => {
+    const a = { ...base, id: 'a', setter_mode: 'ai' as const, wa_count: 1, wa_last: msg('out', 'ai', '2026-12-19T11:59:00Z') as any };
+    const b = { ...base, id: 'b', status: 'contacted', setter_mode: 'human' as const, wa_count: 1, wa_last: msg('in', 'lead', '2026-12-18T09:00:00Z') as any };
+    expect(inboxOrder([a, b], now).map((x) => x.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('awaitingFirstContact (motor)', () => {
+  it('coincide con la bandeja', () => {
+    expect(awaitingFirstContact({ ...base, setter_mode: 'ai' }, now)).toBe(true);
+    expect(awaitingFirstContact({ ...base, setter_mode: 'human' }, now)).toBe(false);
+  });
+});

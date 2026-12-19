@@ -2,6 +2,7 @@
  * El motor del setter: une WhatsApp, el CRM y la IA.
  *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono.
  *  - handleInbound: cada mensaje que llega por WhatsApp se guarda en su lead y, si la IA lleva la conversación, contesta.
+ *  - runPendingFirstContacts: los leads que entraron sin poder escribirles (sin plantilla aún) reciben su primer mensaje en cuanto se pueda.
  *  - runFollowups: si no responde, hasta 3 recordatorios (al día siguiente, a los 3 días y a los 7) y se para.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -147,6 +148,24 @@ export async function sendHumanMessage(supabase: SupabaseClient, leadId: string,
   return { ok: true };
 }
 
+/** El equipo reabre una conversación cerrada (más de 24 h) con la plantilla de seguimiento aprobada. */
+export function followupTemplateName(): string | null {
+  return process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim() || null;
+}
+export async function sendTeamTemplate(supabase: SupabaseClient, leadId: string): Promise<{ ok: boolean; error?: string }> {
+  const template = followupTemplateName();
+  if (!whatsappConfigured() || !template) return { ok: false, error: 'Todavía no hay plantilla de seguimiento aprobada en WhatsApp.' };
+  const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
+  if (!lead) return { ok: false, error: 'Lead no encontrado' };
+  const to = waRecipient(lead.phone);
+  if (!to) return { ok: false, error: 'El teléfono no tiene prefijo de país' };
+  const res = await sendTemplate(to, template, [firstName(lead.name) || 'hola']);
+  if (!res.ok) return { ok: false, error: res.error };
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body: `Plantilla de seguimiento («${template}»)`, wa_message_id: res.id, status: 'sent' });
+  await supabase.from('leads').update({ ...contactUpdate(lead), setter_mode: 'human' }).eq('id', lead.id);
+  return { ok: true };
+}
+
 /** ¿Toca recordatorio? Sin respuesta desde nuestro último mensaje y han pasado los días de su turno. */
 export function followupDue(lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null }, now = Date.now()): boolean {
   const n = lead.setter_followups || 0;
@@ -155,6 +174,29 @@ export function followupDue(lead: { setter_followups?: number | null; last_conta
   if (lead.wa_last_inbound_at && new Date(lead.wa_last_inbound_at).getTime() > lastOut) return false; // ya contestó
   const wait = (FOLLOWUP_DAYS[n] - (n ? FOLLOWUP_DAYS[n - 1] : 0)) * 86400000;
   return now - lastOut >= wait - 3600000;
+}
+
+/** Primer contacto pendiente: lead de Tomás que aún no ha recibido nada (entró cuando no había plantilla o falló el envío). */
+export const PENDING_MAX_DAYS = 10;
+export function awaitingFirstContact(
+  lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null },
+  now = Date.now(),
+): boolean {
+  if (lead.setter_mode !== 'ai' || lead.status !== 'new') return false;
+  if ((lead.contact_attempts || 0) > 0 || lead.last_contact_at || lead.wa_last_inbound_at) return false;
+  return !lead.created_at || now - new Date(lead.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
+}
+
+/** Manda el primer mensaje a todos los que esperan a Tomás (hasta `limit`). Devuelve cuántos se han enviado. */
+export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId: string, limit = 25): Promise<number> {
+  if (!setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
+  const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').eq('status', 'new').order('created_at', { ascending: true });
+  let sent = 0;
+  for (const lead of (data || []).filter((l: any) => awaitingFirstContact(l)).slice(0, limit)) {
+    const r = await startConversation(supabase, lead.id).catch(() => ({ sent: false }));
+    if (r.sent) sent++;
+  }
+  return sent;
 }
 
 /** Recordatorios del día (los lanza la tarea diaria). Devuelve cuántos se han enviado. */

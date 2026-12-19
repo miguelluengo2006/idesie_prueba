@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { AlarmClock, CalendarCheck, Check, ChevronDown, Clock, Phone, PhoneOff, Sparkles, X } from 'lucide-react';
+import Link from 'next/link';
+import { AlarmClock, Bot, CalendarCheck, Check, ChevronDown, Clock, MessageCircle, Phone, PhoneOff, Sparkles, X } from 'lucide-react';
 import type { Lead } from '@/app/portal/leads/context';
 import type { Cohort } from '@/lib/admissions';
 import type { LeadAction } from '@/lib/leadActions';
 import { daysUntilDiscard, phoneFlag } from '@/lib/leadActions';
 import { leadInterest, leadWaContext, statusMeta } from '@/components/portal/leadMeta';
-import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
+import { conversationState, lastPreview } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 
 const CLOSED: Lead['status'][] = ['lost', 'enrolled', 'paid'];
@@ -19,11 +20,19 @@ function endOfTodayMadrid(now = new Date()): number {
   return new Date(`${ymd}T23:59:59Z`).getTime() - 3600000;
 }
 
-/** Lo que toca hacer hoy: leads abiertos cuya próxima acción ya ha llegado (los nuevos sin tocar, siempre). */
+/** Conversaciones que Tomás ha pasado al equipo y esperan respuesta: lo primero del día, lo más antiguo arriba. */
+export function handoffs(leads: Lead[], now = new Date()): Lead[] {
+  return leads
+    .filter((l) => conversationState(l, now.getTime()) === 'needs_team')
+    .sort((a, b) => new Date(a.wa_last!.created_at).getTime() - new Date(b.wa_last!.created_at).getTime());
+}
+
+/** Lo que toca hacer hoy: leads abiertos cuya próxima acción ya ha llegado (los nuevos sin tocar, siempre). Lo que lleva Tomás no entra. */
 export function dueToday(leads: Lead[], now = new Date()): Lead[] {
   const limit = endOfTodayMadrid(now);
   return leads
     .filter((l) => !CLOSED.includes(l.status))
+    .filter((l) => !['tomas', 'awaiting_tomas', 'needs_team'].includes(conversationState(l, now.getTime())))
     .filter((l) => {
       const due = l.next_action_at ?? (l.status === 'new' ? l.created_at : null);
       return due !== null && new Date(due).getTime() <= limit;
@@ -49,6 +58,13 @@ function waiting(l: Lead, now = Date.now()): { text: string; urgent: boolean } {
   return { text: due > now ? 'Para hoy' : 'Toca ya', urgent: false };
 }
 
+function waitedFor(iso: string, now = Date.now()): string {
+  const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `hace ${h} h` : `hace ${Math.floor(h / 24)} días`;
+}
+
 function lastNote(notes: string | null): string {
   const line = (notes || '').trim().split('\n').filter(Boolean).pop() || '';
   return line.length > 110 ? `${line.slice(0, 110)}…` : line;
@@ -72,6 +88,17 @@ export default function TodayQueue({
   onOpen: (id: string) => void;
 }) {
   const due = useMemo(() => dueToday(leads), [leads]);
+  const passed = useMemo(() => handoffs(leads), [leads]);
+  const withTomas = useMemo(() => {
+    let active = 0;
+    let waiting = 0;
+    for (const l of leads) {
+      const st = conversationState(l);
+      if (st === 'tomas' && !CLOSED.includes(l.status)) active++;
+      if (st === 'awaiting_tomas') waiting++;
+    }
+    return { active, waiting };
+  }, [leads]);
   const [busy, setBusy] = useState<string | null>(null);
   const [calling, setCalling] = useState<string | null>(null);
   const [snoozeFor, setSnoozeFor] = useState<string | null>(null);
@@ -115,7 +142,7 @@ export default function TodayQueue({
         <h2 id="today-title" className="flex items-center gap-2 text-base font-semibold">
           <AlarmClock className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" />
           Hoy toca
-          <span className="tabular-nums text-white/60 font-normal">{due.length}</span>
+          <span className="tabular-nums text-white/60 font-normal">{due.length + passed.length}</span>
         </h2>
         {due.length > 0 && (
           <p className={cn('text-xs', urgent ? 'text-[var(--danger,#e5484d)] font-semibold' : 'text-white/50')}>
@@ -123,6 +150,32 @@ export default function TodayQueue({
           </p>
         )}
       </div>
+
+      {passed.length > 0 && (
+        <div className="mt-3 rounded-2xl border border-[var(--signal)]/40 bg-[var(--signal)]/[0.07] p-3">
+          <p className="text-xs font-semibold text-[var(--signal)] flex items-center gap-1.5">
+            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            Tomás te ha pasado {passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}
+          </p>
+          <ul className="mt-1.5 divide-y divide-white/10">
+            {passed.map((lead) => (
+              <li key={lead.id} className="py-2 flex items-center gap-3">
+                <button onClick={() => onOpen(lead.id)} className="flex-1 min-w-0 text-left cursor-pointer">
+                  <span className="flex items-center gap-2">
+                    <span className="text-base leading-none" aria-hidden="true">{phoneFlag(lead.phone)}</span>
+                    <span className="text-sm font-semibold truncate">{lead.name}</span>
+                    <span className="text-xs text-white/50 shrink-0">{waitedFor(lead.wa_last!.created_at)}</span>
+                  </span>
+                  <span className="block text-xs text-white/60 mt-0.5 truncate">«{lastPreview(lead)}»</span>
+                </button>
+                <Link href={`/portal/conversaciones?lead=${lead.id}`} className="shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full portal-cta text-xs">
+                  Responder
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {due.length === 0 ? (
         <p className="mt-3 text-sm text-white/55 flex items-center gap-2">
@@ -177,14 +230,11 @@ export default function TodayQueue({
                     </>
                   ) : (
                     <>
-                      <WhatsAppMenu
-                        phone={lead.phone}
-                        name={lead.name}
-                        status={lead.status}
-                        context={leadWaContext(lead, cohorts)}
-                        variant="button"
-                        onSent={(motivo) => act(lead, 'whatsapp', { detail: motivo })}
-                      />
+                      {lead.phone && (
+                        <Link href={`/portal/conversaciones?lead=${lead.id}`} className={btn}>
+                          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                        </Link>
+                      )}
                       {lead.phone && (
                         <a href={`tel:${lead.phone}`} onClick={() => setCalling(lead.id)} className={btn}>
                           <Phone className="w-3.5 h-3.5" /> Llamar
@@ -223,6 +273,15 @@ export default function TodayQueue({
         <button onClick={() => setExpanded((e) => !e)} className="mt-2 text-xs font-medium text-[var(--signal)] cursor-pointer">
           {expanded ? 'Ver menos' : `Ver los ${due.length}`}
         </button>
+      )}
+      {(withTomas.active > 0 || withTomas.waiting > 0) && (
+        <p className="mt-3 pt-3 border-t border-white/10 text-xs text-white/55 flex items-center gap-1.5 flex-wrap">
+          <Bot className="w-3.5 h-3.5 text-[var(--signal)]" aria-hidden="true" />
+          {withTomas.active > 0 && <span>Tomás lleva {withTomas.active} {withTomas.active === 1 ? 'conversación' : 'conversaciones'}</span>}
+          {withTomas.active > 0 && withTomas.waiting > 0 && <span aria-hidden="true">·</span>}
+          {withTomas.waiting > 0 && <span>{withTomas.waiting} {withTomas.waiting === 1 ? 'lead espera' : 'leads esperan'} su primer mensaje</span>}
+          <Link href="/portal/conversaciones" className="text-[var(--signal)] font-medium ml-1">Ver conversaciones</Link>
+        </p>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-[var(--danger,#e5484d)]">{error}</p>}
     </section>

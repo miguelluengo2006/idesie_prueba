@@ -1,6 +1,6 @@
 import { getClientIp, reportSuspicious } from '@/lib/security';
 import { NextRequest, NextResponse, after } from 'next/server';
-import { setterEnabled, startConversation } from '@/lib/setter/engine';
+import { runPendingFirstContacts, setterEnabled, startConversation } from '@/lib/setter/engine';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit, isValidEmail, sanitizeString } from '@/lib/validation';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
@@ -331,7 +331,9 @@ export async function POST(req: NextRequest) {
       try {
         after(async () => {
           const r = await startConversation(supabaseAdmin, newLeadId).catch((e) => ({ sent: false, reason: String(e) }));
-          if (!r.sent && r.reason && !/apagado|no aplica/.test(r.reason)) console.warn('setter: primer mensaje no enviado:', r.reason);
+          if (!r.sent && r.reason && !/apagado|no aplica|falta WHATSAPP_TEMPLATE/.test(r.reason)) console.warn('setter: primer mensaje no enviado:', r.reason);
+          // Si este ha salido, también los que esperaban a Tomás (entraron antes de tener plantilla)
+          if (r.sent) await runPendingFirstContacts(supabaseAdmin, owner.id).catch(() => 0);
         });
       } catch (e) {
         console.error('setter: no se pudo programar el primer mensaje', e);

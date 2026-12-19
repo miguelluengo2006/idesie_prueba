@@ -10,6 +10,7 @@ import PortalSidebar, { PortalBottomNav } from '@/components/portal/PortalSideba
 import LeadsProvider from '@/components/portal/LeadsProvider';
 import CommandPalette from '@/components/portal/CommandPalette';
 import { PortalRoleContext } from './context';
+import { PortalThemeProvider, usePortalThemeState } from '@/components/portal/PortalTheme';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
@@ -18,6 +19,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const { role, passkeyRequired, loading: roleLoading } = usePortalRole();
   const { signOut } = useAuth();
+  const [theme, setTheme] = usePortalThemeState();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -45,7 +47,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   // El único panel es el CRM del equipo: una cuenta que no es del equipo no tiene nada que ver aquí
   if (role !== 'agency' && !passkeyRequired) {
     return (
-      <div className="portal-ui min-h-[100dvh] flex items-center justify-center px-4">
+      <div data-theme={theme} className="portal-ui min-h-[100dvh] flex items-center justify-center px-4">
         <div className="card-liquid rounded-3xl p-8 max-w-md text-center space-y-4">
           <h1 className="text-xl font-semibold">Esta cuenta no tiene acceso</h1>
           <p className="text-sm text-white/65">El panel es solo para el equipo de IDESIE. Cierra la sesión y entra con una cuenta del equipo.</p>
@@ -66,7 +68,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   // Persona del equipo con la sesión abierta sin passkey: solo se le pide que vuelva a entrar con él
   if (passkeyRequired) {
     return (
-      <div className="portal-ui min-h-[100dvh] flex items-center justify-center px-4">
+      <div data-theme={theme} className="portal-ui min-h-[100dvh] flex items-center justify-center px-4">
         <div className="card-liquid rounded-3xl p-8 max-w-md text-center space-y-4">
           <h1 className="text-xl font-semibold">Entra con tu passkey</h1>
           <p className="text-sm text-white/65">Tu cuenta de administración se protege con huella, cara o PIN del móvil. Cierra esta sesión y entra con «Entrar con huella o passkey».</p>
@@ -86,8 +88,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
   return (
     <PortalRoleContext.Provider value={{ role, passkeyRequired, loading: roleLoading }}>
+      <PortalThemeProvider value={{ theme, setTheme }}>
       <LeadsProvider enabled={role === 'agency'}>
-        <div className="portal-ui h-[100dvh] flex flex-col">
+        <div data-theme={theme} className="portal-ui h-[100dvh] flex flex-col">
           <div className="flex-1 min-h-0 flex flex-col md:flex-row">
             <PortalSidebar role={role} />
             {/* Content area (each page renders its own header) */}
@@ -99,6 +102,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
       </LeadsProvider>
+      </PortalThemeProvider>
     </PortalRoleContext.Provider>
   );
 }

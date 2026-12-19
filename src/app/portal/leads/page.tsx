@@ -7,7 +7,9 @@ import {
   BellRing,
   Building2,
   CalendarClock,
+  MessageCircle,
   MessageSquareText,
+  Bot,
   Check,
   CreditCard,
   Download,
@@ -34,8 +36,9 @@ import ImportLeadsModal from '@/components/portal/ImportLeadsModal';
 import CohortModal from '@/components/portal/CohortModal';
 import CohortPanel, { COHORT_ALL, COHORT_NONE } from '@/components/portal/CohortPanel';
 import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
-import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, leadWaContext, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
-import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
+import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
+import Link from 'next/link';
+import { STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
 import TodayQueue from '@/components/portal/TodayQueue';
 import LeadConstellation from '@/components/portal/constellation/LeadConstellation';
 import { EmptyState, Page, Skeleton } from '@/components/portal/ui';
@@ -73,6 +76,23 @@ const originOf = (l: Lead) => {
   if (l.source === 'facebook') return 'Facebook';
   return l.kind === 'call' ? 'Llamada desde la web' : 'Formulario de la web';
 };
+
+/** Quién lleva el WhatsApp y qué se ha dicho por última vez. */
+function ConversationCell({ lead, compact }: { lead: Lead; compact?: boolean }) {
+  const st: ConversationState = conversationState(lead);
+  if (st === 'none') return <span className="text-xs text-white/35">—</span>;
+  const facts = tomasFacts(lead);
+  const preview = st === 'awaiting_tomas' ? 'Tomás le escribirá en cuanto se pueda' : lastPreview(lead);
+  return (
+    <Link href={`/portal/conversaciones?lead=${lead.id}`} className="group block min-w-0" title={facts.map((f) => `${f.label}: ${f.value}`).join(' · ') || undefined}>
+      <span className="flex items-center gap-1.5">
+        <span className={cn('pn-state', `pn-state-${st}`)}>{st === 'tomas' && <Bot className="w-3 h-3" aria-hidden="true" />}{STATE_LABEL[st]}</span>
+        {!compact && facts.length > 0 && <span className="text-[11px] text-white/45 truncate">{facts.slice(0, 2).map((f) => f.value).join(' · ')}</span>}
+      </span>
+      {preview && <span className="block mt-1 text-xs text-white/55 truncate group-hover:text-white/80">{preview}</span>}
+    </Link>
+  );
+}
 
 export default function LeadsPage() {
   const { session } = useAuth();
@@ -125,17 +145,6 @@ export default function LeadsPage() {
     } finally {
       setBusyId(null);
     }
-  };
-
-  // Al escribir por WhatsApp desde la lista, el contacto queda apuntado solo (etapa, nota y próximo contacto)
-  const logWhatsApp = async (lead: Lead, motivo: string) => {
-    if (!session?.access_token) return;
-    await fetch(`/api/leads/${lead.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ action: 'whatsapp', detail: motivo }),
-    }).catch(() => {});
-    refetch();
   };
 
   // Llamada próxima de cada persona: la suya propia o la de otra solicitud con el mismo email / teléfono
@@ -233,13 +242,13 @@ export default function LeadsPage() {
     <>
       {newLeadButton}
       {importButton}
-      <div className="hidden sm:flex rounded-full border border-white/12 p-0.5 bg-white/[0.03]" role="group" aria-label="Vista">
+      <div className="hidden sm:inline-flex pn-seg" role="group" aria-label="Vista">
         {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero'], ['map', Orbit, 'Constelación']] as const).map(([m, Icon, label]) => (
           <button
             key={m}
             onClick={() => changeMode(m)}
             aria-pressed={mode === m}
-            className={cn('flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-medium cursor-pointer transition-colors', mode === m ? 'bg-[var(--signal)] text-black font-semibold' : 'text-white/55 hover:text-white')}
+            className="pn-seg-btn"
           >
             <Icon className="w-3.5 h-3.5" /> {label}
           </button>
@@ -321,7 +330,7 @@ export default function LeadsPage() {
               ) : null}
               <span className="text-xs text-white/50">{originOf(lead)}{interest ? ` · ${interest}` : ''}{lead.cohort_id && cohortName.get(lead.cohort_id) ? ` · ${cohortName.get(lead.cohort_id)}` : ''}</span>
             </div>
-            {!compact && note && lead.kind !== 'call' && <p className="text-sm text-white/50 line-clamp-1 mt-2">{note}</p>}
+            {!compact && note && lead.kind !== 'call' && conversationState(lead) === 'none' && <p className="text-sm text-white/50 line-clamp-1 mt-2">{note}</p>}
           </button>
 
           {!compact && (lead.phone || lead.email || lead.status === 'new') && (
@@ -332,9 +341,9 @@ export default function LeadsPage() {
                 </a>
               )}
               {lead.phone && (
-                <div className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06]">
-                  <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} onSent={(m) => logWhatsApp(lead, m)} />
-                </div>
+                <Link href={`/portal/conversaciones?lead=${lead.id}`} aria-label={`WhatsApp con ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
+                  <MessageCircle className="w-4 h-4" />
+                </Link>
               )}
               {lead.email && (
                 <a href={`mailto:${lead.email}`} aria-label={`Email a ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
@@ -355,6 +364,11 @@ export default function LeadsPage() {
             </div>
           )}
         </div>
+        {conversationState(lead) !== 'none' && (
+          <div className="px-4 py-2.5 border-t border-white/10">
+            <ConversationCell lead={lead} compact={compact} />
+          </div>
+        )}
         {compact && step?.next && (
           <button
             onClick={() => move(lead, step.next!)}
@@ -374,9 +388,9 @@ export default function LeadsPage() {
         <thead>
           <tr className="pn-title text-left border-b border-white/10">
             <th scope="col" className="px-4 py-3 font-medium">Persona</th>
-            <th scope="col" className="px-3 py-3 font-medium">Contacto</th>
             <th scope="col" className="px-3 py-3 font-medium">Interés y origen</th>
-            <th scope="col" className="px-3 py-3 font-medium">Estado</th>
+            <th scope="col" className="px-3 py-3 font-medium">Etapa</th>
+            <th scope="col" className="px-3 py-3 font-medium">WhatsApp</th>
             <th scope="col" className="px-3 py-3 font-medium">Llamada</th>
             <th scope="col" className="px-3 py-3 font-medium">Recibido</th>
             <th scope="col" className="px-3 py-3 w-28"><span className="sr-only">Acciones</span></th>
@@ -390,15 +404,11 @@ export default function LeadsPage() {
             const act = 'w-8 h-8 inline-flex items-center justify-center rounded-full hover:bg-white/[0.08] text-white/65 hover:text-white';
             return (
               <tr key={lead.id} className="hover:bg-white/[0.04] transition-colors align-middle">
-                <td className="px-4 py-3 max-w-[220px]">
+                <td className="px-4 py-3 max-w-[230px]">
                   <button onClick={() => setSelectedId(lead.id)} className="text-left cursor-pointer block w-full min-w-0">
-                    <span className="block font-semibold truncate">{lead.name}</span>
-                    {lead.company && <span className="block text-xs text-white/50 truncate">{lead.company}</span>}
+                    <span className="block font-semibold truncate hover:text-[var(--signal)] transition-colors">{lead.name}</span>
+                    <span className="block text-xs text-white/50 truncate tabular-nums">{lead.phone || lead.email || lead.company || '—'}</span>
                   </button>
-                </td>
-                <td className="px-3 py-3 text-xs text-white/60 max-w-[220px]">
-                  {lead.phone && <span className="block tabular-nums">{lead.phone}</span>}
-                  {lead.email && <span className="block truncate">{lead.email}</span>}
                 </td>
                 <td className="px-3 py-3 max-w-[240px]">
                   {interest && <span className="block text-sm truncate">{interest}</span>}
@@ -420,6 +430,9 @@ export default function LeadsPage() {
                   </select>
                   {lead.cohort_id && cohortName.get(lead.cohort_id) && <span className="block mt-1 pl-1 text-[11px] text-white/40 truncate max-w-36">{cohortName.get(lead.cohort_id)}</span>}
                 </td>
+                <td className="px-3 py-3 max-w-[260px]">
+                  <ConversationCell lead={lead} />
+                </td>
                 <td className="px-3 py-3 whitespace-nowrap">
                   {call ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400"><PhoneCall className="w-3.5 h-3.5" />{callWhen(call.call_at!)}</span>
@@ -431,7 +444,7 @@ export default function LeadsPage() {
                 <td className="px-3 py-3">
                   <div className="flex items-center justify-end gap-0.5">
                     {lead.phone && <a href={`tel:${lead.phone}`} aria-label={`Llamar a ${lead.name}`} title="Llamar" className={act}><Phone className="w-4 h-4" /></a>}
-                    <WhatsAppMenu phone={lead.phone} name={lead.name} status={lead.status} context={leadWaContext(lead, cohorts)} onSent={(m) => logWhatsApp(lead, m)} />
+                    {lead.phone && <Link href={`/portal/conversaciones?lead=${lead.id}`} aria-label={`WhatsApp con ${lead.name}`} title="WhatsApp" className={act}><MessageCircle className="w-4 h-4" /></Link>}
                     {lead.email && <a href={`mailto:${lead.email}`} aria-label={`Email a ${lead.name}`} title="Email" className={act}><Mail className="w-4 h-4" /></a>}
                   </div>
                 </td>
@@ -456,53 +469,42 @@ export default function LeadsPage() {
         onEdit={(cohort) => setCohortModal({ cohort })}
       />
 
-      {/* Resumen por etapa: en la lista, cada tarjeta filtra */}
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+      {/* Etapas: una barra con el número de cada una; en la lista, cada pestaña filtra */}
+      <div className="pn-stages" role="group" aria-label="Etapas">
         {([
-          { v: 'new', label: 'Nuevos', icon: BellRing, tone: 'text-[var(--signal)]' },
-          { v: 'contacted', label: 'Contactados', icon: MessageSquareText, tone: 'text-sky-400' },
-          { v: 'admission', label: 'Admisión', icon: Inbox, tone: 'text-yellow-400' },
-          { v: 'call', label: 'Llamada', icon: PhoneCall, tone: 'text-blue-400' },
-          { v: 'followup', label: 'Seguimiento', icon: CalendarClock, tone: 'text-orange-400' },
-          { v: 'enrolled', label: 'Matriculados', icon: UserCheck, tone: 'text-olive-400' },
-          { v: 'paid', label: 'Pagados', icon: CreditCard, tone: 'text-green-400' },
-        ] as const).map((k, i) => {
-          const body = (
-            <>
-              <div className="pn-title mb-1.5 flex items-center gap-1.5"><k.icon className={cn('w-3.5 h-3.5', k.tone)} aria-hidden="true" /> {k.label}</div>
-              <div className="text-2xl md:text-3xl font-semibold tabular-nums">{counts[k.v] ?? 0}</div>
-            </>
-          );
-          const base = 'card-liquid rounded-3xl p-4 text-left pn-in';
-          return mode === 'list' ? (
-            <button
-              key={k.v}
-              onClick={() => setStatus(status === k.v ? 'all' : k.v)}
-              aria-pressed={status === k.v}
-              className={cn(base, 'cursor-pointer', status === k.v && '!border-[var(--signal)]')}
-              style={{ animationDelay: `${i * 50}ms` }}
-            >
-              {body}
-            </button>
-          ) : (
-            <div key={k.v} className={base} style={{ animationDelay: `${i * 50}ms` }}>{body}</div>
-          );
-        })}
+          { v: 'all', label: 'Todos', icon: List },
+          { v: 'new', label: 'Nuevos', icon: BellRing },
+          { v: 'contacted', label: 'Contactados', icon: MessageSquareText },
+          { v: 'admission', label: 'Admisión', icon: Inbox },
+          { v: 'call', label: 'Llamada', icon: PhoneCall },
+          { v: 'followup', label: 'Seguimiento', icon: CalendarClock },
+          { v: 'enrolled', label: 'Matriculados', icon: UserCheck },
+          { v: 'paid', label: 'Pagados', icon: CreditCard },
+          { v: 'lost', label: 'Descartados', icon: Download },
+        ] as const).map((k) => (
+          <button
+            key={k.v}
+            onClick={() => mode === 'list' && setStatus(status === k.v && k.v !== 'all' ? 'all' : k.v)}
+            aria-pressed={mode === 'list' && status === k.v}
+            disabled={mode !== 'list'}
+            className={cn('pn-stage', mode !== 'list' && 'cursor-default')}
+          >
+            <span className="pn-stage-label"><span className={cn('w-1.5 h-1.5 rounded-full', k.v === 'all' ? 'bg-white/40' : statusMeta(k.v).dotColor)} aria-hidden="true" />{k.label}</span>
+            <span className="pn-stage-count">{counts[k.v] ?? 0}</span>
+          </button>
+        ))}
       </div>
 
       {/* Barra de filtros */}
       <div className="flex flex-col lg:flex-row lg:items-center gap-3 justify-between">
         <div className="flex items-center gap-2 overflow-x-auto -mx-1 px-1 pb-1">
-          {mode === 'list' ? (
-            STATUS_FILTERS.map((f) => (
-              <button key={f.value} onClick={() => setStatus(f.value)} aria-pressed={status === f.value} className="pn-chip">
-                {f.label}
-                <span className={cn('tabular-nums', status === f.value ? 'text-black/60' : 'text-white/35')}>{counts[f.value] ?? 0}</span>
-              </button>
-            ))
-          ) : (
-            <span className="text-xs text-white/45">{mode === 'board' ? 'Mueve cada lead de izquierda a derecha con «Pasar a…».' : 'La búsqueda y la convocatoria elegida también filtran la constelación.'}</span>
-          )}
+          <span className="text-xs text-white/50">
+            {mode === 'list'
+              ? `${filtered.length} ${filtered.length === 1 ? 'lead' : 'leads'}${status !== 'all' ? ` en ${STATUS_FILTERS.find((f) => f.value === status)?.label.toLowerCase()}` : ''}`
+              : mode === 'board'
+                ? 'Mueve cada lead de izquierda a derecha con «Pasar a…».'
+                : 'La búsqueda y la convocatoria elegida también filtran la constelación.'}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <div className="sm:hidden flex rounded-full border border-white/12 p-0.5 bg-white/[0.03]" role="group" aria-label="Vista">

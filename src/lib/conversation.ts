@@ -1,0 +1,89 @@
+/**
+ * Estado de la conversación de WhatsApp de cada lead, para la lista, la cola «Hoy toca» y la bandeja.
+ * Puro (sin red ni base de datos): se prueba en src/lib/__tests__/conversation.test.ts.
+ */
+
+export interface WaLast {
+  body: string;
+  direction: 'in' | 'out';
+  author: 'lead' | 'ai' | 'human' | 'system';
+  status?: string | null;
+  created_at: string;
+}
+
+export interface ConversationLead {
+  status: string;
+  setter_mode?: 'ai' | 'human' | 'off' | null;
+  contact_attempts?: number | null;
+  last_contact_at?: string | null;
+  wa_last_inbound_at?: string | null;
+  created_at: string;
+  wa_last?: WaLast | null;
+  wa_count?: number | null;
+  answers?: { setter?: Record<string, string> } | null;
+}
+
+/**
+ * - needs_team: Tomás la ha pasado (o la lleva el equipo) y lo último es un mensaje del lead sin contestar.
+ * - awaiting_tomas: lead nuevo de Tomás al que todavía no se ha podido escribir (sin plantilla o sin número).
+ * - tomas: la lleva Tomás.
+ * - team: la lleva el equipo y está al día.
+ * - paused: «No escribir».
+ * - none: sin conversación de WhatsApp.
+ */
+export type ConversationState = 'needs_team' | 'awaiting_tomas' | 'tomas' | 'team' | 'paused' | 'none';
+
+const PENDING_MAX_DAYS = 10;
+const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
+
+export function awaitingTomas(l: ConversationLead, now = Date.now()): boolean {
+  if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
+  if ((l.contact_attempts || 0) > 0 || l.last_contact_at || l.wa_last_inbound_at || (l.wa_count || 0) > 0) return false;
+  return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
+}
+
+export function conversationState(l: ConversationLead, now = Date.now()): ConversationState {
+  if (l.setter_mode === 'off') return 'paused';
+  if (awaitingTomas(l, now)) return 'awaiting_tomas';
+  const has = (l.wa_count || 0) > 0 || !!l.wa_last;
+  if (!has) return 'none';
+  if (l.setter_mode === 'ai') return 'tomas';
+  if (l.wa_last?.direction === 'in' && OPEN.includes(l.status)) return 'needs_team';
+  return 'team';
+}
+
+export const STATE_LABEL: Record<ConversationState, string> = {
+  needs_team: 'Te necesita',
+  awaiting_tomas: 'Esperando a Tomás',
+  tomas: 'Tomás',
+  team: 'Equipo',
+  paused: 'Pausado',
+  none: 'Sin chat',
+};
+
+/** Lo que Tomás ha averiguado (lo guarda con guardar_datos en answers.setter). */
+export function tomasFacts(l: ConversationLead): { label: string; value: string }[] {
+  const s = l.answers?.setter || {};
+  const out: { label: string; value: string }[] = [];
+  if (s.titulacion) out.push({ label: 'Perfil', value: s.titulacion });
+  if (s.pais) out.push({ label: 'País', value: s.pais });
+  if (s.modalidad) out.push({ label: 'Modalidad', value: s.modalidad === 'indeciso' ? 'Aún no lo sabe' : s.modalidad[0].toUpperCase() + s.modalidad.slice(1) });
+  if (s.cuando_empezar) out.push({ label: 'Empezar', value: s.cuando_empezar });
+  return out;
+}
+
+/** Vista previa del último mensaje, con quién lo escribió delante. */
+export function lastPreview(l: ConversationLead): string {
+  const m = l.wa_last;
+  if (!m) return '';
+  const who = m.direction === 'in' ? '' : m.author === 'ai' ? 'Tomás: ' : m.author === 'human' ? 'Tú: ' : 'Plantilla: ';
+  const body = m.body.replace(/\n\n\[No enviado:[^\]]*\]$/, '').replace(/\s+/g, ' ').trim();
+  return `${who}${body}`;
+}
+
+/** Orden de la bandeja: primero quien te necesita, luego lo más reciente. */
+export function inboxOrder<T extends ConversationLead>(rows: T[], now = Date.now()): T[] {
+  const rank = (l: T) => (conversationState(l, now) === 'needs_team' ? 0 : 1);
+  const at = (l: T) => new Date(l.wa_last?.created_at || l.created_at).getTime();
+  return rows.slice().sort((a, b) => rank(a) - rank(b) || at(b) - at(a));
+}

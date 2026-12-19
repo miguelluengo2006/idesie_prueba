@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAgencyPrincipal } from '@/lib/agencyAccess';
 import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidUUID, sanitizeString } from '@/lib/validation';
-import { sendHumanMessage, setterEnabled } from '@/lib/setter/engine';
+import { followupTemplateName, sendHumanMessage, sendTeamTemplate, setterEnabled } from '@/lib/setter/engine';
 import { withinServiceWindow } from '@/lib/whatsappCloud';
 
 async function guard(req: NextRequest, id: string, write: boolean) {
@@ -32,15 +32,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     mode: g.lead.setter_mode,
     windowOpen: withinServiceWindow(g.lead.wa_last_inbound_at),
     setterOn: setterEnabled(),
+    canTemplate: !!followupTemplateName(),
   });
 }
 
-// POST /api/leads/[id]/whatsapp { body } — alguien del equipo escribe desde el CRM (y la IA deja de contestar)
+// POST /api/leads/[id]/whatsapp { body } | { template: 'followup' } — alguien del equipo escribe desde el CRM (y la IA deja de contestar)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const g = await guard(req, id, true);
   if ('error' in g) return g.error;
   const payload = await req.json().catch(() => ({}));
+  if (payload?.template === 'followup') {
+    const t = await sendTeamTemplate(supabaseAdmin, id);
+    return t.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: t.error }, { status: 409 });
+  }
   const body = sanitizeString(String(payload?.body || ''), 4000).trim();
   if (!body) return NextResponse.json({ error: 'Escribe el mensaje' }, { status: 400 });
   const r = await sendHumanMessage(supabaseAdmin, id, body);
