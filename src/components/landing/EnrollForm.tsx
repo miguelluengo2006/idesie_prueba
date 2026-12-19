@@ -145,26 +145,25 @@ export default function EnrollForm() {
           {`Inscripción recibida, ${firstName}.`}
         </h3>
         <p className="mt-4 text-lg leading-relaxed text-white">
-          Admisiones te contactará en las próximas horas laborables para hablar de tu perfil y del {p.short}, sin compromiso. Te hemos enviado la confirmación a {values.email.trim()}.
+          El siguiente paso es hablar con admisiones sobre tu perfil y el {p.short}. Lo más rápido es por WhatsApp: el mensaje ya va escrito, solo tienes que enviarlo.
         </p>
-
-
-        <div className="mt-8 border-t border-white/25 pt-6">
-          <p className="text-[15px] text-[#e6efff]">¿Quieres adelantar alguna duda? Escríbenos por WhatsApp: el mensaje va escrito, solo tienes que enviarlo.</p>
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              metaTrack('Contact', { content_name: `WhatsApp · ${p.short}` });
-              gaEvent('whatsapp_click', { place: 'tras_inscripcion', program: p.short });
-            }}
-            className="btn-slab on-blue mt-4 w-full sm:w-auto self-start text-base min-h-14 px-6"
-          >
-            <MessageCircle className="w-5 h-5" aria-hidden="true" />
-            Escribir a admisiones por WhatsApp
-          </a>
-        </div>
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => {
+            metaTrack('Contact', { content_name: `WhatsApp · ${p.short}` });
+            gaEvent('whatsapp_click', { place: 'tras_inscripcion', program: p.short });
+          }}
+          className="btn-slab on-blue mt-6 w-full sm:w-auto self-start text-base min-h-14 px-6 whitespace-nowrap"
+        >
+          <MessageCircle className="w-5 h-5" aria-hidden="true" />
+          Continuar por WhatsApp
+          <ArrowRight className="w-5 h-5" aria-hidden="true" />
+        </a>
+        <p className="mt-6 border-t border-white/25 pt-5 text-[15px] leading-relaxed text-[#e6efff]">
+          Si prefieres esperar, te escribimos nosotros en las próximas horas laborables. Te hemos enviado la confirmación a {values.email.trim()}.
+        </p>
       </div>
     );
   }
