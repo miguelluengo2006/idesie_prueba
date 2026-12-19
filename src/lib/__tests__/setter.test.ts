@@ -119,10 +119,11 @@ describe('memoria del CRM', () => {
 });
 
 describe('Tomás', () => {
-  it('se presenta como Tomás, asistente virtual, y su objetivo es agendar la llamada', () => {
+  it('se presenta como Tomás, del equipo de admisiones, sin decir que es una persona, y su objetivo es agendar la llamada', () => {
     const p = buildSystemPrompt(setterKnowledge());
     expect(p).toContain('Te llamas Tomás');
-    expect(p).toContain('asistente virtual');
+    expect(p).toContain('Soy Tomás, del equipo de admisiones de IDESIE');
+    expect(p).toContain('nunca afirmes ni des a entender que eres una persona');
     expect(p).toMatch(/acabe agendando una llamada/);
     expect(p).toMatch(/NO menciones la llamada ni mandes el enlace/);
     expect(p).toContain('Para continuar, te recomiendo agendar una llamada con el equipo de admisiones');
