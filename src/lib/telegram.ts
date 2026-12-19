@@ -18,7 +18,7 @@ export function telegramConfigured(): boolean {
   return !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 }
 
-export async function sendTelegram(text: string, button?: { label: string; url: string }): Promise<boolean> {
+export async function sendTelegram(text: string, button?: { label: string; url: string }, replyTo?: number): Promise<boolean> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return false;
@@ -31,6 +31,7 @@ export async function sendTelegram(text: string, button?: { label: string; url: 
         text: clip(text, 3900),
         parse_mode: 'HTML',
         disable_web_page_preview: true,
+        ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
         // Telegram solo admite botones con enlaces https
         ...(button && button.url.startsWith('https://') ? { reply_markup: { inline_keyboard: [[{ text: button.label, url: button.url }]] } } : {}),
       }),

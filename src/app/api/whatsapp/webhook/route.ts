@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { parseInbound, validSignature } from '@/lib/whatsappCloud';
 import { agencyOwner } from '@/lib/bookingServer';
 import { recordInbound, replyIfAi } from '@/lib/setter/engine';
+import { notifyInbound } from '@/lib/setter/teamRelay';
 
 /**
  * Webhook de la API de WhatsApp Business (Meta → Configuración de la app → WhatsApp → Webhook).
@@ -42,11 +43,16 @@ export async function POST(req: NextRequest) {
   // Se guarda ya (Meta espera un 200 rápido) y la IA contesta después, con unos segundos de margen
   // por si la persona está escribiendo varios mensajes seguidos.
   const toAnswer: { leadId: string; waId: string }[] = [];
+  const toTeam: { lead: { id: string; name: string; phone: string | null }; body: string }[] = [];
   for (const m of messages) {
     const r = await recordInbound(supabaseAdmin, owner.id, m);
-    if (r) toAnswer.push({ leadId: r.lead.id, waId: m.waId });
+    if (!r) continue;
+    // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Tomás
+    if (r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
+    else toAnswer.push({ leadId: r.lead.id, waId: m.waId });
   }
   after(async () => {
+    for (const t of toTeam) await notifyInbound(siteOrigin, t.lead, t.body).catch(() => false);
     await new Promise((res) => setTimeout(res, 6000));
     for (const t of toAnswer) {
       try {

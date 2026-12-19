@@ -176,7 +176,7 @@ function stamp(now = new Date()): string {
 }
 
 /** Ejecuta una herramienta sobre el CRM y devuelve lo que se le contesta al modelo. */
-export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: ToolUse, siteOrigin: string): Promise<{ result: string; handoff?: boolean }> {
+export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: ToolUse, siteOrigin: string): Promise<{ result: string; handoff?: boolean; reason?: string }> {
   const note = (text: string) => (lead.notes ? `${lead.notes}\n[${stamp()}] IA: ${text}` : `[${stamp()}] IA: ${text}`);
   const input = tool.input || {};
   switch (tool.name) {
@@ -217,7 +217,7 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
         .update({ setter_mode: 'human', notes, next_action_at: new Date().toISOString(), updated_at: new Date().toISOString() })
         .eq('id', lead.id);
       lead.notes = notes;
-      return { result: 'Hecho: el equipo de admisiones se encarga. Despídete diciendo que te escriben en breve.', handoff: true };
+      return { result: 'Hecho: el equipo de admisiones se encarga. Despídete diciendo que te escriben en breve.', handoff: true, reason: String(input.motivo || '').slice(0, 300) };
     }
     default:
       return { result: 'Herramienta desconocida.' };
@@ -230,11 +230,12 @@ export async function setterTurn(
   lead: SetterLead,
   history: SetterMessage[],
   siteOrigin: string
-): Promise<{ reply: string | null; handoff: boolean }> {
+): Promise<{ reply: string | null; handoff: boolean; handoffReason?: string }> {
   const system = buildSystemPrompt(setterKnowledge());
   const messages: any[] = toModelMessages(lead, history);
   if (messages[messages.length - 1].role !== 'user') return { reply: null, handoff: false };
   let handoff = false;
+  let handoffReason: string | undefined;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const res = await callClaude(system, messages);
     const uses: ToolUse[] = (res.content || []).filter((c: any) => c.type === 'tool_use');
@@ -243,15 +244,18 @@ export async function setterTurn(
       const results = [];
       for (const u of uses) {
         const r = await runTool(supabase, lead, u, siteOrigin);
-        if (r.handoff) handoff = true;
+        if (r.handoff) {
+          handoff = true;
+          handoffReason = r.reason;
+        }
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.result });
       }
       messages.push({ role: 'user', content: results });
       continue;
     }
     const text = (res.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n').trim();
-    if (!text || text.includes('[SIN_RESPUESTA]')) return { reply: null, handoff };
-    return { reply: text.slice(0, 1500), handoff };
+    if (!text || text.includes('[SIN_RESPUESTA]')) return { reply: null, handoff, handoffReason };
+    return { reply: text.slice(0, 1500), handoff, handoffReason };
   }
-  return { reply: null, handoff };
+  return { reply: null, handoff, handoffReason };
 }

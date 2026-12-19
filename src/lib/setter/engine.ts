@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { phoneKey } from '@/lib/leadActions';
 import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
 import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
+import { notifyHandoff } from '@/lib/setter/teamRelay';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -111,7 +112,13 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
   const to = waRecipient(lead.phone);
   if (!to || !withinServiceWindow(lead.wa_last_inbound_at)) return { replied: false, reason: 'fuera de la ventana de 24 h' };
 
-  const { reply } = await setterTurn(supabase, lead as SetterLead, await history(supabase, leadId), siteOrigin);
+  const past = await history(supabase, leadId);
+  const { reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin);
+  if (handoff) {
+    // Al grupo de Telegram del equipo: desde ahí se le contesta respondiendo al aviso
+    const lastFromLead = [...past].reverse().find((m) => m.author === 'lead')?.body || null;
+    await notifyHandoff(siteOrigin, lead, handoffReason || 'Necesita a una persona', lastFromLead).catch(() => false);
+  }
   if (!reply) return { replied: false, reason: 'no hacía falta contestar' };
   const res = await sendText(to, reply);
   if (!res.ok) {
@@ -132,7 +139,7 @@ export async function sendHumanMessage(supabase: SupabaseClient, leadId: string,
   if (!lead) return { ok: false, error: 'Lead no encontrado' };
   const to = waRecipient(lead.phone);
   if (!to) return { ok: false, error: 'El teléfono no tiene prefijo de país' };
-  if (!withinServiceWindow(lead.wa_last_inbound_at)) return { ok: false, error: 'Han pasado más de 24 h desde su último mensaje: WhatsApp solo deja escribir con una plantilla aprobada. Usa el botón de WhatsApp normal.' };
+  if (!withinServiceWindow(lead.wa_last_inbound_at)) return { ok: false, error: 'Han pasado más de 24 h desde su último mensaje: WhatsApp solo deja escribirle con una plantilla aprobada, no con texto libre. Llámale o espera a que vuelva a escribir.' };
   const res = await sendText(to, body);
   if (!res.ok) return { ok: false, error: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body, wa_message_id: res.id, status: 'sent' });

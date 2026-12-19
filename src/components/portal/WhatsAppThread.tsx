@@ -127,7 +127,7 @@ export default function WhatsAppThread({ leadId, token, onChange }: { leadId: st
 
       <div>
         <label htmlFor={`wa-draft-${leadId}`} className="block text-xs text-white/50 mb-1.5">
-          {windowOpen ? 'Escribir como equipo (la IA deja de contestar a esta persona)' : 'Han pasado más de 24 h desde su último mensaje: WhatsApp no deja escribir texto libre. Usa el botón de WhatsApp normal.'}
+          {windowOpen ? 'Escribir como equipo (la IA deja de contestar a esta persona)' : 'Han pasado más de 24 h desde su último mensaje: WhatsApp no deja escribirle texto libre. Llámale o espera a que vuelva a escribir.'}
         </label>
         <div className="flex gap-2">
           <textarea
