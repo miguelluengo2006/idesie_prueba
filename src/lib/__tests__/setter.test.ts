@@ -123,8 +123,9 @@ describe('Tomás', () => {
     const p = buildSystemPrompt(setterKnowledge());
     expect(p).toContain('Te llamas Tomás');
     expect(p).toContain('asistente virtual');
-    expect(p).toMatch(/cada persona acabe agendando una llamada/);
-    expect(p).toMatch(/sin obsesionarte/);
+    expect(p).toMatch(/acabe agendando una llamada/);
+    expect(p).toMatch(/NO menciones la llamada ni mandes el enlace/);
+    expect(p).toContain('Para continuar, te recomiendo agendar una llamada con el equipo de admisiones');
     expect(p).toMatch(/Nunca hables de precios/);
   });
 
