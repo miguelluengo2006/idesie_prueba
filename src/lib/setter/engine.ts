@@ -10,6 +10,9 @@ import { phoneKey } from '@/lib/leadActions';
 import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
 import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
 import { notifyHandoff, notifyTomasFailed } from '@/lib/setter/teamRelay';
+import { leadTimeZone } from '@/lib/setter/slots';
+import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
+import { sendTelegram } from '@/lib/telegram';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -226,6 +229,58 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string): P
     if (!res.ok) continue;
     await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio ${(lead.setter_followups || 0) + 1} (plantilla «${template}»)`, wa_message_id: res.id, status: 'sent' });
     await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: (lead.setter_followups || 0) + 1 }).eq('id', lead.id);
+    sent++;
+  }
+  return sent;
+}
+
+/* ── Recordatorio de la llamada (plantilla de Utilidad WHATSAPP_TEMPLATE_REMINDER) ── */
+
+/** Se manda en la tarea de la mañana para las llamadas de las próximas 2 a 30 horas, una vez por llamada. */
+export const REMINDER_WINDOW_H = { from: 2, to: 30 };
+
+export function reminderDue(
+  lead: { status?: string | null; call_at?: string | null; answers?: any },
+  now = Date.now(),
+): boolean {
+  if (!lead.call_at || !OPEN.includes(lead.status || '')) return false;
+  const at = new Date(lead.call_at).getTime();
+  if (Number.isNaN(at)) return false;
+  if (lead.answers?.call_reminder === new Date(at).toISOString()) return false; // ya avisado de esta llamada
+  return at - now >= REMINDER_WINDOW_H.from * 3600000 && at - now <= REMINDER_WINDOW_H.to * 3600000;
+}
+
+/** Variables de la plantilla: nombre, día y hora en la zona del lead («11:00 (hora de Colombia)»). */
+export function reminderParams(lead: { name: string; phone: string | null; answers: any; call_at: string }): string[] {
+  const { tz, country } = leadTimeZone(lead);
+  const place = tz === BOOKING_TZ ? 'hora de Madrid' : `hora de ${countryShortName(country) || tz}`;
+  return [firstName(lead.name) || 'qué tal', formatDateIn(lead.call_at, tz).toLowerCase().replace(',', ''), `${formatTimeIn(lead.call_at, tz)} (${place})`];
+}
+
+export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
+  const template = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
+  if (!whatsappConfigured() || !template) return 0;
+  const { data } = await supabase
+    .from('leads')
+    .select(LEAD_FIELDS)
+    .eq('owner_id', ownerId)
+    .not('call_at', 'is', null)
+    .gte('call_at', new Date(now).toISOString())
+    .lte('call_at', new Date(now + REMINDER_WINDOW_H.to * 3600000).toISOString());
+  let sent = 0;
+  for (const lead of (data || []).filter((l: any) => reminderDue(l, now))) {
+    const to = waRecipient(lead.phone);
+    const res = to ? await sendTemplate(to, template, reminderParams(lead)) : { ok: false, error: 'teléfono sin prefijo de país' };
+    if (!res.ok) {
+      await sendTelegram(
+        `⚠️ <b>No se ha podido mandar el recordatorio de llamada</b>\n👤 ${String(lead.name).replace(/[<>&]/g, '')}${lead.phone ? ` · ${String(lead.phone).replace(/[<>&]/g, '')}` : ''}\n📝 ${String(res.error || 'error').replace(/[<>&]/g, '').slice(0, 300)}\nAvísale tú antes de la llamada.`,
+        { label: 'Abrir en el panel', url: `${siteOrigin.replace(/\/$/, '')}/portal/calls?open=${lead.id}` },
+      ).catch(() => false);
+      continue;
+    }
+    const [, day, time] = reminderParams(lead);
+    await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`, wa_message_id: (res as any).id, status: 'sent' });
+    await supabase.from('leads').update({ answers: { ...(lead.answers || {}), call_reminder: new Date(lead.call_at).toISOString() }, updated_at: new Date().toISOString() }).eq('id', lead.id);
     sent++;
   }
   return sent;
