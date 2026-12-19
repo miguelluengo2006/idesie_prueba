@@ -33,9 +33,20 @@ async function saveMessage(
   return !error; // un wa_message_id repetido (Meta reenvía avisos) falla por la restricción única: no se duplica
 }
 
+/** Deja en la conversación del CRM por qué Tomás no ha contestado, para que no falle en silencio. */
+export async function noteNoReply(supabase: SupabaseClient, leadId: string, why: string): Promise<void> {
+  const { data: lead } = await supabase.from('leads').select('owner_id').eq('id', leadId).maybeSingle();
+  if (!lead) return;
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: leadId, direction: 'out', author: 'ai', body: `Tomás no ha contestado a este mensaje.\n\n[No enviado: ${why.slice(0, 300)}]`, status: 'failed' });
+}
+
 async function history(supabase: SupabaseClient, leadId: string): Promise<SetterMessage[]> {
-  const { data } = await supabase.from('wa_messages').select('author, body, created_at').eq('lead_id', leadId).order('created_at', { ascending: true }).limit(40);
-  return (data || []) as SetterMessage[];
+  // Lo que no llegó a enviarse (status «failed») la persona no lo ha visto: Tomás tampoco debe darlo por dicho
+  const { data } = await supabase.from('wa_messages').select('author, body, created_at, status').eq('lead_id', leadId).order('created_at', { ascending: false }).limit(40);
+  return ((data || []) as (SetterMessage & { status?: string })[])
+    .filter((m) => m.status !== 'failed')
+    .reverse()
+    .map(({ author, body, created_at }) => ({ author, body, created_at }) as SetterMessage);
 }
 
 /** Lo que cuenta como «hemos contactado» para el CRM (Hoy toca y el descarte automático). */
