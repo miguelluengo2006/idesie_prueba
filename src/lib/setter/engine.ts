@@ -9,7 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { phoneKey } from '@/lib/leadActions';
 import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
 import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
-import { notifyHandoff } from '@/lib/setter/teamRelay';
+import { notifyHandoff, notifyTomasFailed } from '@/lib/setter/teamRelay';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -34,10 +34,11 @@ async function saveMessage(
 }
 
 /** Deja en la conversación del CRM por qué Tomás no ha contestado, para que no falle en silencio. */
-export async function noteNoReply(supabase: SupabaseClient, leadId: string, why: string): Promise<void> {
-  const { data: lead } = await supabase.from('leads').select('owner_id').eq('id', leadId).maybeSingle();
+export async function noteNoReply(supabase: SupabaseClient, leadId: string, why: string, siteOrigin?: string): Promise<void> {
+  const { data: lead } = await supabase.from('leads').select('owner_id, name, phone').eq('id', leadId).maybeSingle();
   if (!lead) return;
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: leadId, direction: 'out', author: 'ai', body: `Tomás no ha contestado a este mensaje.\n\n[No enviado: ${why.slice(0, 300)}]`, status: 'failed' });
+  if (siteOrigin) await notifyTomasFailed(siteOrigin, { id: leadId, name: lead.name, phone: lead.phone }, why).catch(() => false);
 }
 
 async function history(supabase: SupabaseClient, leadId: string): Promise<SetterMessage[]> {
@@ -77,12 +78,12 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
 }
 
 /** Busca el lead de ese teléfono (el más reciente abierto) o crea uno nuevo si nos escribe alguien que no conocemos. */
-async function findOrCreateLead(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<any> {
+async function findOrCreateLead(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<{ lead: any; created: boolean }> {
   const key = phoneKey(msg.from);
   const { data: recent } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).order('created_at', { ascending: false }).limit(1000);
   const mine = (recent || []).filter((l: any) => key && phoneKey(l.phone) === key);
   const open = mine.find((l: any) => OPEN.includes(l.status)) || mine[0];
-  if (open) return open;
+  if (open) return { lead: open, created: false };
   const { data: created } = await supabase
     .from('leads')
     .insert({
@@ -98,19 +99,19 @@ async function findOrCreateLead(supabase: SupabaseClient, ownerId: string, msg: 
     })
     .select(LEAD_FIELDS)
     .single();
-  return created;
+  return { lead: created, created: !!created };
 }
 
 /** Guarda un mensaje entrante. Devuelve el lead si hay que contestar (la IA lleva la conversación). */
-export async function recordInbound(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<{ lead: any; isNew: boolean } | null> {
-  const lead = await findOrCreateLead(supabase, ownerId, msg);
+export async function recordInbound(supabase: SupabaseClient, ownerId: string, msg: InboundMessage): Promise<{ lead: any; isNew: boolean; created: boolean } | null> {
+  const { lead, created } = await findOrCreateLead(supabase, ownerId, msg);
   if (!lead) return null;
   const isNew = await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'in', author: 'lead', body: msg.text, wa_message_id: msg.waId, status: 'received' });
   if (!isNew) return null;
   const now = new Date(msg.timestamp || Date.now()).toISOString();
   await supabase.from('leads').update({ wa_last_inbound_at: now, setter_followups: 0, updated_at: new Date().toISOString() }).eq('id', lead.id);
   lead.wa_last_inbound_at = now;
-  return { lead, isNew };
+  return { lead, isNew, created };
 }
 
 /** La IA contesta, salvo que una persona haya tomado la conversación o haya llegado otro mensaje justo después. */
@@ -137,6 +138,7 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
     // Que se vea en la conversación del CRM: la respuesta que no salió y por qué
     console.error('setter: WhatsApp no aceptó la respuesta', res.error);
     await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'ai', body: `${reply}\n\n[No enviado: ${String(res.error || 'error desconocido').slice(0, 300)}]`, status: 'failed' });
+    await notifyTomasFailed(siteOrigin, lead, `WhatsApp no aceptó la respuesta: ${String(res.error || 'error desconocido')}`).catch(() => false);
     return { replied: false, reason: res.error };
   }
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'ai', body: reply, wa_message_id: res.id, status: 'sent' });

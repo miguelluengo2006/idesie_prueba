@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { parseInbound, validSignature } from '@/lib/whatsappCloud';
 import { agencyOwner } from '@/lib/bookingServer';
 import { recordInbound, replyIfAi, noteNoReply } from '@/lib/setter/engine';
-import { notifyInbound } from '@/lib/setter/teamRelay';
+import { notifyInbound, notifyNewWhatsappLead } from '@/lib/setter/teamRelay';
 
 /**
  * Webhook de la API de WhatsApp Business (Meta → Configuración de la app → WhatsApp → Webhook).
@@ -44,14 +44,17 @@ export async function POST(req: NextRequest) {
   // por si la persona está escribiendo varios mensajes seguidos.
   const toAnswer: { leadId: string; waId: string }[] = [];
   const toTeam: { lead: { id: string; name: string; phone: string | null }; body: string }[] = [];
+  const newLeads: { lead: { id: string; name: string; phone: string | null }; body: string; ai: boolean }[] = [];
   for (const m of messages) {
     const r = await recordInbound(supabaseAdmin, owner.id, m);
     if (!r) continue;
+    if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: r.lead.setter_mode === 'ai' });
     // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Tomás
     if (r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
     else toAnswer.push({ leadId: r.lead.id, waId: m.waId });
   }
   after(async () => {
+    for (const n of newLeads) await notifyNewWhatsappLead(siteOrigin, n.lead, n.body, n.ai).catch(() => false);
     for (const t of toTeam) await notifyInbound(siteOrigin, t.lead, t.body).catch(() => false);
     await new Promise((res) => setTimeout(res, 6000));
     for (const t of toAnswer) {
@@ -59,11 +62,11 @@ export async function POST(req: NextRequest) {
         const r = await replyIfAi(supabaseAdmin, t.leadId, t.waId, siteOrigin);
         // Los fallos de envío ya quedan en la conversación; el resto de motivos raros también, para verlos en el CRM
         if (!r.replied && r.reason && ['setter apagado', 'fuera de la ventana de 24 h'].includes(r.reason)) {
-          await noteNoReply(supabaseAdmin, t.leadId, r.reason === 'setter apagado' ? 'Tomás está apagado o le falta configuración en Vercel (WhatsApp o clave de Claude).' : r.reason);
+          await noteNoReply(supabaseAdmin, t.leadId, r.reason === 'setter apagado' ? 'Tomás está apagado o le falta configuración en Vercel (WhatsApp o clave de Claude).' : r.reason, siteOrigin);
         }
       } catch (e) {
         console.error('setter: no se pudo contestar', e);
-        await noteNoReply(supabaseAdmin, t.leadId, e instanceof Error ? e.message : String(e)).catch(() => undefined);
+        await noteNoReply(supabaseAdmin, t.leadId, e instanceof Error ? e.message : String(e), siteOrigin).catch(() => undefined);
       }
     }
   });

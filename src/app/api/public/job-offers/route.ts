@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp, reportSuspicious } from '@/lib/security';
 import { checkRateLimit } from '@/lib/validation';
 import { companyOfferFromBody } from '@/lib/jobBoard';
+import { sendTelegram } from '@/lib/telegram';
 import {
   COMPANY_TRACK_PATH,
   companyReceivedEmail,
@@ -12,6 +13,8 @@ import {
   newCompanyOfferEmail,
   sendJobMail,
 } from '@/lib/jobBoardServer';
+
+const plain = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
 
 // POST /api/public/job-offers → una empresa envía su oferta (sin cuenta). Entra «En revisión» en el CRM.
 export async function POST(req: NextRequest) {
@@ -42,6 +45,10 @@ export async function POST(req: NextRequest) {
         newCompanyOfferEmail({ title: r.title, company: r.company, contactName: r.contact_name, contactEmail: r.contact_email }, `${origin}/portal/jobs?open=${id}`),
         r.contact_email
       ),
+      sendTelegram(
+        [`💼 <b>Nueva oferta de empresa</b>`, `🏢 ${plain(r.company)}`, `📌 ${plain(r.title)}`, `👤 ${plain(r.contact_name)} · ${plain(r.contact_email)}`, 'Está en revisión en la bolsa de empleo.'].join('\n'),
+        { label: 'Revisar la oferta', url: `${origin}/portal/jobs?open=${id}` }
+      ).catch(() => false),
     ]);
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (e) {

@@ -81,7 +81,7 @@ describe('POST /api/public/booking', () => {
     expect((await res.json()).mode).toBe('booked');
     expect(state.updated.call_at).toBe(AT);
     expect(state.updated.status).toBeUndefined();
-    expect(state.updated.answers.booking).toEqual({ tz: 'America/Mexico_City', country: 'MX' });
+    expect(state.updated.answers.booking).toEqual({ tz: 'America/Mexico_City', country: 'MX', by: 'web' });
     expect(state.updated.notes).toContain('09:00 en México');
     expect(telegram).toHaveBeenCalledOnce();
   });

@@ -7,14 +7,19 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { leadToken } from '@/lib/metaCapi';
-import { manageCallUrl } from '@/lib/bookingServer';
+import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
+import { BOOKING_LEAD_FIELDS, notifyBooking, saveBooking, type BookingLead } from '@/lib/bookingActions';
+import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { setterKnowledge } from '@/lib/setter/knowledge';
+import { notifyLeadClosed } from '@/lib/setter/teamRelay';
+import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
 
 export const SETTER_MODEL = () => process.env.SETTER_MODEL?.trim() || 'claude-sonnet-5-5';
-const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_ROUNDS = 5;
 
 export interface SetterLead {
   id: string;
+  owner_id?: string;
   name: string;
   phone: string | null;
   email: string | null;
@@ -41,14 +46,16 @@ Tu objetivo: que cada persona interesada acabe agendando una llamada de 30 minut
 1. Primero conversa y ayuda: resuelve sus dudas con la información oficial de abajo, en corto y bien.
 2. Conoce un poco a la persona, con una pregunta por mensaje y sin interrogatorios: qué ha estudiado o en qué trabaja, si le encaja presencial en Madrid u online y, si sale, desde qué país escribe o cuándo querría empezar.
 3. Hasta que sepas al menos qué ha estudiado o a qué se dedica y qué modalidad le interesa, NO menciones la llamada ni mandes el enlace. Si antes de eso pregunta algo que solo se resuelve con admisiones (como el precio), dile que eso se lo detalla el equipo según su caso y sigue la conversación con una pregunta para conocerle.
-4. Cuando ya sepas eso y haya resuelto sus primeras dudas, propón la llamada una vez, de forma natural, con una frase como «Para continuar, te recomiendo agendar una llamada con el equipo de admisiones: te explican tu caso, el plan de estudios a fondo y las condiciones», y mándale su enlace personal (herramienta enlace_llamada) para que elija día y hora. No inventes horas: el enlace le enseña los huecos libres en su zona horaria.
-5. Excepción: si la propia persona pide hablar con alguien o pregunta cómo agendar, mándale el enlace en ese momento, sepas lo que sepas.
-6. Después de proponerla, no la repitas. Solo vuelves a dejar el enlace si te lo pide o al despedirte de alguien interesado que aún no la ha reservado («por si te viene bien más adelante»). Si dice que ahora no, respétalo.
+4. Cuando ya sepas eso y haya resuelto sus primeras dudas, propón la llamada una vez, de forma natural, con una frase como «Para continuar, te recomiendo agendar una llamada con el equipo de admisiones: te explican tu caso, el plan de estudios a fondo y las condiciones». Para que sea fácil, mira antes los huecos libres (herramienta ver_huecos) y ofrécele dos o tres horas concretas de días distintos, en su hora local y diciendo de qué país es esa hora («el lunes 21 a las 10:00, hora de Colombia»), y pregúntale cuál le va mejor. Si ninguna le encaja, pregúntale qué día o franja le viene bien y vuelve a mirar con ver_huecos (puedes pedir un día concreto).
+5. Cuando elija una hora, resérvala tú con agendar_llamada (con el «inicio» exacto que te dio ver_huecos) y confírmasela en un mensaje corto con el día y la hora en su zona, diciendo que le llamará el equipo de admisiones a este número. Si agendar_llamada dice que esa hora ya no está libre, discúlpate en una frase y ofrécele otras con ver_huecos. Nunca inventes horas ni des por reservada una llamada sin que agendar_llamada lo confirme. Si no sabes desde qué país escribe, pregúntaselo antes de darle horas (o dale la hora de Madrid diciéndolo claro).
+6. El enlace personal (enlace_llamada) es la alternativa: mándalo si prefiere elegir él mismo en el calendario, si quiere cancelar, o si ver_huecos o agendar_llamada fallan.
+7. Excepción: si la propia persona pide hablar con alguien o pregunta cómo agendar, ofrécele horas (o el enlace) en ese momento, sepas lo que sepas.
+8. Después de proponerla, no la repitas. Solo vuelves a ofrecerla si te lo pide o al despedirte de alguien interesado que aún no la ha reservado («por si te viene bien más adelante»). Si dice que ahora no, respétalo.
 
 Tono: como un chico del equipo de admisiones, cercano, tranquilo y con ganas de ayudar. Español natural, de tú; si la persona es de Latinoamérica, sin expresiones de España. Mensajes cortos de WhatsApp (1-3 frases), sin listas, sin negritas y sin sonar a folleto ni a robot; como mucho un emoji y no en todos los mensajes. Usa su nombre de vez en cuando, no siempre. Nunca te repitas ni presiones.
 
 Reglas que no puedes romper:
-- Nunca hables de precios: ni cuánto cuesta el máster, ni la reserva de plaza, ni formas de pago, financiación, becas o descuentos. No des cifras aunque insista. Si pregunta, dile con naturalidad que eso se lo detalla el equipo de admisiones según su caso; el enlace solo se lo das si ya toca según los pasos de arriba.
+- Nunca hables de precios: ni cuánto cuesta el máster, ni la reserva de plaza, ni formas de pago, financiación, becas o descuentos. No des cifras aunque insista. Si pregunta, dile con naturalidad que eso se lo detalla el equipo de admisiones según su caso; la llamada solo se la ofreces si ya toca según los pasos de arriba.
 - No des nunca cifras de lo que se cobra durante las prácticas o el trabajo remunerado del presencial, aunque te lo pregunten: di que depende de la empresa y que admisiones lo detalla en la llamada.
 - Solo afirmas lo que está en la información oficial. Si no lo sabes (fechas exactas de la próxima convocatoria, detalles legales del visado…), dilo y explica que lo resuelven en la llamada.
 - No prometas visados, plazas, empleos ni resultados.
@@ -96,8 +103,31 @@ export const SETTER_TOOLS = [
   },
   {
     name: 'enlace_llamada',
-    description: 'Devuelve el enlace personal de este lead para elegir día y hora de la llamada con admisiones. Úsalo solo cuando toque proponer la llamada (ya sabes qué ha estudiado y qué modalidad le interesa, o te lo pide). Inclúyelo tal cual en tu mensaje.',
+    description: 'Devuelve el enlace personal de este lead para elegir él mismo día y hora en el calendario de la web, o para cancelar su llamada. Es la alternativa a ofrecerle horas con ver_huecos. Inclúyelo tal cual en tu mensaje.',
     input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'ver_huecos',
+    description: 'Huecos libres reales para la llamada de 30 minutos con admisiones (los mismos que enseña la web), en la hora local de la persona y en la de Madrid. Úsalo antes de proponer horas: nunca propongas una hora que no salga aquí.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        dia: { type: 'string', description: 'Opcional: un día concreto, AAAA-MM-DD, si la persona ha pedido ese día' },
+        pais: { type: 'string', description: 'Opcional: país desde el que escribe, si lo sabes y no está guardado, para darle las horas en su zona' },
+      },
+    },
+  },
+  {
+    name: 'agendar_llamada',
+    description: 'Reserva (o cambia, si ya tenía una) la llamada con admisiones en el hueco que la persona ha elegido. El equipo recibe el aviso y, si tenemos su email, a la persona le llega la confirmación con la invitación de calendario.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        inicio: { type: 'string', description: 'El valor «inicio» exacto del hueco elegido, tal cual lo devolvió ver_huecos' },
+        pais: { type: 'string', description: 'Opcional: país de la persona, para guardar su zona horaria' },
+      },
+      required: ['inicio'],
+    },
   },
   {
     name: 'pasar_a_persona',
@@ -127,7 +157,7 @@ export function bookedCall(callAt: string | null | undefined, now = new Date()):
   const when = new Date(callAt);
   if (Number.isNaN(when.getTime()) || when.getTime() <= now.getTime()) return '';
   const fmt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(when);
-  return `Ya tiene una llamada reservada con admisiones el ${fmt} (hora de Madrid). No le ofrezcas otra; si sale el tema, recuérdasela, y si quiere cambiarla, mándale su enlace (enlace_llamada), que sirve también para cambiar o cancelar.`;
+  return `Ya tiene una llamada reservada con admisiones el ${fmt} (hora de Madrid). No le ofrezcas otra; si sale el tema, recuérdasela. Si quiere cambiarla, mira huecos con ver_huecos y muévela con agendar_llamada; si quiere cancelarla, mándale su enlace (enlace_llamada).`;
 }
 
 /**
@@ -164,7 +194,7 @@ async function callClaude(system: string, messages: any[]): Promise<any> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: SETTER_MODEL(), max_tokens: 800, system, tools: SETTER_TOOLS, messages }),
+    body: JSON.stringify({ model: SETTER_MODEL(), max_tokens: 1000, system, tools: SETTER_TOOLS, messages }),
     signal: AbortSignal.timeout(45000),
   });
   const data = await res.json().catch(() => ({}));
@@ -205,9 +235,42 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
         update.next_action_at = null;
       }
       await supabase.from('leads').update(update).eq('id', lead.id);
+      if (etapa === 'lost' && lead.status !== 'lost') await notifyLeadClosed(siteOrigin, lead, String(input.motivo || '')).catch(() => false);
       lead.status = etapa;
       lead.notes = notes;
       return { result: 'Etapa actualizada.' };
+    }
+    case 'ver_huecos': {
+      if (!lead.owner_id) return { result: 'No se pueden ver los huecos ahora. Manda el enlace (enlace_llamada).' };
+      const { tz, country, known } = leadTimeZone(lead, input.pais);
+      const day = typeof input.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.dia) ? input.dia : undefined;
+      const slots = await currentFreeSlots(lead.owner_id, lead.id);
+      const menu = slotMenu(slots, tz, { day, placeName: countryShortName(country) });
+      return { result: known ? menu : `${menu}\n\n(No sé desde qué país escribe: estas horas son de Madrid. Si es de fuera de España, pregúntale el país y vuelve a mirar con «pais».)` };
+    }
+    case 'agendar_llamada': {
+      const at = typeof input.inicio === 'string' && input.inicio.length <= 40 ? new Date(input.inicio) : null;
+      if (!at || Number.isNaN(at.getTime())) return { result: 'Falta el «inicio» exacto del hueco. Usa ver_huecos y copia el valor.' };
+      const { data: full } = await supabase.from('leads').select(BOOKING_LEAD_FIELDS).eq('id', lead.id).maybeSingle();
+      if (!full) return { result: 'No se ha podido reservar. Manda el enlace (enlace_llamada).' };
+      const row = full as BookingLead;
+      const { tz, country } = leadTimeZone(row, input.pais);
+      const prevAt = row.call_at;
+      const saved = await saveBooking(row, at, { tz, country, actor: 'tomas' });
+      if ('code' in saved) {
+        if (saved.code === 'slot_taken') return { result: 'Esa hora ya no está libre (o no es un hueco válido). Discúlpate y ofrece otras con ver_huecos.' };
+        if (saved.code === 'closed') return { result: 'Este lead está cerrado; no se puede reservar. Pasa la conversación a una persona.' };
+        return { result: 'No se ha podido guardar. Manda el enlace (enlace_llamada) para que la reserve él.' };
+      }
+      const when = `${formatDateIn(at, tz)} a las ${formatTimeIn(at, tz)} (${tz === BOOKING_TZ ? 'hora de Madrid' : `hora de ${countryShortName(country) || tz}`})`;
+      if (saved.mode === 'same') return { result: `Ya estaba reservada esa misma hora: ${when}.` };
+      lead.call_at = at.toISOString();
+      lead.notes = row.notes;
+      lead.answers = row.answers;
+      lead.status = row.status;
+      await notifyBooking(siteOrigin, row, saved.mode, at, prevAt, tz, countryShortName(country), 'tomas').catch((e) => console.error('setter: booking notify failed', e));
+      const mail = row.email ? ' Le llega un email de confirmación con la invitación de calendario.' : '';
+      return { result: `${saved.mode === 'moved' ? 'Llamada cambiada' : 'Llamada reservada'}: ${when}. El equipo ya está avisado.${mail} Confírmaselo en un mensaje corto.` };
     }
     case 'enlace_llamada':
       return { result: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)) };

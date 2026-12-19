@@ -63,3 +63,36 @@ export function parseTeamReply(text: string | null | undefined): TeamCommand {
   if (t.startsWith('/')) return { kind: 'ignore' };
   return { kind: 'send', text: t };
 }
+
+/* ── Avisos al bot de alertas (el mismo de los leads nuevos de la web y las reservas) ── */
+
+const leadButton = (site: string, id: string) => ({ label: 'Abrir en el panel', url: `${site.replace(/\/$/, '')}/portal/leads?open=${id}` });
+
+export function newWhatsappLeadText(lead: RelayLead, firstMessage: string, tomasAnswers: boolean): string {
+  return [
+    '🆕 <b>Nuevo lead por WhatsApp</b>',
+    `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`,
+    `💬 «${esc(clip(firstMessage, 500))}»`,
+    tomasAnswers ? '🤖 Le contesta Tomás.' : '🙋 Lo lleva el equipo.',
+  ].join('\n');
+}
+
+export function tomasFailedText(lead: RelayLead, why: string): string {
+  return ['⚠️ <b>Tomás no ha podido contestar</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(why, 300))}`, 'Escríbele desde el CRM o revisa la configuración.'].join('\n');
+}
+
+export function leadClosedText(lead: RelayLead, reason: string): string {
+  return ['🚫 <b>Tomás ha cerrado un lead</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(reason || 'Sin motivo', 300))}`].join('\n');
+}
+
+export async function notifyNewWhatsappLead(site: string, lead: RelayLead, firstMessage: string, tomasAnswers: boolean): Promise<boolean> {
+  return sendTelegram(newWhatsappLeadText(lead, firstMessage, tomasAnswers), leadButton(site, lead.id));
+}
+
+export async function notifyTomasFailed(site: string, lead: RelayLead, why: string): Promise<boolean> {
+  return sendTelegram(tomasFailedText(lead, why), leadButton(site, lead.id));
+}
+
+export async function notifyLeadClosed(site: string, lead: RelayLead, reason: string): Promise<boolean> {
+  return sendTelegram(leadClosedText(lead, reason), leadButton(site, lead.id));
+}
