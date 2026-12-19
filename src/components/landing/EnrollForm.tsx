@@ -19,6 +19,8 @@ export const PROGRAM_EVENT = 'lx:program';
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'] as const;
 const UTM_STORE = 'lx-utm';
+import { waRecipient } from '@/lib/phone';
+
 const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -49,6 +51,8 @@ function validate(v: { name: string; email: string; phone: string }): Errors {
   if (!v.name.trim()) e.name = 'Escribe tu nombre.';
   if (!EMAIL_RE.test(v.email.trim())) e.email = 'Revisa el email: falta algo (por ejemplo, la @).';
   if (!PHONE_RE.test(v.phone.trim()) || v.phone.replace(/\D/g, '').length < 9) e.phone = 'Escribe un teléfono con WhatsApp, con prefijo si no es español.';
+  // Sin prefijo no sabríamos a qué país escribirle por WhatsApp (10 cifras puede ser Colombia o México)
+  else if (!waRecipient(v.phone)) e.phone = 'Añade el prefijo de tu país delante: por ejemplo +57 (Colombia) o +52 (México).';
   return e;
 }
 

@@ -20,18 +20,7 @@ export function whatsappConfigured(): boolean {
 }
 
 /** Número en formato internacional sin «+» (lo que pide WhatsApp). null si no se puede saber el país. */
-export function waRecipient(phone: string | null | undefined): string | null {
-  const raw = (phone || '').trim();
-  let digits = raw.replace(/\D/g, '');
-  if (!digits) return null;
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  else if (!raw.startsWith('+')) {
-    // Sin prefijo: solo nos fiamos de un móvil español (9 cifras que empiezan por 6 o 7)
-    if (digits.length === 9 && /^[67]/.test(digits)) digits = `34${digits}`;
-    else if (!(digits.length >= 11 && digits.length <= 15)) return null;
-  }
-  return digits.length >= 10 && digits.length <= 15 ? digits : null;
-}
+export { waRecipient } from '@/lib/phone';
 
 /** Firma de Meta en la cabecera X-Hub-Signature-256: sha256=HMAC(appSecret, cuerpo). */
 export function validSignature(rawBody: string, header: string | null, appSecret = process.env.WHATSAPP_APP_SECRET || ''): boolean {
