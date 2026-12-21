@@ -70,6 +70,7 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
   if (!template) return { sent: false, reason: 'falta WHATSAPP_TEMPLATE_FIRST' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
   if (!lead || lead.setter_mode !== 'ai' || !OPEN.includes(lead.status)) return { sent: false, reason: 'no aplica' };
+  if (lead.call_at) return { sent: false, reason: 'no aplica: ya tiene llamada reservada' };
   const to = waRecipient(lead.phone);
   if (!to) return { sent: false, reason: 'teléfono sin prefijo de país' };
   const interest = lead.answers?.needs?.[0] || 'Máster BIM';
@@ -195,10 +196,10 @@ export function followupDue(lead: { setter_followups?: number | null; last_conta
 /** Primer contacto pendiente: lead de Tomás que aún no ha recibido nada (entró cuando no había plantilla o falló el envío). */
 export const PENDING_MAX_DAYS = 10;
 export function awaitingFirstContact(
-  lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null },
+  lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null; call_at?: string | null },
   now = Date.now(),
 ): boolean {
-  if (lead.setter_mode !== 'ai' || lead.status !== 'new') return false;
+  if (lead.setter_mode !== 'ai' || lead.status !== 'new' || lead.call_at) return false;
   if ((lead.contact_attempts || 0) > 0 || lead.last_contact_at || lead.wa_last_inbound_at) return false;
   return !lead.created_at || now - new Date(lead.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
 }
@@ -215,16 +216,63 @@ export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId:
   return sent;
 }
 
+/** Horas sin respuesta antes de que Tomás retome una conversación abierta (dentro de las 24 h de WhatsApp). */
+export const NUDGE_AFTER_H = 4;
+
+/**
+ * Qué le toca a un lead que no contesta:
+ *  - nada si ya tiene llamada reservada (no se le insiste);
+ *  - «ai»: ya ha hablado con nosotros y la ventana de 24 h sigue abierta → Tomás le escribe un mensaje propio (gratis);
+ *  - «template»: le toca recordatorio por días (1, 3 y 7) con la plantilla de seguimiento.
+ */
+export function nextNudge(
+  lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; call_at?: string | null },
+  now = Date.now(),
+): 'ai' | 'template' | null {
+  if (lead.call_at) return null;
+  if (!lead.last_contact_at) return null;
+  const lastOut = new Date(lead.last_contact_at).getTime();
+  const lastIn = lead.wa_last_inbound_at ? new Date(lead.wa_last_inbound_at).getTime() : 0;
+  if (lastIn > lastOut) return null; // ya contestó: le toca a Tomás, no un recordatorio
+  if (lastIn && (lead.setter_followups || 0) === 0 && now - lastIn < 23 * 3600000 && now - lastOut >= NUDGE_AFTER_H * 3600000) return 'ai';
+  return followupDue(lead, now) ? 'template' : null;
+}
+
+const NUDGE_PROMPT =
+  '[Contexto interno, no es un mensaje de la persona] La persona no ha contestado a tu último mensaje desde hace unas horas y aún no ha reservado la llamada. Escríbele un único mensaje corto y natural para retomar la conversación donde se quedó (sin repetir lo que ya le dijiste y sin presionar). Si ya le habías propuesto la llamada, pregúntale de forma sencilla si le encaja alguna hora o prefiere otro día (mira ver_huecos si hace falta); si aún no tocaba, sigue la conversación con una pregunta. Si no tiene sentido escribirle (se despidió, dijo que no le interesa o que lo pensaría con calma), responde [SIN_RESPUESTA].';
+
 /** Recordatorios del día (los lanza la tarea diaria). Devuelve cuántos se han enviado. */
-export async function runFollowups(supabase: SupabaseClient, ownerId: string): Promise<number> {
+export async function runFollowups(supabase: SupabaseClient, ownerId: string, siteOrigin = ''): Promise<number> {
   const template = process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim();
-  if (!setterEnabled() || !template) return 0;
+  if (!setterEnabled()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').in('status', ['new', 'contacted', 'followup']);
   let sent = 0;
   for (const lead of data || []) {
-    if (!followupDue(lead)) continue;
+    const kind = nextNudge(lead);
+    if (!kind) continue;
     const to = waRecipient(lead.phone);
     if (!to) continue;
+    if (kind === 'ai') {
+      try {
+        const past = await history(supabase, lead.id);
+        const { reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin, { nudge: NUDGE_PROMPT });
+        if (handoff) await notifyHandoff(siteOrigin, lead, handoffReason || 'Necesita a una persona', null).catch(() => false);
+        // Aunque decida no escribir, cuenta como paso hecho: el siguiente será la plantilla por días
+        if (!reply) {
+          await supabase.from('leads').update({ setter_followups: 1 }).eq('id', lead.id);
+          continue;
+        }
+        const res = await sendText(to, reply);
+        if (!res.ok) continue;
+        await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'ai', body: reply, wa_message_id: res.id, status: 'sent' });
+        await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: 1 }).eq('id', lead.id);
+        sent++;
+      } catch (e) {
+        console.error('setter: no se pudo retomar la conversación', e);
+      }
+      continue;
+    }
+    if (!template) continue;
     const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal']);
     if (!res.ok) continue;
     await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio ${(lead.setter_followups || 0) + 1} (plantilla «${template}»)`, wa_message_id: res.id, status: 'sent' });

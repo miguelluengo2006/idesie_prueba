@@ -135,3 +135,33 @@ describe('Tomás', () => {
     expect(k).not.toMatch(/€|\bprecio|IVA incluido|se reserva con|financiaci/i);
   });
 });
+
+import { awaitingFirstContact, nextNudge } from '@/lib/setter/engine';
+
+describe('nextNudge: qué toca a quien no contesta', () => {
+  const now = Date.parse('2026-12-21T08:30:00Z');
+  const hAgo = (n: number) => new Date(now - n * 3600000).toISOString();
+  it('nada si ya tiene llamada reservada', () => {
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(48), call_at: '2026-12-22T15:00:00Z' }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(6), wa_last_inbound_at: hAgo(7), call_at: '2026-12-22T15:00:00Z' }, now)).toBeNull();
+  });
+  it('conversación parada con la ventana abierta: escribe Tomás', () => {
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(6), wa_last_inbound_at: hAgo(6.1) }, now)).toBe('ai');
+  });
+  it('no tan pronto, ni dos veces, ni con la ventana cerrada', () => {
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(2), wa_last_inbound_at: hAgo(2.1) }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(6), wa_last_inbound_at: hAgo(10) }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(25), wa_last_inbound_at: hAgo(26) }, now)).toBe('template');
+  });
+  it('si ya contestó, no es un recordatorio', () => {
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(10), wa_last_inbound_at: hAgo(9) }, now)).toBeNull();
+  });
+  it('sin conversación: plantilla por días', () => {
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(26) }, now)).toBe('template');
+    expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(6) }, now)).toBeNull();
+  });
+  it('el primer mensaje no va a quien ya ha reservado', () => {
+    expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5), call_at: '2026-12-22T15:00:00Z' }, now)).toBe(false);
+    expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5) }, now)).toBe(true);
+  });
+});

@@ -293,10 +293,17 @@ export async function setterTurn(
   supabase: SupabaseClient,
   lead: SetterLead,
   history: SetterMessage[],
-  siteOrigin: string
+  siteOrigin: string,
+  opts: { nudge?: string } = {}
 ): Promise<{ reply: string | null; handoff: boolean; handoffReason?: string }> {
   const system = buildSystemPrompt(setterKnowledge());
   const messages: any[] = toModelMessages(lead, history);
+  // Retomar una conversación parada: la última palabra es de Tomás, así que se añade una indicación interna
+  if (opts.nudge) {
+    const last = messages[messages.length - 1];
+    if (last.role === 'user') last.content += `\n\n${opts.nudge}`;
+    else messages.push({ role: 'user', content: opts.nudge });
+  }
   if (messages[messages.length - 1].role !== 'user') return { reply: null, handoff: false };
   let handoff = false;
   let handoffReason: string | undefined;

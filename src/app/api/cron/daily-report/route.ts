@@ -46,8 +46,8 @@ export async function GET(req: NextRequest) {
   const discarded = await runAutoDiscard(supabaseAdmin, owner.id);
   // Setter con IA: recordatorios por WhatsApp a quien no ha contestado (1, 3 y 7 días)
   const firstContacts = await runPendingFirstContacts(supabaseAdmin, owner.id).catch(() => 0);
-  const followups = await runFollowups(supabaseAdmin, owner.id).catch(() => 0);
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+  const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch(() => 0);
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch(() => 0);
 
   const { data: leads, error } = await supabaseAdmin

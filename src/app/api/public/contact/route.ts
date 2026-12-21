@@ -326,7 +326,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Setter con IA: primer WhatsApp en cuanto entra un lead nuevo con teléfono (si está configurado; si no, no hace nada)
-    if (lead?.id && !duplicateOf && phone && setterEnabled()) {
+    // Si viene de reservar la llamada en la web, no se le escribe: si al final no la reserva, le escribe la tarea de la mañana.
+    if (lead?.id && !duplicateOf && phone && setterEnabled() && !bookingFollows) {
       const newLeadId = lead.id;
       try {
         after(async () => {
