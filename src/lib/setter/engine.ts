@@ -362,9 +362,16 @@ export function reminderText(lead: { name: string; phone: string | null; answers
     : `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Te llamamos a este número.`;
 }
 
+/** Código de la sala de Meet («abc-defg-hij») para el botón de la plantilla con videollamada. */
+export function meetCode(url: unknown): string | null {
+  const m = typeof url === 'string' ? /^https:\/\/meet\.google\.com\/([a-z0-9-]{6,40})(?:[/?#]|$)/i.exec(url) : null;
+  return m ? m[1] : null;
+}
+
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
   if (!whatsappConfigured()) return 0;
-  const template = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
+  const plainTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
+  const meetTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER_MEET?.trim();
   const { data } = await supabase
     .from('leads')
     .select(LEAD_FIELDS)
@@ -377,12 +384,15 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
     const to = waRecipient(lead.phone);
     const open = withinServiceWindow(lead.wa_last_inbound_at);
     const text = reminderText(lead, now);
+    // Con videollamada: la plantilla con botón al Meet; si no la hay, la normal (el enlace le llega por email)
+    const code = meetCode(lead.answers?.meet?.url);
+    const template = code && meetTemplate ? meetTemplate : plainTemplate;
     const res = !to
       ? { ok: false, error: 'teléfono sin prefijo de país' }
       : open
         ? await sendText(to, text)
         : template
-          ? await sendTemplate(to, template, reminderParams(lead))
+          ? await sendTemplate(to, template, reminderParams(lead), template === meetTemplate ? code! : undefined)
           : { ok: false, error: 'la conversación de WhatsApp está cerrada (más de 24 h) y no hay plantilla de recordatorio configurada (WHATSAPP_TEMPLATE_REMINDER)' };
     // Se marca como hecho pase lo que pase: así no se repite cada hora
     await supabase.from('leads').update({ answers: { ...(lead.answers || {}), call_reminder: new Date(lead.call_at).toISOString() }, updated_at: new Date().toISOString() }).eq('id', lead.id);

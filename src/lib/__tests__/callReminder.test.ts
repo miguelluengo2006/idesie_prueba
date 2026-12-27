@@ -51,3 +51,13 @@ describe('isQuietHour', () => {
     expect(isQuietHour('Europe/Madrid', Date.parse('2026-12-21T21:30:00Z'))).toBe(true);
   });
 });
+
+import { meetCode } from '@/lib/setter/engine';
+describe('meetCode', () => {
+  it('saca el código de la sala de Meet', () => {
+    expect(meetCode('https://meet.google.com/abc-defg-hij')).toBe('abc-defg-hij');
+    expect(meetCode('https://meet.google.com/abc-defg-hij?authuser=0')).toBe('abc-defg-hij');
+    expect(meetCode('https://evil.com/meet.google.com/abc')).toBeNull();
+    expect(meetCode(null)).toBeNull();
+  });
+});

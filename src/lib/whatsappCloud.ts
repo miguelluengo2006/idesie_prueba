@@ -60,14 +60,18 @@ export function sendText(to: string, body: string): Promise<SendResult> {
 }
 
 /** Plantilla aprobada por Meta: la única forma de escribir primero o pasadas 24 h. `params` rellena {{1}}, {{2}}… del cuerpo. */
-export function sendTemplate(to: string, name: string, params: string[] = []): Promise<SendResult> {
+/** `urlButton`: la parte variable de la URL del primer botón (por ejemplo el código de la sala de Meet). */
+export function sendTemplate(to: string, name: string, params: string[] = [], urlButton?: string): Promise<SendResult> {
+  const components: any[] = [];
+  if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 60) })) });
+  if (urlButton) components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: urlButton.slice(0, 200) }] });
   return send({
     to,
     type: 'template',
     template: {
       name,
       language: { code: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || 'es' },
-      ...(params.length ? { components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 60) })) }] } : {}),
+      ...(components.length ? { components } : {}),
     },
   });
 }
