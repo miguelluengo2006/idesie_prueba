@@ -30,7 +30,7 @@ export default function TerminosPage() {
 
       <H2>3. Reserva de plaza</H2>
       <p>
-        En los másteres con reserva online, el importe abonado en la Web (por ejemplo, 3.000 €) es una <strong>reserva de plaza</strong> que se descuenta
+        En los másteres con reserva online, el importe abonado en la Web (3.000 € en los másteres presenciales y 100 € en el Máster BIM Online) es una <strong>reserva de plaza</strong> que se descuenta
         del precio total del programa. El resto del importe, y las posibles opciones de pago fraccionado o financiación, se acuerdan con el equipo de
         admisiones tras la reserva. La reserva garantiza tu plaza en la convocatoria indicada por admisiones.
       </p>

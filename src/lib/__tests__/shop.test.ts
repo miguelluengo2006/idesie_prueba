@@ -17,7 +17,7 @@ describe('catálogo', () => {
     expect(price).toEqual({
       'master-bim-full-time': 15000,
       'master-bim-building-engineering': 15000,
-      'master-bim-online': 4500,
+      'master-bim-online': 2200,
       'executive-master-bim': null,
       'titulo-profesional-cualificam': 262.5,
       'curso-revit-gratis': 0,
@@ -36,7 +36,7 @@ describe('presupuesto', () => {
   it('suma las líneas con el precio real del catálogo', () => {
     const r = q(['master-bim-online', 'titulo-profesional-cualificam']);
     expect(r.ok).toBe(true);
-    expect(r.totalCents).toBe(450000 + 26250);
+    expect(r.totalCents).toBe(220000 + 26250);
   });
   it('ignora repetidos y rechaza vacío, desconocidos y sin precio', () => {
     expect(q(['master-bim-online', 'master-bim-online']).lines).toHaveLength(1);
@@ -53,12 +53,12 @@ describe('presupuesto', () => {
 describe('cupones', () => {
   it('porcentaje', () => {
     const r = q(['master-bim-online'], coupon());
-    expect(r.discountCents).toBe(45000);
-    expect(r.totalCents).toBe(405000);
+    expect(r.discountCents).toBe(22000);
+    expect(r.totalCents).toBe(198000);
     expect(r.coupon?.code).toBe('PRUEBA10');
   });
   it('importe fijo, sin pasar nunca del total', () => {
-    expect(q(['master-bim-online'], coupon({ discountType: 'amount', discountValue: 500 })).totalCents).toBe(400000);
+    expect(q(['master-bim-online'], coupon({ discountType: 'amount', discountValue: 500 })).totalCents).toBe(170000);
     expect(q(['titulo-profesional-cualificam'], coupon({ discountType: 'amount', discountValue: 999 })).totalCents).toBe(0);
   });
   it('precio especial: deja el producto en ese precio y no sube los baratos', () => {
@@ -69,12 +69,12 @@ describe('cupones', () => {
   it('solo descuenta los productos a los que se aplica', () => {
     const c = coupon({ appliesTo: ['master-bim-online'] });
     const r = q(['master-bim-online', 'titulo-profesional-cualificam'], c);
-    expect(r.discountCents).toBe(45000);
+    expect(r.discountCents).toBe(22000);
     expect(q(['titulo-profesional-cualificam'], c).couponError).toMatch(/no se aplica/);
   });
   it('rechaza inactivo, futuro, caducado y agotado, pero el pedido se calcula sin descuento', () => {
     const now = new Date('2026-10-20T12:00:00Z');
-    const lines = [{ slug: 'master-bim-online', name: 'x', unitCents: 450000 }];
+    const lines = [{ slug: 'master-bim-online', name: 'x', unitCents: 220000 }];
     const bad = (c: ShopCoupon, uses = 0) => applyCoupon({ coupon: c, uses }, lines, now);
     expect(bad(coupon({ active: false }))).toMatchObject({ ok: false });
     expect(bad(coupon({ validFrom: '2026-11-01T00:00:00Z' }))).toMatchObject({ ok: false });
@@ -83,7 +83,7 @@ describe('cupones', () => {
     expect(bad(coupon({ maxUses: 5 }), 4)).toMatchObject({ ok: true });
     const r = q(['master-bim-online'], coupon({ active: false }));
     expect(r.ok).toBe(true);
-    expect(r.totalCents).toBe(450000);
+    expect(r.totalCents).toBe(220000);
     expect(r.couponError).toBeTruthy();
   });
   it('un código desconocido da error de cupón, no del pedido', () => {
@@ -153,8 +153,8 @@ describe('reserva de plaza', () => {
     expect(q.lines[0]).toMatchObject({ name: 'Reserva de plaza · Máster BIM Full Time', unitCents: 300000, fullCents: 1500000 });
   });
 
-  it('el máster online (4.500 €) también se reserva con 3.000 €', () => {
-    expect(buildQuote(products, ['master-bim-online']).totalCents).toBe(300000);
+  it('el máster online (2.200 €) se reserva con 100 €', () => {
+    expect(buildQuote(products, ['master-bim-online']).totalCents).toBe(10000);
   });
 
   it('los cursos y títulos se pagan completos', () => {
