@@ -29,8 +29,7 @@ import {
   UserRound,
   Users,
   X,
-  type LucideIcon,
-} from 'lucide-react';
+  type LucideIcon, GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import { useAuth } from '@/components/AuthContext';
@@ -71,6 +70,7 @@ const AGENCY_GROUPS: NavGroup[] = [
   {
     label: 'CRM',
     items: [
+      { label: 'Solicitudes', href: '/portal/solicitudes', icon: GraduationCap },
       { label: 'Contactos', href: '/portal/contacts', icon: Users },
       { label: 'Campañas', href: '/portal/campaigns', icon: Megaphone },
     ],

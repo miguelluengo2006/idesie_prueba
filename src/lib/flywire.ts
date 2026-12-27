@@ -22,6 +22,8 @@ export function buildFlywireUrl(o: {
   siteUrl: string;
   /** Si hay secreto del webhook, se pide a Flywire que avise del estado del pago. */
   callbacks: boolean;
+  /** Adónde vuelve la persona al terminar (por defecto, la página de su pedido). */
+  returnUrl?: string;
 }): string {
   const q: [string, string][] = [
     ['recipient', FLYWIRE_RECIPIENT],
@@ -30,7 +32,7 @@ export function buildFlywireUrl(o: {
     ['student_last_name', o.lastName],
     ['student_email', o.email],
     ['read_only', 'amount,student_first_name,student_last_name,student_email'],
-    ['return_cta', `${o.siteUrl}/pedido/${o.token}`],
+    ['return_cta', o.returnUrl || `${o.siteUrl}/pedido/${o.token}`],
     ['return_cta_name', 'Volver a IDESIE'],
   ];
   if (o.callbacks) {

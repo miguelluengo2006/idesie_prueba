@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  GraduationCap,
   CalendarClock,
   CreditCard,
   ExternalLink,
@@ -26,6 +27,7 @@ import { formatCallDate, formatCallTime } from '@/lib/booking';
 import { contactKeys, leadWaContext, statusMeta, statusOptions, timeAgo, leadOrigin } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import WhatsAppThread from '@/components/portal/WhatsAppThread';
+import InviteStudent from '@/components/portal/admissions/InviteStudent';
 import { formatStartDate, type Cohort } from '@/lib/admissions';
 import { cn } from '@/lib/utils';
 
@@ -69,6 +71,7 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEscapeKey(!!lead, onClose);
 
@@ -424,6 +427,28 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                   className="w-full px-4 py-2.5 rounded-xl border border-white/15 text-white placeholder:text-gray-500 outline-none resize-none text-sm"
                 />
               </div>
+
+              {!isCall && (
+                <div className="rounded-xl border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium flex items-center gap-2"><GraduationCap className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" />Espacio de alumno</p>
+                    <p className="text-xs text-white/50 mt-0.5">Para que suba la documentación y pague la reserva de plaza.</p>
+                  </div>
+                  <button type="button" onClick={() => setInviteOpen(true)} className="pn-btn-ghost !min-h-9 text-xs">Invitar</button>
+                </div>
+              )}
+              {inviteOpen && (
+                <InviteStudent
+                  token={accessToken}
+                  cohorts={cohorts || []}
+                  lead={{ id: lead.id, name: lead.name || '', email: lead.email || '', phone: lead.phone || '', cohortId: lead.cohort_id ?? null }}
+                  onClose={() => setInviteOpen(false)}
+                  onDone={(appId) => {
+                    setInviteOpen(false);
+                    window.location.assign(`/portal/solicitudes?open=${appId}`);
+                  }}
+                />
+              )}
 
               <div className="text-white/30 text-xs">Recibida el {new Date(lead.created_at).toLocaleString('es-ES')}</div>
 

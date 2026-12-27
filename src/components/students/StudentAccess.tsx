@@ -1,0 +1,186 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { CheckCircle2, Loader2 } from 'lucide-react';
+
+type Cohort = { id: string; name: string; starts_at: string };
+
+const field =
+  'h-12 w-full rounded-xl border border-[#0a1f44]/20 bg-[#fff] px-4 text-[#0d1522] placeholder:text-[#0d1522]/40 focus:border-[#0063e6] focus:outline-none focus:ring-2 focus:ring-[#0063e6]/25';
+const labelCls = 'flex flex-col gap-2 text-sm font-semibold text-[#0a1f44]';
+
+const startLabel = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+
+function Honeypot() {
+  return (
+    <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+      <label>
+        No rellenar
+        <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </label>
+    </div>
+  );
+}
+
+function Sent({ message, onBack }: { message: string; onBack: () => void }) {
+  return (
+    <div role="status" className="mt-6 flex gap-3 rounded-2xl bg-[#fff] p-5 ring-1 ring-[#0063e6]/25">
+      <CheckCircle2 className="w-6 h-6 shrink-0 text-[#0063e6]" aria-hidden="true" />
+      <div className="text-sm text-[#0d1522]/80 leading-relaxed">
+        <p className="font-semibold text-[#0a1f44]">Revisa tu correo</p>
+        <p className="mt-1">{message}</p>
+        <p className="mt-2 text-[#0d1522]/60">El enlace caduca en 30 minutos y solo sirve una vez.</p>
+        <button type="button" onClick={onBack} className="mt-3 font-semibold text-[#0052cc] hover:underline cursor-pointer">
+          Volver
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Puerta del espacio de alumnos: solicitar plaza (crea el espacio) o entrar con el email si ya lo tiene. */
+export default function StudentAccess({ cohorts, initialTab = 'apply' }: { cohorts: Cohort[]; initialTab?: 'apply' | 'login' }) {
+  const [tab, setTab] = useState<'apply' | 'login'>(initialTab);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function send(url: string, body: Record<string, unknown>) {
+    setState('sending');
+    setError('');
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'No se pudo enviar. Inténtalo de nuevo.');
+      setMessage(json.message);
+      setState('sent');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo enviar. Inténtalo de nuevo.');
+      setState('idle');
+    }
+  }
+
+  const tabBtn = (id: 'apply' | 'login', label: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => {
+        setTab(id);
+        setError('');
+        setState('idle');
+      }}
+      className={`flex-1 min-h-11 rounded-full text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'bg-[#0a1f44] text-[#fff]' : 'text-[#0a1f44]/70 hover:text-[#0a1f44]'}`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div>
+      <div role="tablist" aria-label="Acceso al espacio de alumnos" className="flex gap-1 rounded-full bg-[#fff] p-1 ring-1 ring-[#0a1f44]/10">
+        {tabBtn('apply', 'Solicitar plaza')}
+        {tabBtn('login', 'Ya tengo mi espacio')}
+      </div>
+
+      {state === 'sent' ? (
+        <Sent message={message} onBack={() => setState('idle')} />
+      ) : tab === 'apply' ? (
+        <form
+          className="mt-6 flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = new FormData(e.currentTarget);
+            send('/api/students/apply', {
+              name: d.get('name'),
+              email: d.get('email'),
+              phone: d.get('phone'),
+              country: d.get('country'),
+              cohortId: d.get('cohortId') || null,
+              privacy: d.get('privacy') === 'on',
+              website: d.get('website'),
+            });
+          }}
+        >
+          <label className={labelCls}>
+            Nombre y apellidos
+            <input name="name" required minLength={3} maxLength={160} autoComplete="name" className={field} />
+          </label>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className={labelCls}>
+              Email
+              <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="nombre@email.com" className={field} />
+            </label>
+            <label className={labelCls}>
+              Teléfono (con prefijo)
+              <input name="phone" type="tel" required maxLength={40} autoComplete="tel" placeholder="+57 300 000 0000" className={field} />
+            </label>
+          </div>
+          <label className={labelCls}>
+            País de residencia
+            <input name="country" maxLength={80} autoComplete="country-name" className={field} />
+          </label>
+          {cohorts.length > 0 && (
+            <label className={labelCls}>
+              Convocatoria
+              <select name="cohortId" defaultValue={cohorts[0].id} className={`${field} cursor-pointer`}>
+                {cohorts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    Empieza el {startLabel(c.starts_at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Honeypot />
+          <label className="flex items-start gap-2 text-sm text-[#0d1522]/75">
+            <input type="checkbox" name="privacy" required className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-[#0063e6]" />
+            <span>
+              He leído y acepto la{' '}
+              <Link href="/privacidad" className="font-semibold text-[#0052cc] underline underline-offset-2">
+                política de privacidad
+              </Link>
+              . Usaremos tus datos y documentos solo para tramitar tu admisión.
+            </span>
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-[#b42318]">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={state === 'sending'} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] mt-1 disabled:opacity-70">
+            {state === 'sending' ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : null}
+            {state === 'sending' ? 'Enviando…' : 'Solicitar plaza'}
+          </button>
+          <p className="text-xs text-[#0d1522]/60">Te enviamos un enlace a tu email para entrar en tu espacio y subir la documentación.</p>
+        </form>
+      ) : (
+        <form
+          className="mt-6 flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = new FormData(e.currentTarget);
+            send('/api/students/login', { email: d.get('email'), website: d.get('website') });
+          }}
+        >
+          <label className={labelCls}>
+            Tu email
+            <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="nombre@email.com" className={field} />
+          </label>
+          <Honeypot />
+          {error && (
+            <p role="alert" className="text-sm text-[#b42318]">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={state === 'sending'} className="btn justify-center bg-[#0a1f44] text-[#fff] hover:bg-[#0063e6] min-h-[52px] mt-1 disabled:opacity-70">
+            {state === 'sending' ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : null}
+            {state === 'sending' ? 'Enviando…' : 'Enviarme el enlace de acceso'}
+          </button>
+          <p className="text-xs text-[#0d1522]/60">Sin contraseñas: te mandamos un enlace de un solo uso.</p>
+        </form>
+      )}
+    </div>
+  );
+}
