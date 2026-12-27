@@ -57,7 +57,7 @@ describe('setter', () => {
     expect(followupDue({ setter_followups: 0, last_contact_at: new Date(now - 1.1 * day).toISOString() }, now)).toBe(true);
     expect(followupDue({ setter_followups: 0, last_contact_at: new Date(now - 0.5 * day).toISOString() }, now)).toBe(false);
     expect(followupDue({ setter_followups: 1, last_contact_at: new Date(now - 1 * day).toISOString() }, now)).toBe(false);
-    expect(followupDue({ setter_followups: 1, last_contact_at: new Date(now - 2.1 * day).toISOString() }, now)).toBe(true);
+    expect(followupDue({ setter_followups: 1, last_contact_at: new Date(now - 2.1 * day).toISOString() }, now)).toBe(false); // solo un seguimiento
     expect(followupDue({ setter_followups: 3, last_contact_at: new Date(now - 30 * day).toISOString() }, now)).toBe(false);
     expect(followupDue({ setter_followups: 0, last_contact_at: new Date(now - 2 * day).toISOString(), wa_last_inbound_at: new Date(now - day).toISOString() }, now)).toBe(false);
   });
@@ -83,7 +83,7 @@ describe('un turno de la IA (Claude simulado)', () => {
     const updates: any[] = [];
     const supabase: any = { from: () => ({ update: (u: any) => ({ eq: async () => { updates.push(u); return { error: null }; } }) }) };
     const r = await setterTurn(supabase, { ...lead } as any, [{ author: 'lead', body: 'Soy de Colombia y me interesa el online', created_at: '' }], 'https://www.idesie.com');
-    expect(r.reply).toBe('¡Genial, Laura! ¿Qué estudiaste?');
+    expect(r.reply).toBe('¿Qué estudiaste?');
     expect(updates[0].answers.setter).toEqual({ pais: 'Colombia', modalidad: 'online' });
     expect(updates[0].notes).toMatch(/IA: Arquitecta en Colombia/);
     expect(calls[1].messages.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 't1' });
@@ -163,5 +163,35 @@ describe('nextNudge: qué toca a quien no contesta', () => {
   it('el primer mensaje no va a quien ya ha reservado', () => {
     expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5), call_at: '2026-12-22T15:00:00Z' }, now)).toBe(false);
     expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5) }, now)).toBe(true);
+  });
+});
+
+import { naturalize } from '@/lib/setter/brain';
+describe('naturalize', () => {
+  it.each([
+    ['¡Perfecto! Te cuento cómo funciona el online.', 'Te cuento cómo funciona el online.'],
+    ['Perfecto, Lorena. ¿Desde qué país escribes?', '¿Desde qué país escribes?'],
+    ['Genial, ¿y qué te interesa más, online o presencial?', '¿Y qué te interesa más, online o presencial?'],
+    ['Claro, el máster tiene prácticas en empresa.', 'El máster tiene prácticas en empresa.'],
+  ])('quita la muletilla: %s', (input, out) => expect(naturalize(input)).toBe(out));
+  it('no toca frases que no empiezan con muletilla o que son solo eso', () => {
+    expect(naturalize('Entiendo que trabajas por las mañanas, ¿verdad?')).toBe('Entiendo que trabajas por las mañanas, ¿verdad?');
+    expect(naturalize('¡Perfecto!')).toBe('¡Perfecto!');
+    expect(naturalize('Dieciocho años de delineante dan mucha base.')).toBe('Dieciocho años de delineante dan mucha base.');
+  });
+});
+
+describe('nextNudge: un solo seguimiento y luego descarte', () => {
+  const now = Date.parse('2026-12-27T10:00:00Z');
+  const hAgo = (h: number) => new Date(now - h * 3600000).toISOString();
+  it('tras el seguimiento sin respuesta, descarta a los 3 días', () => {
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(48) }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(72) }, now)).toBe('discard');
+    expect(nextNudge({ setter_followups: 3, last_contact_at: hAgo(80), wa_last_inbound_at: hAgo(200) }, now)).toBe('discard');
+  });
+  it('no descarta si contestó, si tiene llamada o si lo dejó para más adelante', () => {
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(80), wa_last_inbound_at: hAgo(70) }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(80), call_at: '2027-01-02T14:00:00Z' }, now)).toBeNull();
+    expect(nextNudge({ setter_followups: 1, last_contact_at: hAgo(80), status: 'followup' }, now)).toBeNull();
   });
 });

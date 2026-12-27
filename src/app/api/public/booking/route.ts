@@ -4,7 +4,7 @@ import { checkRateLimit } from '@/lib/validation';
 import { getClientIp, isBlocked, reportSuspicious } from '@/lib/security';
 import { sendCapiEvent, validLeadToken } from '@/lib/metaCapi';
 import { BOOKING_TZ, countryByCode, countryShortName, isValidTz } from '@/lib/booking';
-import { BOOKING_LEAD_FIELDS, madridLabel, notifyBooking, saveBooking, stampNow, type BookingLead } from '@/lib/bookingActions';
+import { BOOKING_LEAD_FIELDS, dropMeet, madridLabel, notifyBooking, saveBooking, stampNow, type BookingLead } from '@/lib/bookingActions';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const country = countryByCode(body.country);
   const tz = isValidTz(body.tz) ? body.tz : country?.tz || BOOKING_TZ;
   const prevAt = l.call_at;
-  const saved = await saveBooking(l, at, { tz, country, actor: 'web' });
+  const saved = await saveBooking(l, at, { tz, country, actor: 'web', site: siteOriginOf(req) });
   if ('code' in saved) {
     if (saved.code === 'slot_taken') return NextResponse.json({ error: `${saved.message} Elige otra.`, code: 'slot_taken' }, { status: 409 });
     return NextResponse.json({ error: 'No se pudo guardar. Inténtalo de nuevo.' }, { status: 500 });
@@ -97,6 +97,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'No se pudo cancelar. Inténtalo de nuevo.' }, { status: 500 });
   }
   const tz = isValidTz(l.answers?.booking?.tz) ? l.answers.booking.tz : BOOKING_TZ;
+  await dropMeet(l);
   await notifyBooking(siteOriginOf(req), l, 'cancelled', null, l.call_at, tz, countryShortName(countryByCode(l.answers?.booking?.country)));
   return NextResponse.json({ success: true });
 }

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
 
   const discarded = await runAutoDiscard(supabaseAdmin, owner.id);
-  // Setter con IA: recordatorios por WhatsApp a quien no ha contestado (1, 3 y 7 días)
+  // Setter con IA: un seguimiento por WhatsApp a quien no ha contestado y descarte a los 3 días (también cada hora en /api/cron/tick)
   const firstContacts = await runPendingFirstContacts(supabaseAdmin, owner.id).catch(() => 0);
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch(() => 0);

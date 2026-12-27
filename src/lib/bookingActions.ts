@@ -10,6 +10,7 @@ import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { callBookedEmail, leadEmail } from '@/lib/emailTemplates';
 import { CONTACT } from '@/lib/bim';
+import { deleteMeetEvent, isMeetInfo, upsertMeetEvent } from '@/lib/googleMeet';
 
 export type BookingLead = {
   id: string;
@@ -43,7 +44,7 @@ function interestOf(l: BookingLead): string | null {
   return m ? m[1].trim() : null;
 }
 
-export type SaveBookingResult = { ok: true; mode: 'booked' | 'moved' | 'same' } | { ok: false; code: 'slot_taken' | 'closed' | 'error'; message: string };
+export type SaveBookingResult = { ok: true; mode: 'booked' | 'moved' | 'same'; meetUrl?: string | null } | { ok: false; code: 'slot_taken' | 'closed' | 'error'; message: string };
 
 /**
  * Guarda la llamada si la hora sigue libre. No avisa: eso lo hace `notifyBooking`, después.
@@ -52,10 +53,10 @@ export type SaveBookingResult = { ok: true; mode: 'booked' | 'moved' | 'same' } 
 export async function saveBooking(
   l: BookingLead,
   at: Date,
-  opts: { tz: string; country: BookingCountry | undefined; actor: BookingActor }
+  opts: { tz: string; country: BookingCountry | undefined; actor: BookingActor; site?: string }
 ): Promise<SaveBookingResult> {
   if (l.status === 'lost') return { ok: false, code: 'closed', message: 'Esta solicitud está cerrada.' };
-  if (l.call_at && new Date(l.call_at).getTime() === at.getTime()) return { ok: true, mode: 'same' };
+  if (l.call_at && new Date(l.call_at).getTime() === at.getTime()) return { ok: true, mode: 'same', meetUrl: isMeetInfo(l.answers?.meet) ? l.answers.meet.url : null };
 
   const free = await currentFreeSlots(l.owner_id, l.id);
   if (!free.includes(at.toISOString())) return { ok: false, code: 'slot_taken', message: 'Esa hora ya no está libre.' };
@@ -89,7 +90,26 @@ export async function saveBooking(
   l.notes = update.notes as string;
   l.answers = update.answers;
   if (update.status) l.status = update.status as string;
-  return { ok: true, mode };
+
+  // Videollamada de Google Meet (si el equipo ha conectado su cuenta). Si falla, la reserva sigue valiendo.
+  const prevMeet = isMeetInfo(l.answers?.meet) ? l.answers.meet : null;
+  const meet = await upsertMeetEvent(l.owner_id, l, at, prevMeet, opts.site || '').catch(() => null);
+  if (meet) {
+    l.answers = { ...(l.answers || {}), meet };
+    await supabaseAdmin.from('leads').update({ answers: l.answers }).eq('id', l.id);
+  }
+  return { ok: true, mode, meetUrl: meet?.url || null };
+}
+
+/** Al cancelar la llamada se borra también su evento de Calendar. */
+export async function dropMeet(l: BookingLead): Promise<void> {
+  const meet = isMeetInfo(l.answers?.meet) ? l.answers.meet : null;
+  if (!meet) return;
+  await deleteMeetEvent(l.owner_id, meet.event_id).catch(() => undefined);
+  const answers = { ...(l.answers || {}) };
+  delete answers.meet;
+  l.answers = answers;
+  await supabaseAdmin.from('leads').update({ answers }).eq('id', l.id);
 }
 
 /** Avisos a la persona (confirmación con .ics) y a admisiones (email + Telegram). Nunca bloquean la reserva. */
@@ -107,6 +127,7 @@ export async function notifyBooking(
   const manageUrl = manageCallUrl(site, l.id, leadToken(l.id));
   const panelUrl = `${site}/portal/calls?open=${l.id}`;
   const interest = interestOf(l);
+  const meetUrl = mode !== 'cancelled' && isMeetInfo(l.answers?.meet) ? l.answers.meet.url : null;
 
   const by = actor === 'tomas' ? ' por Tomás' : '';
   const head = mode === 'cancelled' ? '❌ <b>Llamada cancelada</b>' : mode === 'moved' ? `🔁 <b>Llamada cambiada${by}</b>` : `📅 <b>Llamada reservada${by}</b>`;
@@ -120,6 +141,7 @@ export async function notifyBooking(
       l.phone ? `📱 ${plain(l.phone)}` : '',
       l.email ? `✉️ ${plain(l.email)}` : '',
       interest ? `🎓 ${plain(interest)}` : '',
+      meetUrl ? `🎥 Google Meet: ${plain(meetUrl)}` : '',
     ]
       .filter(Boolean)
       .join('\n'),
@@ -153,6 +175,7 @@ export async function notifyBooking(
         manageUrl,
         whatsappUrl: `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`,
         mode,
+        meetUrl,
       });
       const attachments =
         mode !== 'cancelled' && at
@@ -165,7 +188,10 @@ export async function notifyBooking(
                     uid: `call-${l.id}@idesie.com`,
                     start: at,
                     title: 'Llamada con admisiones de IDESIE',
-                    description: `Te llamamos al ${l.phone || 'teléfono que nos diste'}. Cambiar o cancelar: ${manageUrl}`,
+                    description: meetUrl
+                      ? `Videollamada por Google Meet: ${meetUrl}\nCambiar o cancelar: ${manageUrl}`
+                      : `Te llamamos al ${l.phone || 'teléfono que nos diste'}. Cambiar o cancelar: ${manageUrl}`,
+                    location: meetUrl || undefined,
                   })
                 ).toString('base64'),
               },

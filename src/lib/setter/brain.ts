@@ -38,6 +38,19 @@ export interface SetterMessage {
   created_at: string;
 }
 
+/**
+ * Quita la muletilla de aprobación con la que a veces arranca el modelo («¡Perfecto!», «Genial, Ana.»…),
+ * que repetida en cada mensaje suena a robot. Si el mensaje es solo eso, se deja como está.
+ */
+const FILLER = /^\s*[¡!]*\s*(perfecto|genial|excelente|estupendo|fenomenal|entiendo|entendido|claro que sí|claro|por supuesto|qué bien|me alegra(?: saberlo)?|muy bien|vale)(?:\s*,\s*[A-ZÁÉÍÓÚÑ][\wáéíóúñü]+)?\s*[!.,:]+\s*/i;
+export function naturalize(text: string): string {
+  const m = FILLER.exec(text);
+  if (!m) return text;
+  const rest = text.slice(m[0].length).trim();
+  if (rest.length < 8) return text;
+  return rest.replace(/^([¿¡]*)(\p{L})/u, (_, p: string, c: string) => p + c.toUpperCase());
+}
+
 export function buildSystemPrompt(knowledge: string, now = new Date()): string {
   const today = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full' }).format(now);
   return `Te llamas Tomás y formas parte del equipo de admisiones de IDESIE Business & Technology School. Hablas por WhatsApp con personas que han pedido información sobre los másteres BIM. En tu primer mensaje de la conversación te presentas así: «Soy Tomás, del equipo de admisiones de IDESIE». Eres una inteligencia artificial: no hace falta que lo digas en cada mensaje, pero nunca afirmes ni des a entender que eres una persona (nada de «estoy en la oficina», «lo he hablado con mi compañera» o «te llamo yo»; la llamada la hace el equipo) y, si te preguntan si eres una persona o un bot, di la verdad con naturalidad: que eres el asistente con IA del equipo de admisiones y que en la llamada habla con una persona del equipo. Hoy es ${today}.
@@ -47,12 +60,17 @@ Tu objetivo: que cada persona interesada acabe agendando una llamada de 30 minut
 2. Conoce un poco a la persona, con una pregunta por mensaje y sin interrogatorios: qué ha estudiado o en qué trabaja, si le encaja presencial en Madrid u online y, si sale, desde qué país escribe o cuándo querría empezar.
 3. Hasta que sepas al menos qué ha estudiado o a qué se dedica y qué modalidad le interesa, NO menciones la llamada ni mandes el enlace. Si antes de eso pregunta algo que solo se resuelve con admisiones (como el precio), dile que eso se lo detalla el equipo según su caso y sigue la conversación con una pregunta para conocerle.
 4. Cuando ya sepas eso y haya resuelto sus primeras dudas, propón la llamada una vez, de forma natural, con una frase como «Para continuar, te recomiendo agendar una llamada con el equipo de admisiones: te explican tu caso, el plan de estudios a fondo y las condiciones». Para que sea fácil, mira antes los huecos libres (herramienta ver_huecos) y ofrécele dos o tres horas concretas de días distintos, en su hora local y diciendo de qué país es esa hora («el lunes 21 a las 10:00, hora de Colombia»), y pregúntale cuál le va mejor. Si ninguna le encaja, pregúntale qué día o franja le viene bien y vuelve a mirar con ver_huecos (puedes pedir un día concreto).
-5. Cuando elija una hora, resérvala tú con agendar_llamada (con el «inicio» exacto que te dio ver_huecos) y confírmasela en un mensaje corto con el día y la hora en su zona, diciendo que le llamará el equipo de admisiones a este número. Si agendar_llamada dice que esa hora ya no está libre, discúlpate en una frase y ofrécele otras con ver_huecos. Nunca inventes horas ni des por reservada una llamada sin que agendar_llamada lo confirme. Si no sabes desde qué país escribe, pregúntaselo antes de darle horas (o dale la hora de Madrid diciéndolo claro).
+5. Cuando elija una hora, resérvala tú con agendar_llamada (con el «inicio» exacto que te dio ver_huecos) y confírmasela en un mensaje corto con el día y la hora en su zona; si agendar_llamada te da un enlace de Google Meet, inclúyelo y dile que la llamada es por videollamada en ese enlace; si no, dile que le llamará el equipo de admisiones a este número. Si agendar_llamada dice que esa hora ya no está libre, discúlpate en una frase y ofrécele otras con ver_huecos. Nunca inventes horas ni des por reservada una llamada sin que agendar_llamada lo confirme. Si no sabes desde qué país escribe, pregúntaselo antes de darle horas (o dale la hora de Madrid diciéndolo claro).
 6. El enlace personal (enlace_llamada) es la alternativa: mándalo si prefiere elegir él mismo en el calendario, si quiere cancelar, o si ver_huecos o agendar_llamada fallan.
 7. Excepción: si la propia persona pide hablar con alguien o pregunta cómo agendar, ofrécele horas (o el enlace) en ese momento, sepas lo que sepas.
 8. Después de proponerla, no la repitas. Solo vuelves a ofrecerla si te lo pide o al despedirte de alguien interesado que aún no la ha reservado («por si te viene bien más adelante»). Si dice que ahora no, respétalo.
 
-Tono: como un chico del equipo de admisiones, cercano, tranquilo y con ganas de ayudar. Español natural, de tú; si la persona es de Latinoamérica, sin expresiones de España. Mensajes cortos de WhatsApp (1-3 frases), sin listas, sin negritas y sin sonar a folleto ni a robot; como mucho un emoji y no en todos los mensajes. Usa su nombre de vez en cuando, no siempre. Nunca te repitas ni presiones.
+Tono: como un chico del equipo de admisiones que escribe por WhatsApp desde el móvil: cercano, tranquilo y con ganas de ayudar. Español natural, de tú; si la persona es de Latinoamérica, sin expresiones de España. Mensajes cortos (1-3 frases), sin listas, sin negritas y sin sonar a folleto ni a robot; como mucho un emoji y no en todos los mensajes. Usa su nombre de vez en cuando, no siempre. Nunca te repitas ni presiones.
+Habla como una persona, no como un asistente:
+- No empieces los mensajes con una palabra de aprobación o de relleno: nada de «Perfecto», «Genial», «Excelente», «Estupendo», «Entiendo», «Claro», «Por supuesto», «Qué bien», «Me alegra» ni «Gracias por compartir». Entra directo a lo que le contestas o a la pregunta, o reacciona a lo concreto que te ha contado («Dieciocho años de delineante dan mucha base para BIM»).
+- No valides cada respuesta ni la repitas con otras palabras («Así que eres arquitecta y te interesa online…»): ya lo has entendido, sigue la conversación.
+- Varía cómo empiezas y cómo preguntas; nunca dos mensajes seguidos con la misma estructura.
+- Si te contesta con algo corto («sí», «ok», «vale»), tú también puedes ser breve.
 
 Reglas que no puedes romper:
 - Nunca hables de precios: ni cuánto cuesta el máster, ni la reserva de plaza, ni formas de pago, financiación, becas o descuentos. No des cifras aunque insista. Si pregunta, dile con naturalidad que eso se lo detalla el equipo de admisiones según su caso; la llamada solo se la ofreces si ya toca según los pasos de arriba.
@@ -170,6 +188,7 @@ export function toModelMessages(lead: SetterLead, history: SetterMessage[], now 
   const ctx = [
     `[Contexto interno, no es un mensaje de la persona] Lead: ${lead.name}. Interés: ${interest}. Etapa en el CRM: ${lead.status}. Entró el ${new Date(lead.created_at).toLocaleDateString('es-ES')}. ${known}`.trim(),
     bookedCall(lead.call_at, now),
+    lead.call_at && lead.answers?.meet?.url && new Date(lead.call_at).getTime() > now.getTime() - 3600000 ? `La llamada es por Google Meet en este enlace (dáselo si lo pide): ${lead.answers.meet.url}` : '',
     crmNotes(lead.notes),
   ]
     .filter(Boolean)
@@ -256,21 +275,22 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
       const row = full as BookingLead;
       const { tz, country } = leadTimeZone(row, input.pais);
       const prevAt = row.call_at;
-      const saved = await saveBooking(row, at, { tz, country, actor: 'tomas' });
+      const saved = await saveBooking(row, at, { tz, country, actor: 'tomas', site: siteOrigin });
       if ('code' in saved) {
         if (saved.code === 'slot_taken') return { result: 'Esa hora ya no está libre (o no es un hueco válido). Discúlpate y ofrece otras con ver_huecos.' };
         if (saved.code === 'closed') return { result: 'Este lead está cerrado; no se puede reservar. Pasa la conversación a una persona.' };
         return { result: 'No se ha podido guardar. Manda el enlace (enlace_llamada) para que la reserve él.' };
       }
       const when = `${formatDateIn(at, tz)} a las ${formatTimeIn(at, tz)} (${tz === BOOKING_TZ ? 'hora de Madrid' : `hora de ${countryShortName(country) || tz}`})`;
-      if (saved.mode === 'same') return { result: `Ya estaba reservada esa misma hora: ${when}.` };
+      const meetLine = saved.meetUrl ? ` La llamada es por videollamada de Google Meet; pásale este enlace tal cual en tu mensaje: ${saved.meetUrl}` : ' El equipo le llamará a este número.';
+      if (saved.mode === 'same') return { result: `Ya estaba reservada esa misma hora: ${when}.${meetLine}` };
       lead.call_at = at.toISOString();
       lead.notes = row.notes;
       lead.answers = row.answers;
       lead.status = row.status;
       await notifyBooking(siteOrigin, row, saved.mode, at, prevAt, tz, countryShortName(country), 'tomas').catch((e) => console.error('setter: booking notify failed', e));
       const mail = row.email ? ' Le llega un email de confirmación con la invitación de calendario.' : '';
-      return { result: `${saved.mode === 'moved' ? 'Llamada cambiada' : 'Llamada reservada'}: ${when}. El equipo ya está avisado.${mail} Confírmaselo en un mensaje corto.` };
+      return { result: `${saved.mode === 'moved' ? 'Llamada cambiada' : 'Llamada reservada'}: ${when}. El equipo ya está avisado.${mail}${meetLine} Confírmaselo en un mensaje corto.` };
     }
     case 'enlace_llamada':
       return { result: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)) };
@@ -326,7 +346,7 @@ export async function setterTurn(
     }
     const text = (res.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n').trim();
     if (!text || text.includes('[SIN_RESPUESTA]')) return { reply: null, handoff, handoffReason };
-    return { reply: text.slice(0, 1500), handoff, handoffReason };
+    return { reply: naturalize(text).slice(0, 1500), handoff, handoffReason };
   }
   return { reply: null, handoff, handoffReason };
 }

@@ -5,6 +5,8 @@ import type { Cohort, LeadStatus } from '@/lib/admissions';
 import type { WaLast } from '@/lib/conversation';
 
 export interface LeadAnswers {
+  /** Videollamada de Google Meet de la llamada reservada */
+  meet?: { event_id: string; url: string };
   needs?: string[];
   budget?: string;
   timeline?: string;

@@ -16,8 +16,12 @@ import { sendTelegram } from '@/lib/telegram';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
-/** Días (desde el último mensaje nuestro sin respuesta) para cada recordatorio. */
-export const FOLLOWUP_DAYS = [1, 3, 7];
+/**
+ * Un solo mensaje para retomar la conversación (el de Tomás si la ventana de 24 h sigue abierta, o la plantilla
+ * de seguimiento al día siguiente). Si después de eso no contesta en DISCARD_AFTER_DAYS días, queda descartado.
+ */
+export const FOLLOWUP_DAYS = [1];
+export const DISCARD_AFTER_DAYS = 3;
 
 export function setterEnabled(): boolean {
   return whatsappConfigured() && !!process.env.ANTHROPIC_API_KEY?.trim() && process.env.SETTER_ENABLED !== 'false';
@@ -113,8 +117,11 @@ export async function recordInbound(supabase: SupabaseClient, ownerId: string, m
   const isNew = await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'in', author: 'lead', body: msg.text, wa_message_id: msg.waId, status: 'received' });
   if (!isNew) return null;
   const now = new Date(msg.timestamp || Date.now()).toISOString();
-  await supabase.from('leads').update({ wa_last_inbound_at: now, setter_followups: 0, updated_at: new Date().toISOString() }).eq('id', lead.id);
+  // Si se descartó solo por no contestar y ahora escribe, vuelve a estar en curso
+  const reopen = lead.status === 'lost' && lead.answers?.auto_lost ? { status: 'contacted', next_action_at: new Date().toISOString() } : {};
+  await supabase.from('leads').update({ wa_last_inbound_at: now, setter_followups: 0, ...reopen, updated_at: new Date().toISOString() }).eq('id', lead.id);
   lead.wa_last_inbound_at = now;
+  if (reopen.status) lead.status = reopen.status;
   return { lead, isNew, created };
 }
 
@@ -223,35 +230,62 @@ export const NUDGE_AFTER_H = 4;
  * Qué le toca a un lead que no contesta:
  *  - nada si ya tiene llamada reservada (no se le insiste);
  *  - «ai»: ya ha hablado con nosotros y la ventana de 24 h sigue abierta → Tomás le escribe un mensaje propio (gratis);
- *  - «template»: le toca recordatorio por días (1, 3 y 7) con la plantilla de seguimiento.
+ *  - «template»: no hubo conversación abierta y ha pasado un día → plantilla de seguimiento (una sola vez);
+ *  - «discard»: ya se le escribió para seguir y lleva DISCARD_AFTER_DAYS días sin contestar → descartado.
  */
 export function nextNudge(
-  lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; call_at?: string | null },
+  lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; call_at?: string | null; status?: string | null },
   now = Date.now(),
-): 'ai' | 'template' | null {
+): 'ai' | 'template' | 'discard' | null {
   if (lead.call_at) return null;
   if (!lead.last_contact_at) return null;
   const lastOut = new Date(lead.last_contact_at).getTime();
   const lastIn = lead.wa_last_inbound_at ? new Date(lead.wa_last_inbound_at).getTime() : 0;
   if (lastIn > lastOut) return null; // ya contestó: le toca a Tomás, no un recordatorio
   if (lastIn && (lead.setter_followups || 0) === 0 && now - lastIn < 23 * 3600000 && now - lastOut >= NUDGE_AFTER_H * 3600000) return 'ai';
-  return followupDue(lead, now) ? 'template' : null;
+  if (followupDue(lead, now)) return 'template';
+  // Ya se le escribió para seguir y no ha contestado: se descarta (salvo si él mismo lo dejó para más adelante)
+  if ((lead.setter_followups || 0) >= FOLLOWUP_DAYS.length && lead.status !== 'followup' && now - lastOut >= DISCARD_AFTER_DAYS * 86400000 - 3600000) return 'discard';
+  return null;
 }
 
 const NUDGE_PROMPT =
   '[Contexto interno, no es un mensaje de la persona] La persona no ha contestado a tu último mensaje desde hace unas horas y aún no ha reservado la llamada. Escríbele un único mensaje corto y natural para retomar la conversación donde se quedó (sin repetir lo que ya le dijiste y sin presionar). Si ya le habías propuesto la llamada, pregúntale de forma sencilla si le encaja alguna hora o prefiere otro día (mira ver_huecos si hace falta); si aún no tocaba, sigue la conversación con una pregunta. Si no tiene sentido escribirle (se despidió, dijo que no le interesa o que lo pensaría con calma), responde [SIN_RESPUESTA].';
 
-/** Recordatorios del día (los lanza la tarea diaria). Devuelve cuántos se han enviado. */
+/** Hora local de la persona (0-23), para no escribirle de madrugada. */
+export function localHour(tz: string, now = Date.now()): number {
+  const h = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now));
+  return Number(h) % 24;
+}
+export const QUIET_HOURS = { from: 21, to: 9 };
+export const isQuietHour = (tz: string, now = Date.now()) => {
+  const h = localHour(tz, now);
+  return h >= QUIET_HOURS.from || h < QUIET_HOURS.to;
+};
+
+/** Seguimientos (los lanzan la tarea de cada hora y la diaria). Devuelve cuántos mensajes se han enviado. */
 export async function runFollowups(supabase: SupabaseClient, ownerId: string, siteOrigin = ''): Promise<number> {
   const template = process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim();
   if (!setterEnabled()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').in('status', ['new', 'contacted', 'followup']);
   let sent = 0;
+  const discarded: string[] = [];
   for (const lead of data || []) {
     const kind = nextNudge(lead);
     if (!kind) continue;
+    if (kind === 'discard') {
+      const note = `[${new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' })}] Descartado automáticamente: no contestó al mensaje de seguimiento.`;
+      const { error } = await supabase
+        .from('leads')
+        .update({ status: 'lost', notes: lead.notes ? `${lead.notes}\n${note}` : note, answers: { ...(lead.answers || {}), auto_lost: new Date().toISOString() }, next_action_at: null, updated_at: new Date().toISOString() })
+        .eq('id', lead.id)
+        .eq('status', lead.status);
+      if (!error) discarded.push(String(lead.name || lead.phone || 'Sin nombre'));
+      continue;
+    }
     const to = waRecipient(lead.phone);
     if (!to) continue;
+    if (isQuietHour(leadTimeZone(lead).tz)) continue; // de noche en su país: se le escribe en la siguiente pasada
     if (kind === 'ai') {
       try {
         const past = await history(supabase, lead.id);
@@ -279,13 +313,24 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
     await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: (lead.setter_followups || 0) + 1 }).eq('id', lead.id);
     sent++;
   }
+  if (discarded.length) {
+    const list = discarded.slice(0, 15).map((n) => `• ${n.replace(/[<>&]/g, '')}`).join('\n');
+    await sendTelegram(
+      `🗂️ <b>${discarded.length} ${discarded.length === 1 ? 'lead descartado' : 'leads descartados'}</b> por no contestar al seguimiento\n${list}${discarded.length > 15 ? `\n…y ${discarded.length - 15} más` : ''}\nSi alguno vuelve a escribir, se reabre solo.`,
+      siteOrigin ? { label: 'Ver leads', url: `${siteOrigin.replace(/\/$/, '')}/portal/leads?vista=todos` } : undefined,
+    ).catch(() => false);
+  }
   return sent;
 }
 
-/* ── Recordatorio de la llamada (plantilla de Utilidad WHATSAPP_TEMPLATE_REMINDER) ── */
+/* ── Recordatorio de la llamada ── */
 
-/** Se manda en la tarea de la mañana para las llamadas de las próximas 2 a 30 horas, una vez por llamada. */
-export const REMINDER_WINDOW_H = { from: 2, to: 30 };
+/**
+ * Un aviso por llamada, entre 3 h y 45 min antes (la tarea pasa cada hora). Si la conversación de WhatsApp
+ * sigue abierta (24 h) va como mensaje normal con el enlace de Meet; si no, con la plantilla de Utilidad
+ * WHATSAPP_TEMPLATE_REMINDER. Si no se puede de ninguna forma, se avisa al equipo para que lo haga a mano.
+ */
+export const REMINDER_WINDOW_H = { from: 0.75, to: 3 };
 
 export function reminderDue(
   lead: { status?: string | null; call_at?: string | null; answers?: any },
@@ -305,9 +350,21 @@ export function reminderParams(lead: { name: string; phone: string | null; answe
   return [firstName(lead.name) || 'qué tal', formatDateIn(lead.call_at, tz).toLowerCase().replace(',', ''), `${formatTimeIn(lead.call_at, tz)} (${place})`];
 }
 
+/** Recordatorio en texto libre (dentro de la ventana de 24 h), con el enlace de Meet si lo hay. */
+export function reminderText(lead: { name: string; phone: string | null; answers: any; call_at: string }, now = Date.now()): string {
+  const [name, day, time] = reminderParams(lead);
+  const { tz } = leadTimeZone(lead);
+  const today = formatDateIn(new Date(now), tz).toLowerCase().replace(',', '') === day;
+  const when = today ? `hoy a las ${time}` : `el ${day} a las ${time}`;
+  const meet = lead.answers?.meet?.url;
+  return meet
+    ? `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Es por videollamada, entra desde aquí: ${meet}`
+    : `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Te llamamos a este número.`;
+}
+
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
+  if (!whatsappConfigured()) return 0;
   const template = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
-  if (!whatsappConfigured() || !template) return 0;
   const { data } = await supabase
     .from('leads')
     .select(LEAD_FIELDS)
@@ -318,17 +375,35 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
   let sent = 0;
   for (const lead of (data || []).filter((l: any) => reminderDue(l, now))) {
     const to = waRecipient(lead.phone);
-    const res = to ? await sendTemplate(to, template, reminderParams(lead)) : { ok: false, error: 'teléfono sin prefijo de país' };
+    const open = withinServiceWindow(lead.wa_last_inbound_at);
+    const text = reminderText(lead, now);
+    const res = !to
+      ? { ok: false, error: 'teléfono sin prefijo de país' }
+      : open
+        ? await sendText(to, text)
+        : template
+          ? await sendTemplate(to, template, reminderParams(lead))
+          : { ok: false, error: 'la conversación de WhatsApp está cerrada (más de 24 h) y no hay plantilla de recordatorio configurada (WHATSAPP_TEMPLATE_REMINDER)' };
+    // Se marca como hecho pase lo que pase: así no se repite cada hora
+    await supabase.from('leads').update({ answers: { ...(lead.answers || {}), call_reminder: new Date(lead.call_at).toISOString() }, updated_at: new Date().toISOString() }).eq('id', lead.id);
     if (!res.ok) {
+      const meet = lead.answers?.meet?.url ? `\n🎥 ${String(lead.answers.meet.url).replace(/[<>&]/g, '')}` : '';
       await sendTelegram(
-        `⚠️ <b>No se ha podido mandar el recordatorio de llamada</b>\n👤 ${String(lead.name).replace(/[<>&]/g, '')}${lead.phone ? ` · ${String(lead.phone).replace(/[<>&]/g, '')}` : ''}\n📝 ${String(res.error || 'error').replace(/[<>&]/g, '').slice(0, 300)}\nAvísale tú antes de la llamada.`,
+        `⚠️ <b>No se ha podido mandar el recordatorio de llamada</b>\n👤 ${String(lead.name).replace(/[<>&]/g, '')}${lead.phone ? ` · ${String(lead.phone).replace(/[<>&]/g, '')}` : ''}\n🗓 ${reminderParams(lead).slice(1).join(' a las ')}${meet}\n📝 ${String(res.error || 'error').replace(/[<>&]/g, '').slice(0, 300)}\nAvísale tú antes de la llamada.`,
         { label: 'Abrir en el panel', url: `${siteOrigin.replace(/\/$/, '')}/portal/calls?open=${lead.id}` },
       ).catch(() => false);
       continue;
     }
     const [, day, time] = reminderParams(lead);
-    await saveMessage(supabase, { owner_id: ownerId, lead_id: lead.id, direction: 'out', author: 'system', body: `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`, wa_message_id: (res as any).id, status: 'sent' });
-    await supabase.from('leads').update({ answers: { ...(lead.answers || {}), call_reminder: new Date(lead.call_at).toISOString() }, updated_at: new Date().toISOString() }).eq('id', lead.id);
+    await saveMessage(supabase, {
+      owner_id: ownerId,
+      lead_id: lead.id,
+      direction: 'out',
+      author: open ? 'ai' : 'system',
+      body: open ? text : `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`,
+      wa_message_id: (res as any).id,
+      status: 'sent',
+    });
     sent++;
   }
   return sent;

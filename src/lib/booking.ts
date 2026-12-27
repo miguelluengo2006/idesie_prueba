@@ -204,7 +204,7 @@ function icsStamp(d: Date): string {
 const icsEscape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 /** Minimal iCalendar file so people can add the call to their calendar. */
-export function buildIcs(opts: { uid: string; start: Date; title: string; description?: string }): string {
+export function buildIcs(opts: { uid: string; start: Date; title: string; description?: string; location?: string }): string {
   const end = new Date(opts.start.getTime() + CALL_DURATION_MIN * 60000);
   return [
     'BEGIN:VCALENDAR',
@@ -219,6 +219,8 @@ export function buildIcs(opts: { uid: string; start: Date; title: string; descri
     `DTEND:${icsStamp(end)}`,
     `SUMMARY:${icsEscape(opts.title)}`,
     opts.description ? `DESCRIPTION:${icsEscape(opts.description)}` : '',
+    opts.location ? `LOCATION:${icsEscape(opts.location)}` : '',
+    opts.location && /^https:\/\//.test(opts.location) ? `URL:${opts.location}` : '',
     'END:VEVENT',
     'END:VCALENDAR',
   ]

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarX, Check, Mail, Phone, PhoneCall, X } from 'lucide-react';
+import { CalendarX, Check, Mail, Phone, PhoneCall, X, Video } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { usePortalRoleContext } from '@/app/portal/context';
 import { isPendingCall, useLeadsContext, upcomingCalls } from '@/app/portal/leads/context';
@@ -11,6 +11,7 @@ import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import { leadWaContext, statusMeta } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
 import AvailabilityEditor from '@/components/portal/AvailabilityEditor';
+import GoogleMeetCard from '@/components/portal/GoogleMeetCard';
 import { EmptyState, Page, Skeleton, untilLabel } from '@/components/portal/ui';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { cn } from '@/lib/utils';
@@ -239,6 +240,11 @@ export default function CallsPage() {
                                 <Phone className="w-4 h-4" />
                               </a>
                               <WhatsAppMenu phone={l.phone} name={l.name} status={l.status} context={leadWaContext(l)} className="!w-10 !h-10 !rounded-xl border border-white/12" />
+                              {l.answers?.meet?.url && (
+                                <a href={l.answers.meet.url} target="_blank" rel="noreferrer" aria-label="Abrir Google Meet" title="Abrir Google Meet" className="w-10 h-10 rounded-xl border border-white/12 flex items-center justify-center text-[var(--signal)] hover:border-[var(--portal-line-strong)]">
+                                  <Video className="w-4 h-4" />
+                                </a>
+                              )}
                             </div>
                           )}
                           {actionable && (
@@ -271,6 +277,7 @@ export default function CallsPage() {
         ))
       )}
 
+      {session?.access_token && <GoogleMeetCard token={session.access_token} />}
       {session?.access_token && <AvailabilityEditor token={session.access_token} canEdit />}
 
       <LeadDetailModal lead={selected} onClose={closeModal} accessToken={session?.access_token} onChange={refetch} allLeads={leads} onOpenLead={setSelectedId} />

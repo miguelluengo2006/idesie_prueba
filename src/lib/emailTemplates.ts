@@ -456,6 +456,8 @@ export interface CallBookedData {
   /** «booked» primera reserva, «moved» cambio de hora, «cancelled» cancelada */
   mode: 'booked' | 'moved' | 'cancelled';
   brand?: string;
+  /** Enlace de Google Meet, si la llamada es por videollamada */
+  meetUrl?: string | null;
 }
 
 /** Confirmación a quien reserva (o cambia o cancela) la llamada, con la hora de su país y la de Madrid. */
@@ -479,7 +481,7 @@ export function callBookedEmail(d: CallBookedData): RenderedEmail {
   const intro =
     d.mode === 'cancelled'
       ? 'Hemos cancelado tu llamada con admisiones. Si quieres, puedes reservar otra cuando te venga bien.'
-      : `Te llamará una persona de admisiones${d.interest ? ` para hablar del <strong style="color:${C.ink};">${esc(d.interest)}</strong>` : ''}: unos 30 minutos para conocer tu perfil y resolver tus dudas, sin compromiso.`;
+      : `${d.meetUrl ? 'Hablarás por videollamada con una persona de admisiones' : 'Te llamará una persona de admisiones'}${d.interest ? ` para hablar del <strong style="color:${C.ink};">${esc(d.interest)}</strong>` : ''}: unos 30 minutos para conocer tu perfil y resolver tus dudas, sin compromiso.`;
 
   const html = customerShell(
     brand,
@@ -491,7 +493,8 @@ export function callBookedEmail(d: CallBookedData): RenderedEmail {
           : `<div style="margin:22px 0;background:${C.soft};border:1px solid ${C.line};border-radius:14px;padding:18px 20px;">
         <div style="font:700 12px/1 ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${C.muted};">Cuándo</div>
         <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">${esc(day)} · ${esc(time)}</div>
-        <p style="margin:6px 0 0;font:400 14px/1.5 ${FONT};color:${C.muted};">${esc(where)}${madrid ? ` · ${esc(madrid)}` : ''} · 30 minutos. Te llamamos al teléfono que nos diste.</p>
+        <p style="margin:6px 0 0;font:400 14px/1.5 ${FONT};color:${C.muted};">${esc(where)}${madrid ? ` · ${esc(madrid)}` : ''} · 30 minutos.${d.meetUrl ? '' : ' Te llamamos al teléfono que nos diste.'}</p>
+        ${d.meetUrl ? `<p style="margin:10px 0 0;font:400 14px/1.5 ${FONT};color:${C.muted};">Entra a la hora desde este enlace de Google Meet: <a href="${esc(d.meetUrl)}" style="color:${C.ink};font-weight:700;">${esc(d.meetUrl.replace(/^https:\/\//, ''))}</a></p>` : ''}
       </div>`
       }
       <div style="margin:22px 0 8px;">${button(d.manageUrl, d.mode === 'cancelled' ? 'Reservar otra llamada' : 'Cambiar o cancelar', d.mode === 'cancelled')}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
@@ -502,7 +505,7 @@ export function callBookedEmail(d: CallBookedData): RenderedEmail {
   const text = [
     `${hello} ${intro.replace(/<[^>]+>/g, '')}`,
     '',
-    ...(d.mode === 'cancelled' ? [] : [`Cuándo: ${day} a las ${time} (${where})${madrid ? ` · ${madrid}` : ''} · 30 minutos.`, '']),
+    ...(d.mode === 'cancelled' ? [] : [`Cuándo: ${day} a las ${time} (${where})${madrid ? ` · ${madrid}` : ''} · 30 minutos.`, ...(d.meetUrl ? [`Google Meet: ${d.meetUrl}`] : []), '']),
     `${d.mode === 'cancelled' ? 'Reservar otra llamada' : 'Cambiar o cancelar'}: ${d.manageUrl}`,
     `WhatsApp: ${d.whatsappUrl}`,
   ].join('\n');

@@ -1,0 +1,37 @@
+import crypto from 'crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { runCallReminders, runFollowups } from '@/lib/setter/engine';
+
+/**
+ * Tarea de cada hora: recordatorios de llamada (unas horas antes) y seguimientos de Tomás.
+ * La lanza la propia base de datos (pg_cron + pg_net) con un token aleatorio guardado en su Vault;
+ * aquí solo se guarda su huella (tabla cron_tokens), así que el token no está en ningún otro sitio.
+ * También vale la cabecera de Vercel «Authorization: Bearer CRON_SECRET».
+ */
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+async function authorized(req: NextRequest): Promise<boolean> {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.get('authorization') === `Bearer ${secret}`) return true;
+  const token = req.headers.get('x-cron-token') || '';
+  if (token.length < 32 || token.length > 200) return false;
+  const { data } = await supabaseAdmin.from('cron_tokens').select('token_hash').eq('name', 'tick').maybeSingle();
+  if (!data?.token_hash) return false;
+  const got = crypto.createHash('sha256').update(token).digest('hex');
+  return got.length === data.token_hash.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(data.token_hash));
+}
+
+async function run(req: NextRequest) {
+  if (!(await authorized(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const { data: owner } = await supabaseAdmin.from('profiles').select('id').order('created_at', { ascending: true }).limit(1).maybeSingle();
+  if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
+  const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+  const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
+  const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: followups', e), 0));
+  return NextResponse.json({ reminders, followups });
+}
+
+export const POST = run;
+export const GET = run;
