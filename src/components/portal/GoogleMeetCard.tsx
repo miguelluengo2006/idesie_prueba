@@ -55,8 +55,8 @@ export default function GoogleMeetCard({ token }: { token: string }) {
               {!s
                 ? 'Comprobando…'
                 : s.connection
-                  ? `Conectado con ${s.connection.email}. Cada llamada reservada crea su evento en ese Calendar con enlace de Meet, y el enlace le llega a la persona, a Tomás y al Telegram.`
-                  : 'Conecta la cuenta de Google de admisiones y cada llamada reservada (web o Tomás) tendrá su enlace de Meet.'}
+                  ? `Conectado con ${s.connection.email}. Cada llamada reservada crea su evento en ese Calendar con enlace de Meet, y el enlace le llega a la persona y al Telegram.`
+                  : 'Conecta la cuenta de Google de admisiones y cada llamada reservada tendrá su enlace de Meet.'}
             </p>
             {s?.connection?.lastError && <p className="text-xs text-[#dc4b34] mt-1">Último error con Google: {s.connection.lastError}</p>}
             {s && !s.configured && <p className="text-xs text-white/45 mt-1">Falta la configuración de Google en Vercel (GOOGLE_OAUTH_CLIENT_ID y GOOGLE_OAUTH_CLIENT_SECRET).</p>}

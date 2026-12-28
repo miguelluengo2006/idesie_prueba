@@ -8,6 +8,8 @@ import { leadAlertText, sendTelegram } from '@/lib/telegram';
 import { leadAckEmail, leadEmail } from '@/lib/emailTemplates';
 import { VAT_LABEL, WELCOME_PACK, welcomeSpots } from '@/lib/packs';
 import { sanitizeAnswers } from '@/lib/booking';
+import { programFromInterest, quizSummary, sanitizeQuiz, type Quiz } from '@/lib/enroll';
+import { TOMAS_CHATS } from '@/lib/conversation';
 import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
 import { phoneKey } from '@/lib/leadActions';
@@ -130,6 +132,7 @@ export async function POST(req: NextRequest) {
     // El programa va como `needs` (el panel y el email ya lo muestran como «Necesita») y el origen, en el mensaje.
     // La landing de anuncios también lo manda (Máster BIM presencial u online), junto a la atribución del anuncio.
     let landingNeeds: string[] | null = null;
+    let quiz: Quiz = {};
     if (kind === 'proposal') {
       const interest = sanitizeString(body.interest || '', 120);
       const page = typeof body.page === 'string' && /^\/[\w\-/]{0,119}$/.test(body.page) ? body.page : '';
@@ -138,6 +141,11 @@ export async function POST(req: NextRequest) {
         if (page) message = `${message}\n\nOrigen: ${page}`;
       } else if (interest && !body.pack) {
         landingNeeds = [interest];
+        // Preguntas del formulario por pasos: van en el mensaje (CRM, email y Telegram) y guardadas aparte
+        const program = programFromInterest(interest);
+        quiz = sanitizeQuiz(program, body.quiz);
+        const summary = quizSummary(program, quiz);
+        if (summary) message = `${message}\n${summary}`;
         if (page) message = `${message}\n\nOrigen: ${page}`;
       }
     }
@@ -164,7 +172,8 @@ export async function POST(req: NextRequest) {
           answers ??
           (source === 'landing' && (utm || pack || landingNeeds)
             ? {
-                ...(landingNeeds ? { needs: landingNeeds, budget: '', timeline: '' } : {}),
+                ...(landingNeeds ? { needs: landingNeeds, budget: '', timeline: quiz.timeline || '' } : {}),
+                ...(Object.keys(quiz).length ? { quiz } : {}),
                 ...(pack ? { pack } : {}),
                 ...(utm ? { utm } : {}),
               }
@@ -206,10 +215,10 @@ export async function POST(req: NextRequest) {
           notes: duplicateOf.notes ? `${duplicateOf.notes}\n${line}` : line,
           next_action_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-          // Se conserva la atribución del primer anuncio; si no tenía, se guarda la de ahora
           // Se conserva la atribución de la primera vez; si no tenía, se guarda la de ahora
-          ...((utm && !prevAnswers.utm) || (origin && !prevAnswers.origin)
-            ? { answers: { ...prevAnswers, ...(utm && !prevAnswers.utm ? { utm } : {}), ...(origin && !prevAnswers.origin ? { origin } : {}) } }
+          // Las respuestas del formulario sí se actualizan: valen las últimas
+          ...((utm && !prevAnswers.utm) || (origin && !prevAnswers.origin) || Object.keys(quiz).length
+            ? { answers: { ...prevAnswers, ...(Object.keys(quiz).length ? { needs: landingNeeds, quiz, ...(quiz.timeline ? { timeline: quiz.timeline } : {}) } : {}), ...(utm && !prevAnswers.utm ? { utm } : {}), ...(origin && !prevAnswers.origin ? { origin } : {}) } }
             : {}),
         })
         .eq('id', duplicateOf.id);
@@ -313,6 +322,7 @@ export async function POST(req: NextRequest) {
             interest,
             bookingUrl: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)),
             whatsappUrl: `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`,
+            ...(programFromInterest(interest) === 'online' ? { shopUrl: `${siteOrigin}/tienda/master-bim-online` } : {}),
             brand: owner.business_name || undefined,
           });
           const admissionsReplyTo = process.env.LEAD_REPLY_TO?.trim() || CONTACT.email;
@@ -325,9 +335,10 @@ export async function POST(req: NextRequest) {
       console.warn('Contact form: no email configured (RESEND_API_KEY) — lead saved, no email sent.');
     }
 
+    // Con Tomás sin conversar no se escribe al momento: la persona está eligiendo hora. Si no reserva, le avisa la tarea de cada hora.
     // Setter con IA: primer WhatsApp en cuanto entra un lead nuevo con teléfono (si está configurado; si no, no hace nada)
     // Si viene de reservar la llamada en la web, no se le escribe: si al final no la reserva, le escribe la tarea de la mañana.
-    if (lead?.id && !duplicateOf && phone && setterEnabled() && !bookingFollows) {
+    if (TOMAS_CHATS && lead?.id && !duplicateOf && phone && setterEnabled() && !bookingFollows) {
       const newLeadId = lead.id;
       try {
         after(async () => {

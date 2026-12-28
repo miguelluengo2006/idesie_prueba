@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { parseInbound, validSignature } from '@/lib/whatsappCloud';
 import { agencyOwner } from '@/lib/bookingServer';
 import { recordInbound, replyIfAi, noteNoReply } from '@/lib/setter/engine';
+import { TOMAS_CHATS } from '@/lib/conversation';
 import { notifyInbound, notifyNewWhatsappLead } from '@/lib/setter/teamRelay';
 
 /**
@@ -48,14 +49,15 @@ export async function POST(req: NextRequest) {
   for (const m of messages) {
     const r = await recordInbound(supabaseAdmin, owner.id, m);
     if (!r) continue;
-    if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: r.lead.setter_mode === 'ai' });
+    if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: TOMAS_CHATS && r.lead.setter_mode === 'ai' });
     // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Tomás
-    if (r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
+    if (!TOMAS_CHATS || r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
     else toAnswer.push({ leadId: r.lead.id, waId: m.waId });
   }
   after(async () => {
     for (const n of newLeads) await notifyNewWhatsappLead(siteOrigin, n.lead, n.body, n.ai).catch(() => false);
     for (const t of toTeam) await notifyInbound(siteOrigin, t.lead, t.body).catch(() => false);
+    if (!toAnswer.length) return;
     await new Promise((res) => setTimeout(res, 6000));
     for (const t of toAnswer) {
       try {

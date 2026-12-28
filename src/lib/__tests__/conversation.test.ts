@@ -8,7 +8,7 @@ const msg = (direction: 'in' | 'out', author: any, at = '2026-12-19T11:00:00Z') 
 
 describe('conversationState', () => {
   it('lead nuevo de Tomás sin mensajes: espera a Tomás', () => {
-    expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe(TOMAS_STARTS ? 'awaiting_tomas' : 'none'); // si Tomás no empieza, le toca al equipo
+    expect(conversationState({ ...base, setter_mode: 'ai' }, now, true)).toBe(TOMAS_STARTS ? 'awaiting_tomas' : 'none'); // si Tomás no empieza, le toca al equipo
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, false)).toBe(false);
   });
@@ -23,7 +23,13 @@ describe('conversationState', () => {
   });
   it('equipo al día y Tomás', () => {
     expect(conversationState({ ...base, status: 'contacted', setter_mode: 'human', wa_count: 3, wa_last: msg('out', 'human') as any }, now)).toBe('team');
-    expect(conversationState({ ...base, status: 'contacted', setter_mode: 'ai', wa_count: 3, wa_last: msg('out', 'ai') as any }, now)).toBe('tomas');
+    expect(conversationState({ ...base, status: 'contacted', setter_mode: 'ai', wa_count: 3, wa_last: msg('out', 'ai') as any }, now, true)).toBe('tomas');
+  });
+  it('si Tomás no conversa, todo lo que escribe la gente le toca al equipo', () => {
+    const ai = { ...base, status: 'contacted', setter_mode: 'ai' as const, wa_count: 3 };
+    expect(conversationState({ ...ai, wa_last: msg('in', 'lead') as any }, now, false)).toBe('needs_team');
+    expect(conversationState({ ...ai, wa_last: msg('out', 'system') as any }, now, false)).toBe('team');
+    expect(conversationState({ ...base, setter_mode: 'ai' }, now, false)).toBe('none');
   });
   it('un descartado que escribe no cuenta como «te necesita»', () => {
     expect(conversationState({ ...base, status: 'lost', setter_mode: 'human', wa_count: 1, wa_last: msg('in', 'lead') as any }, now)).toBe('team');

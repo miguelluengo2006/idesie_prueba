@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { TOMAS_CHATS } from '@/lib/conversation';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendTelegram } from '@/lib/telegram';
 import { sendHumanMessage } from '@/lib/setter/engine';
@@ -41,6 +42,10 @@ export async function POST(req: NextRequest) {
   }
 
   const who = String(msg.from?.first_name || 'el equipo').slice(0, 40);
+  if (command.kind === 'ai' && !TOMAS_CHATS) {
+    await sendTelegram('Tomás ya no conversa: contéstale tú respondiendo al aviso.', undefined, msg.message_id, 'team');
+    return NextResponse.json({ ok: true });
+  }
   if (command.kind === 'ai' || command.kind === 'off') {
     const mode = command.kind;
     const { data: lead } = await supabaseAdmin.from('leads').select('id, notes').eq('id', leadId).maybeSingle();

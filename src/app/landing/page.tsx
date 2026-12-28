@@ -90,7 +90,7 @@ const FAQS = [
   {
     topic: 'Admisión',
     q: '¿Qué pasa después de inscribirme?',
-    a: 'Admisiones revisa tu inscripción y te contacta por WhatsApp o por teléfono. Habláis de tu perfil, resolvemos tus dudas y, si encajas, te explicamos cómo reservar tu plaza en la próxima convocatoria.',
+    a: 'En el presencial eliges día y hora para una llamada de 30 minutos con admisiones: vemos tu perfil, resolvemos tus dudas y, si encajas, reservas tu plaza. En el online puedes ver el precio y reservar directamente desde la web, o hablar antes con nosotros.',
   },
 ];
 
@@ -104,7 +104,7 @@ const HERO_FACTS = [
 const LATAM_POINTS = [
   { title: 'Te acompañamos con el visado', text: 'Si vienes de fuera de la UE, admisiones te guía con el visado de estudiante: qué papeles hacen falta y cuándo empezar a pedirlos para llegar a tiempo.' },
   { title: 'La empresa la pone IDESIE', text: 'No tienes que buscar trabajo desde tu país: te asignamos la empresa del sector desde el primer mes, según tu perfil y tus preferencias.' },
-  { title: 'La llamada, a tu hora', text: 'Tras inscribirte, admisiones te llama a una hora que te venga bien desde tu país. Y si prefieres, por WhatsApp.' },
+  { title: 'La llamada, a tu hora', text: 'Al inscribirte eliges el día y la hora de tu llamada con admisiones, en la hora de tu país. Y si tienes una duda, nos escribes por WhatsApp.' },
   { title: 'Sin mudarte, en online', text: 'Si ahora no puedes venir a Madrid, el máster online es 100 % a distancia, con el mismo temario y la misma IA.' },
 ];
 
@@ -261,14 +261,15 @@ export default function LandingPage() {
         <section id="inscripcion" aria-labelledby="ins-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-4">
           <div className="coupon grid lg:grid-cols-[46%_54%] lg:min-h-[36rem]">
             <span className="perforation hidden lg:block" aria-hidden="true" />
-            <div className="p-7 md:p-12 flex flex-col justify-between gap-8">
+            <div className="p-7 md:p-12 flex flex-col justify-between gap-6">
               <h2 id="ins-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)]">
                 Reserva tu plaza
               </h2>
-              <div>
-                <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
+              <p className="lg:hidden -mt-3 text-[17px] leading-relaxed text-white">Menos de un minuto y sin compromiso.</p>
+              <div className="hidden lg:block">
+                <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Menos de un minuto. Lo que viene después depende de la modalidad:</p>
                 <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
-                  {['Admisiones te llama para una conversación de 30 minutos.', 'Hablamos de tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
+                  {['En el presencial, eliges día y hora para hablar 30 minutos con admisiones, sin compromiso.', 'En el online, ves el precio y reservas desde la web, o hablas antes con nosotros.'].map((t) => (
                     <li key={t} className="flex gap-3">
                       <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
                       <span>{t}</span>

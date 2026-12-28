@@ -11,7 +11,7 @@ import TomasLessons from '@/components/portal/TomasLessons';
 import { EmptyState, Skeleton } from '@/components/portal/ui';
 import { leadInterest, statusMeta } from '@/components/portal/leadMeta';
 import { phoneFlag } from '@/lib/leadActions';
-import { STATE_LABEL, conversationState, inboxOrder, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
+import { STATE_LABEL, TOMAS_CHATS, conversationState, inboxOrder, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
 import { formatCallDate, formatCallTime } from '@/lib/booking';
 import { cn } from '@/lib/utils';
 
@@ -19,9 +19,9 @@ type Filter = 'all' | 'needs_team' | 'tomas' | 'team' | 'awaiting_tomas';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 'needs_team', label: 'Te necesitan' },
-  { id: 'tomas', label: 'Tomás' },
+  ...(TOMAS_CHATS ? [{ id: 'tomas' as const, label: 'Tomás' }] : []),
   { id: 'team', label: 'Equipo' },
-  { id: 'awaiting_tomas', label: 'Por escribir' },
+  ...(TOMAS_CHATS ? [{ id: 'awaiting_tomas' as const, label: 'Por escribir' }] : []),
 ];
 
 const TZ = 'Europe/Madrid';
@@ -103,9 +103,10 @@ export default function ConversationsPage() {
           <div className="min-w-0">
             <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold">Conversaciones</h1>
             <p className="text-sm text-white/55 mt-1">
-              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'} · Tomás lleva {counts.tomas}
+              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'}{TOMAS_CHATS && ` · Tomás lleva ${counts.tomas}`}
             </p>
           </div>
+          {TOMAS_CHATS && (
           <button
             type="button"
             onClick={() => setLessonsOpen(true)}
@@ -113,10 +114,11 @@ export default function ConversationsPage() {
           >
             <GraduationCap className="w-4 h-4" aria-hidden="true" /> Lo que aprende
           </button>
+          )}
         </div>
       </header>
 
-      {lessonsOpen && session?.access_token && <TomasLessons token={session.access_token} onClose={() => setLessonsOpen(false)} />}
+      {TOMAS_CHATS && lessonsOpen && session?.access_token && <TomasLessons token={session.access_token} onClose={() => setLessonsOpen(false)} />}
 
       <div className="flex-1 min-h-0 px-0 md:px-8 pb-0 md:pb-6">
         <div className="mx-auto w-full max-w-[1400px] h-full md:rounded-2xl md:border md:border-[var(--portal-line)] bg-[var(--portal-surface)] overflow-hidden flex">
@@ -149,7 +151,7 @@ export default function ConversationsPage() {
             ) : visible.length === 0 ? (
               <div className="p-6 text-center text-sm text-white/55">
                 {rows.length === 0
-                  ? 'Aún no hay conversaciones. Cuando un lead escriba al WhatsApp de admisiones o Tomás le escriba, aparecerá aquí.'
+                  ? 'Aún no hay conversaciones. Cuando un lead escriba al WhatsApp de admisiones, aparecerá aquí.'
                   : filter === 'needs_team'
                     ? 'Nadie espera respuesta del equipo ahora mismo.'
                     : 'Nada coincide con la búsqueda.'}
@@ -194,7 +196,7 @@ export default function ConversationsPage() {
                 <EmptyState
                   icon={<MessagesSquare className="w-6 h-6" />}
                   title="Elige una conversación"
-                  text="Arriba de la lista salen las que Tomás te ha pasado. Lo que escribas aquí sale por WhatsApp desde el número de admisiones."
+                  text="Arriba de la lista salen las que esperan tu respuesta. Lo que escribas aquí sale por WhatsApp desde el número de admisiones."
                 />
               </div>
             )}

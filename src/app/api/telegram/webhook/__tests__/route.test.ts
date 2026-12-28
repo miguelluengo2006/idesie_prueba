@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TOMAS_CHATS } from '@/lib/conversation';
 
 const sendHumanMessage = vi.fn();
 const sendTelegram = vi.fn().mockResolvedValue(true);
@@ -62,8 +63,13 @@ describe('POST /api/telegram/webhook', () => {
     expect(sendTelegram.mock.calls[0][0]).toContain('No se ha enviado: Han pasado más de 24 h');
   });
 
-  it('/ia devuelve la conversación a Tomás', async () => {
+  it('/ia devuelve la conversación a Tomás solo si conversa; si no, lo explica', async () => {
     await POST(req(msg('/ia')));
+    if (!TOMAS_CHATS) {
+      expect(update).not.toHaveBeenCalled();
+      expect(sendTelegram.mock.calls[0][0]).toContain('ya no conversa');
+      return;
+    }
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ setter_mode: 'ai' }));
     expect(sendHumanMessage).not.toHaveBeenCalled();
   });

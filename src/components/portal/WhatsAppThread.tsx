@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Loader2, PauseCircle, Send, UserRound } from 'lucide-react';
+import { TOMAS_CHATS } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 
 interface Msg {
@@ -17,8 +18,8 @@ type Mode = 'ai' | 'human' | 'off';
 
 const AUTHOR: Record<Msg['author'], string> = { lead: '', ai: 'Tomás', human: 'Equipo', system: 'Plantilla' };
 export const MODES: { id: Mode; label: string; hint: string; icon: typeof Bot }[] = [
-  { id: 'ai', label: 'Tomás', hint: 'Tomás contesta solo', icon: Bot },
-  { id: 'human', label: 'Yo', hint: 'Contestas tú; Tomás no escribe', icon: UserRound },
+  ...(TOMAS_CHATS ? [{ id: 'ai' as const, label: 'Tomás', hint: 'Tomás contesta solo', icon: Bot }] : []),
+  { id: 'human', label: TOMAS_CHATS ? 'Yo' : 'Activa', hint: TOMAS_CHATS ? 'Contestas tú; Tomás no escribe' : 'Contesta el equipo', icon: UserRound },
   { id: 'off', label: 'Pausa', hint: 'Nadie escribe a esta persona', icon: PauseCircle },
 ];
 
@@ -76,7 +77,7 @@ export default function WhatsAppThread({
     if (res.ok) {
       const d = await res.json();
       setMessages(d.messages || []);
-      setMode(d.mode || 'ai');
+      setMode(!TOMAS_CHATS && d.mode !== 'off' ? 'human' : d.mode || 'ai');
       setWindowOpen(!!d.windowOpen);
       setSetterOn(!!d.setterOn);
       setCanTemplate(!!d.canTemplate);

@@ -9,7 +9,7 @@ import { useLeadsContext, upcomingCalls, isPendingCall } from '@/app/portal/lead
 import type { Lead } from '@/app/portal/leads/context';
 import { leadChannel, leadOrigin, statusMeta, timeAgo } from '@/components/portal/leadMeta';
 import { dueToday, handoffs } from '@/components/portal/TodayQueue';
-import { conversationState, lastPreview } from '@/lib/conversation';
+import { TOMAS_CHATS, conversationState, lastPreview } from '@/lib/conversation';
 import { PIPELINE, passRate } from '@/lib/admissions';
 import { campaignFunnel, enrolledCount, goalProgress, originBreakdown, tomasStats } from '@/lib/dashboard';
 import { GOAL_END } from '@/lib/dailyReport';
@@ -38,7 +38,7 @@ function feedOf(leads: Lead[]): FeedEvent[] {
     }
     if (l.wa_last?.direction === 'in') {
       const st = conversationState(l);
-      ev.push({ id: `${l.id}-wa`, at: l.wa_last.created_at, icon: <MessageCircle className="w-4 h-4" />, title: st === 'needs_team' ? `${l.name} te espera en WhatsApp` : `${l.name} ha contestado a Tomás`, sub: `«${lastPreview(l)}»`, href: `/portal/conversaciones?lead=${l.id}`, tone: st === 'needs_team' ? 'signal' : undefined });
+      ev.push({ id: `${l.id}-wa`, at: l.wa_last.created_at, icon: <MessageCircle className="w-4 h-4" />, title: st === 'needs_team' ? `${l.name} te espera en WhatsApp` : `${l.name} ha contestado por WhatsApp`, sub: `«${lastPreview(l)}»`, href: `/portal/conversaciones?lead=${l.id}`, tone: st === 'needs_team' ? 'signal' : undefined });
     }
     ev.push(
       l.call_at
@@ -108,7 +108,7 @@ export default function AdminDashboard() {
 
   // Lo que hay que hacer ahora, en orden de urgencia
   const todos: { key: string; n: number; title: string; who: string; href: string; cta: string; hot?: boolean }[] = [
-    { key: 'handoff', n: s.passed.length, title: s.passed.length === 1 ? 'conversación que Tomás te ha pasado' : 'conversaciones que Tomás te ha pasado', who: firstNames(s.passed), href: s.passed[0] ? `/portal/conversaciones?lead=${s.passed[0].id}` : '/portal/conversaciones', cta: 'Responder', hot: true },
+    { key: 'handoff', n: s.passed.length, title: TOMAS_CHATS ? (s.passed.length === 1 ? 'conversación que Tomás te ha pasado' : 'conversaciones que Tomás te ha pasado') : s.passed.length === 1 ? 'persona espera tu respuesta en WhatsApp' : 'personas esperan tu respuesta en WhatsApp', who: firstNames(s.passed), href: s.passed[0] ? `/portal/conversaciones?lead=${s.passed[0].id}` : '/portal/conversaciones', cta: 'Responder', hot: true },
     { key: 'calls', n: s.todayCalls.length, title: s.todayCalls.length === 1 ? 'llamada hoy' : 'llamadas hoy', who: s.todayCalls.map((l) => `${l.name.split(' ')[0]} ${formatCallTime(l.call_at!)}`).join(' · '), href: '/portal/calls', cta: 'Ver agenda' },
     { key: 'due', n: s.due.length, title: s.due.length === 1 ? 'lead que te toca contactar' : 'leads que te toca contactar', who: firstNames(s.due), href: '/portal/leads?vista=hoy', cta: 'Empezar' },
     { key: 'unmarked', n: s.unmarked.length, title: s.unmarked.length === 1 ? 'llamada pasada sin apuntar cómo fue' : 'llamadas pasadas sin apuntar cómo fueron', who: firstNames(s.unmarked), href: '/portal/calls', cta: 'Apuntar' },
@@ -165,7 +165,7 @@ export default function AdminDashboard() {
         <Panel title="Para hacer ahora" delay={60}>
           {todos.length === 0 ? (
             <div className="flex items-center gap-3 rounded-2xl border border-[var(--portal-line)] px-4 py-4 text-sm text-white/65">
-              <CheckCircle2 className="w-5 h-5 text-[var(--signal)] shrink-0" aria-hidden="true" /> Todo al día. Tomás sigue con sus conversaciones.
+              <CheckCircle2 className="w-5 h-5 text-[var(--signal)] shrink-0" aria-hidden="true" /> Todo al día.{TOMAS_CHATS && ' Tomás sigue con sus conversaciones.'}
             </div>
           ) : (
             <ul className="space-y-2">
@@ -194,19 +194,23 @@ export default function AdminDashboard() {
         </Panel>
 
         {/* Tomás */}
-        <Panel title="Tomás por WhatsApp" action={{ label: 'Conversaciones', href: '/portal/conversaciones' }} delay={120}>
+        <Panel title={TOMAS_CHATS ? 'Tomás por WhatsApp' : 'WhatsApp'} action={{ label: 'Conversaciones', href: '/portal/conversaciones' }} delay={120}>
+          {TOMAS_CHATS && (
           <div className="flex items-baseline gap-2">
             <Bot className="w-5 h-5 text-[var(--signal)] self-center" aria-hidden="true" />
             <span className="text-3xl font-semibold tabular-nums leading-none">{s.tomas.talking}</span>
             <span className="text-sm text-white/55">{s.tomas.talking === 1 ? 'conversación abierta' : 'conversaciones abiertas'}</span>
           </div>
+          )}
           <dl className="mt-4 divide-y divide-[var(--portal-line)] text-sm">
+            {TOMAS_CHATS && (
             <div className="flex justify-between gap-3 py-2.5">
               <dt className="text-white/60">Esperan su primer mensaje</dt>
               <dd className="font-semibold tabular-nums">{s.tomas.awaiting}</dd>
             </div>
+            )}
             <div className="flex justify-between gap-3 py-2.5">
-              <dt className="text-white/60">Te ha pasado a ti</dt>
+              <dt className="text-white/60">{TOMAS_CHATS ? 'Te ha pasado a ti' : 'Esperan tu respuesta'}</dt>
               <dd className={cn('font-semibold tabular-nums', s.tomas.handedOff > 0 && 'text-[var(--signal)]')}>{s.tomas.handedOff}</dd>
             </div>
             <div className="flex justify-between gap-3 py-2.5">
@@ -293,7 +297,7 @@ export default function AdminDashboard() {
         {/* Próximas llamadas */}
         <Panel title={`Próximas llamadas${s.weekCalls ? ` · ${s.weekCalls} esta semana` : ''}`} action={{ label: 'Agenda', href: '/portal/calls' }} delay={360}>
           {s.upcoming.length === 0 ? (
-            <p className="text-sm text-white/55">No hay llamadas agendadas. Cuando alguien reserve desde la web o se la cierre Tomás, aparecerá aquí.</p>
+            <p className="text-sm text-white/55">No hay llamadas agendadas. Cuando alguien reserve desde la web, aparecerá aquí.</p>
           ) : (
             <ul className="-mx-2">
               {s.upcoming.slice(0, 5).map((l) => (

@@ -283,6 +283,36 @@ html:has(.lx) {
   outline-offset: 2px;
 }
 
+/* Respuestas de un toque del formulario por pasos */
+.lx .opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.75rem 1.25rem;
+  text-align: left;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  background: var(--field);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease);
+}
+.lx .opt:hover {
+  background: var(--field-focus);
+}
+.lx .opt[aria-pressed='true'] {
+  background: var(--navy);
+}
+.lx .coupon .opt:focus-visible,
+.lx .coupon button:focus-visible,
+.lx .coupon a:focus-visible {
+  outline-color: #fff;
+  outline-offset: -4px;
+}
+
 /* El mismo selector sobre fondo claro (catálogo) */
 .lx .seg-light label {
   background: var(--ground-3);

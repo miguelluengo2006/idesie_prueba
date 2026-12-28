@@ -8,7 +8,7 @@ import type { Cohort } from '@/lib/admissions';
 import type { LeadAction } from '@/lib/leadActions';
 import { daysUntilDiscard, phoneFlag } from '@/lib/leadActions';
 import { leadInterest, leadWaContext, statusMeta } from '@/components/portal/leadMeta';
-import { conversationState, lastPreview } from '@/lib/conversation';
+import { TOMAS_CHATS, conversationState, lastPreview } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 import { MoreMenu } from '@/components/portal/ui';
 
@@ -141,7 +141,9 @@ export default function TodayQueue({
         <div className="rounded-2xl border border-[var(--signal)]/40 bg-[var(--signal)]/[0.06] px-4 py-3">
           <p className="text-xs font-semibold text-[var(--signal)] flex items-center gap-1.5">
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            Tomás te ha pasado {passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}
+            {TOMAS_CHATS
+              ? `Tomás te ha pasado ${passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}`
+              : passed.length === 1 ? '1 persona espera tu respuesta en WhatsApp' : `${passed.length} personas esperan tu respuesta en WhatsApp`}
           </p>
           <ul className="mt-1.5 divide-y divide-white/10">
             {passed.map((lead) => (

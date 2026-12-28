@@ -13,7 +13,8 @@ import { notifyHandoff, notifyTomasFailed } from '@/lib/setter/teamRelay';
 import { leadTimeZone } from '@/lib/setter/slots';
 import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { sendTelegram } from '@/lib/telegram';
-import { TOMAS_STARTS } from '@/lib/conversation';
+import { EXPLORING } from '@/lib/enroll';
+import { TOMAS_CHATS, TOMAS_STARTS } from '@/lib/conversation';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -83,7 +84,8 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
   const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal', interest]);
   if (!res.ok) return { sent: false, reason: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'system', body: `Primer contacto (plantilla «${template}») sobre ${interest}`, wa_message_id: res.id, status: 'sent' });
-  await supabase.from('leads').update({ ...contactUpdate(lead), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
+  // Si Tomás no conversa, este es el único aviso: cuenta ya como seguimiento para que no salga un segundo mensaje
+  await supabase.from('leads').update({ ...contactUpdate(lead), ...(TOMAS_CHATS ? {} : { setter_followups: 1 }), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
   return { sent: true };
 }
 
@@ -132,6 +134,7 @@ const FIRST_REPLY_PROMPT =
 
 /** La IA contesta, salvo que una persona haya tomado la conversación o haya llegado otro mensaje justo después. */
 export async function replyIfAi(supabase: SupabaseClient, leadId: string, triggeredByWaId: string, siteOrigin: string): Promise<{ replied: boolean; reason?: string }> {
+  if (!TOMAS_CHATS) return { replied: false, reason: 'lo lleva una persona' };
   if (!setterEnabled()) return { replied: false, reason: 'setter apagado' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
   if (!lead || lead.setter_mode !== 'ai') return { replied: false, reason: 'lo lleva una persona' };
@@ -223,12 +226,26 @@ export function awaitingFirstContact(
   return !lead.created_at || now - new Date(lead.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
 }
 
+/** Minutos que se le dan para reservar solo antes de avisarle. */
+export const NOTICE_AFTER_MIN = 60;
+
+/**
+ * Con Tomás sin conversar: ¿toca el único aviso a quien dejó sus datos y no ha reservado? No a quien nos ha escrito,
+ * ni a quien dijo que solo está mirando, ni de noche en su país.
+ */
+export function noticeDue(lead: Parameters<typeof awaitingFirstContact>[0] & { phone?: string | null; answers?: any }, now = Date.now()): boolean {
+  if (!awaitingFirstContact(lead, now, TOMAS_STARTS)) return false;
+  if (!lead.created_at || now - new Date(lead.created_at).getTime() < NOTICE_AFTER_MIN * 60000) return false;
+  if (lead.answers?.timeline === EXPLORING) return false;
+  return !isQuietHour(leadTimeZone(lead as any).tz, now);
+}
+
 /** Manda el primer mensaje a todos los que esperan a Tomás (hasta `limit`). Devuelve cuántos se han enviado. */
 export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId: string, limit = 25): Promise<number> {
   if (!TOMAS_STARTS || !setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').eq('status', 'new').order('created_at', { ascending: true });
   let sent = 0;
-  for (const lead of (data || []).filter((l: any) => awaitingFirstContact(l)).slice(0, limit)) {
+  for (const lead of (data || []).filter((l: any) => (TOMAS_CHATS ? awaitingFirstContact(l) : noticeDue(l))).slice(0, limit)) {
     const r = await startConversation(supabase, lead.id).catch(() => ({ sent: false }));
     if (r.sent) sent++;
   }
@@ -285,6 +302,7 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
   for (const lead of data || []) {
     const kind = nextNudge(lead);
     if (!kind) continue;
+    if (!TOMAS_CHATS && kind !== 'discard') continue; // sin conversación no hay segundo mensaje
     if (kind === 'discard') {
       const note = `[${new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' })}] Descartado automáticamente: no contestó al mensaje de seguimiento.`;
       const { error } = await supabase

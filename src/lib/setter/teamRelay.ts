@@ -10,6 +10,7 @@
  * del equipo) y TELEGRAM_WEBHOOK_SECRET (la contraseña que Telegram manda en cada aviso a /api/telegram/webhook).
  */
 import { sendTelegram } from '@/lib/telegram';
+import { TOMAS_CHATS } from '@/lib/conversation';
 
 const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clip = (v: string, n: number) => (v.length > n ? `${v.slice(0, n - 1)}…` : v);
@@ -23,7 +24,7 @@ interface RelayLead {
 
 /** La última línea lleva el id del lead: así, al responder a este mensaje, sabemos a quién va la respuesta. */
 function footer(lead: RelayLead): string {
-  return `\n\n↩️ Responde a este mensaje para contestarle por WhatsApp · /ia para devolvérselo a Tomás\n🆔 <code>${lead.id}</code>`;
+  return `\n\n↩️ Responde a este mensaje para contestarle por WhatsApp${TOMAS_CHATS ? ' · /ia para devolvérselo a Tomás' : ''}\n🆔 <code>${lead.id}</code>`;
 }
 
 export function handoffText(lead: RelayLead, reason: string, lastMessage?: string | null): string {
@@ -45,7 +46,10 @@ export async function notifyHandoff(site: string, lead: RelayLead, reason: strin
 }
 
 export async function notifyInbound(site: string, lead: RelayLead, body: string): Promise<boolean> {
-  return sendTelegram(inboundText(lead, body), crmButton(site), undefined, 'team');
+  if (await sendTelegram(inboundText(lead, body), crmButton(site), undefined, 'team')) return true;
+  // Sin bot de conversaciones, que nadie se quede sin respuesta: va al de avisos, para contestar desde el CRM
+  const text = [`💬 <b>${esc(lead.name)} te ha escrito por WhatsApp</b>${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, esc(clip(body, 1500))].join('\n');
+  return sendTelegram(text, { label: 'Contestar en el CRM', url: `${site.replace(/\/$/, '')}/portal/conversaciones?lead=${lead.id}` });
 }
 
 /** El id del lead que va en el aviso al que se está respondiendo. */

@@ -42,19 +42,25 @@ const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
  */
 export const TOMAS_STARTS: boolean = true;
 
-export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS): boolean {
+/**
+ * ¿Conversa Tomás? Con false solo salen mensajes fijos (un aviso a quien no reservó y el recordatorio de la llamada)
+ * y todo lo que escribe la gente le llega al equipo. Para que vuelva a conversar basta con ponerlo a true.
+ */
+export const TOMAS_CHATS: boolean = false;
+
+export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS && TOMAS_CHATS): boolean {
   if (!starts) return false;
   if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
   if ((l.contact_attempts || 0) > 0 || l.last_contact_at || l.wa_last_inbound_at || (l.wa_count || 0) > 0) return false;
   return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
 }
 
-export function conversationState(l: ConversationLead, now = Date.now()): ConversationState {
+export function conversationState(l: ConversationLead, now = Date.now(), chats = TOMAS_CHATS): ConversationState {
   if (l.setter_mode === 'off') return 'paused';
-  if (awaitingTomas(l, now)) return 'awaiting_tomas';
+  if (awaitingTomas(l, now, TOMAS_STARTS && chats)) return 'awaiting_tomas';
   const has = (l.wa_count || 0) > 0 || !!l.wa_last;
   if (!has) return 'none';
-  if (l.setter_mode === 'ai') return 'tomas';
+  if (chats && l.setter_mode === 'ai') return 'tomas';
   if (l.wa_last?.direction === 'in' && OPEN.includes(l.status)) return 'needs_team';
   return 'team';
 }

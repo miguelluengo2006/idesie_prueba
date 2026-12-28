@@ -402,6 +402,8 @@ export interface LeadAckData {
   bookingUrl: string;
   /** Chat de WhatsApp de admisiones con el mensaje escrito */
   whatsappUrl: string;
+  /** Página del online con el precio y la reserva: si está, ese es el siguiente paso y la llamada es opcional */
+  shopUrl?: string;
   brand?: string;
 }
 
@@ -414,6 +416,10 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
   const first = d.name.trim().split(/\s+/)[0] || '';
   const hello = first ? `Hola ${first},` : 'Hola,';
   const subject = `${first ? `${first}, ` : ''}hemos recibido tu inscripción al ${d.interest}`;
+  const nextTitle = d.shopUrl ? 'Reservar tu plaza desde la web' : 'Una llamada de 30 minutos con admisiones';
+  const nextText = d.shopUrl
+    ? 'En la página del máster ves el precio, qué incluye y cómo se reserva. Si prefieres hablarlo antes, elige día y hora y te llamamos. Sin compromiso.'
+    : 'Hablamos de tu perfil, resolvemos tus dudas (empresa, horarios, título, visado si vienes de fuera) y, si encajas, te explicamos cómo reservar tu plaza. Sin compromiso.';
 
   const html = customerShell(
     brand,
@@ -421,22 +427,23 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
       <p style="margin:12px 0 0;font:400 16px/1.5 ${FONT};color:${C.muted};">${esc(hello)} gracias por tu interés en el <strong style="color:${C.ink};">${esc(d.interest)}</strong>.</p>
       <div style="margin:22px 0;background:${C.soft};border:1px solid ${C.line};border-radius:14px;padding:18px 20px;">
         <div style="font:700 12px/1 ${FONT};letter-spacing:.12em;text-transform:uppercase;color:${C.muted};">Siguiente paso</div>
-        <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">Una llamada de 30 minutos con admisiones</div>
-        <p style="margin:8px 0 0;font:400 15px/1.6 ${FONT};color:${C.ink};">Hablamos de tu perfil, resolvemos tus dudas (empresa, horarios, título, visado si vienes de fuera) y, si encajas, te explicamos cómo reservar tu plaza. Sin compromiso.</p>
+        <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">${esc(nextTitle)}</div>
+        <p style="margin:8px 0 0;font:400 15px/1.6 ${FONT};color:${C.ink};">${esc(nextText)}</p>
       </div>
-      <div style="margin:22px 0 8px;">${button(d.bookingUrl, 'Elegir día y hora', true)}${button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
-      <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Si prefieres no reservar, te escribimos nosotros por WhatsApp o te llamamos en las próximas horas laborables. Puedes responder a este correo con cualquier duda.</p>`,
+      <div style="margin:22px 0 8px;">${d.shopUrl ? button(d.shopUrl, 'Ver precio y reservar', true) : ''}${button(d.bookingUrl, 'Elegir día y hora', !d.shopUrl)}${d.shopUrl ? '' : button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
+      <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Si ya has elegido día y hora, no tienes que hacer nada más. Puedes responder a este correo con cualquier duda.</p>`,
     subject
   );
 
   const text = [
     `${hello} gracias por tu interés en el ${d.interest}.`,
     '',
-    'Siguiente paso: una llamada de 30 minutos con admisiones para hablar de tu perfil y resolver tus dudas, sin compromiso.',
+    `Siguiente paso: ${nextTitle}. ${nextText}`,
+    ...(d.shopUrl ? [`Precio y reserva: ${d.shopUrl}`] : []),
     `Elige día y hora: ${d.bookingUrl}`,
     `O escríbenos por WhatsApp: ${d.whatsappUrl}`,
     '',
-    'Si prefieres no reservar, te escribimos nosotros en las próximas horas laborables.',
+    'Si ya has elegido día y hora, no tienes que hacer nada más.',
   ].join('\n');
 
   return { subject, html, text };
