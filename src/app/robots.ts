@@ -11,7 +11,7 @@ const AI_CRAWLERS = [
 ];
 
 // El panel interno no se menciona aquí a propósito: está oculto y ya responde 404 sin el enlace de acceso.
-const PRIVATE = ['/api/', '/checkout', '/pedido/', '/carrito'];
+const PRIVATE = ['/api/', '/checkout', '/pedido/', '/cuotas/', '/carrito'];
 
 export default function robots(): MetadataRoute.Robots {
   return {

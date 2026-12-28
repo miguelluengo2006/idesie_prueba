@@ -3,6 +3,8 @@ import { flywireSecret, parseFlywireEvent, verifyFlywireDigest } from '@/lib/fly
 import { processFlywireEvent } from '@/lib/shopServer';
 import { processStudentFlywireEvent } from '@/lib/studentsServer';
 import { isPaymentReference } from '@/lib/students';
+import { processInstallmentFlywireEvent } from '@/lib/installmentsServer';
+import { isInstallmentReference } from '@/lib/installments';
 
 // POST /api/webhooks/flywire — avisos de pago de Flywire (firma X-Flywire-Digest sobre el cuerpo sin tocar).
 // Flywire reintenta si no recibe 2xx, así que los duplicados y los pedidos desconocidos también responden 200.
@@ -25,10 +27,14 @@ export async function POST(req: NextRequest) {
   if (!event) return NextResponse.json({ ok: true, outcome: 'ignored' });
 
   try {
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+    // Cuotas del pago a plazos (referencia CUO-…)
+    if (isInstallmentReference(event.reference)) {
+      return NextResponse.json({ ok: true, outcome: await processInstallmentFlywireEvent(event, payload, origin) });
+    }
     // Pagos de matrícula del espacio de alumnos (referencia MAT-…); el resto son pedidos de la tienda
     if (isPaymentReference(event.reference)) {
-      const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
-      return NextResponse.json({ ok: true, outcome: await processStudentFlywireEvent(event, site) });
+      return NextResponse.json({ ok: true, outcome: await processStudentFlywireEvent(event, origin) });
     }
     const outcome = await processFlywireEvent(event, payload);
     return NextResponse.json({ ok: true, outcome });

@@ -29,7 +29,7 @@ import {
   UserRound,
   Users,
   X,
-  type LucideIcon, GraduationCap } from 'lucide-react';
+  type LucideIcon, GraduationCap, CalendarClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import { useAuth } from '@/components/AuthContext';
@@ -83,6 +83,7 @@ const AGENCY_GROUPS: NavGroup[] = [
     label: 'Tienda',
     items: [
       { label: 'Pedidos', href: '/portal/orders', icon: Receipt },
+      { label: 'Cuotas', href: '/portal/cuotas', icon: CalendarClock },
       { label: 'Cupones', href: '/portal/coupons', icon: Tag },
       { label: 'Productos', href: '/portal/products', icon: Package },
     ],

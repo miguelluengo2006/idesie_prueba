@@ -4,10 +4,11 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { runCallReminders, runFollowups, setterEnabled } from '@/lib/setter/engine';
 import { weeklyLearning } from '@/lib/setter/lessons';
 import { sendTelegram } from '@/lib/telegram';
+import { runInstallmentNotices } from '@/lib/installmentsServer';
 import { after } from 'next/server';
 
 /**
- * Tarea de cada hora: recordatorios de llamada (unas horas antes) y seguimientos de Tomás.
+ * Tarea de cada hora: recordatorios de llamada (unas horas antes) seguimientos de Tomás y avisos de cuotas.
  * La lanza la propia base de datos (pg_cron + pg_net) con un token aleatorio guardado en su Vault;
  * aquí solo se guarda su huella (tabla cron_tokens), así que el token no está en ningún otro sitio.
  * También vale la cabecera de Vercel «Authorization: Bearer CRON_SECRET».
@@ -33,6 +34,7 @@ async function run(req: NextRequest) {
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: followups', e), 0));
+  const installments = await runInstallmentNotices(siteOrigin).catch((e) => (console.error('tick: installments', e), { sent: 0, closed: 0 }));
   // Una vez por semana Tomás repasa sus conversaciones y propone qué mejorar; el equipo lo aprueba en el CRM
   if (setterEnabled()) {
     after(async () => {
@@ -42,7 +44,7 @@ async function run(req: NextRequest) {
       }
     });
   }
-  return NextResponse.json({ reminders, followups });
+  return NextResponse.json({ reminders, followups, installments });
 }
 
 export const POST = run;

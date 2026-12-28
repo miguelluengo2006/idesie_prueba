@@ -10,7 +10,7 @@ import { hasConsent, whenConsented } from '@/lib/cookieConsent';
 export const META_PIXEL_ID = (process.env.NEXT_PUBLIC_META_PIXEL_ID || '').trim();
 
 /** Rutas donde nunca se carga (panel de administración y acceso). */
-export const PIXEL_EXCLUDED_PREFIXES = ['/portal', '/auth', '/invite'];
+export const PIXEL_EXCLUDED_PREFIXES = ['/portal', '/auth', '/invite', '/cuotas'];
 
 type Fbq = (...args: unknown[]) => void;
 
