@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SEED_PRODUCTS, applyCoupon, buildQuote, describeCoupon, formatEur, priceLabel, validateCouponInput, type ShopCoupon } from '../shop';
+import { SEED_PRODUCTS, applyCoupon, buildQuote, describeCoupon, formatEur, priceLabel, upfrontCents, validateCouponInput, type ShopCoupon } from '../shop';
 import { buildFlywireUrl, flywireDigest, orderStatusFromFlywire, parseFlywireEvent, verifyFlywireDigest } from '../flywire';
+import { ONLINE_PLAN } from '../installments';
 
 const coupon = (over: Partial<ShopCoupon> = {}): ShopCoupon => ({
   id: 'c1', code: 'PRUEBA10', description: '', discountType: 'percent', discountValue: 10, appliesTo: null,
@@ -17,7 +18,7 @@ describe('catálogo', () => {
     expect(price).toEqual({
       'master-bim-full-time': 15000,
       'master-bim-building-engineering': 15000,
-      'master-bim-online': 2200,
+      'master-bim-online': 2500,
       'executive-master-bim': null,
       'titulo-profesional-cualificam': 262.5,
       'curso-revit-gratis': 0,
@@ -36,7 +37,7 @@ describe('presupuesto', () => {
   it('suma las líneas con el precio real del catálogo', () => {
     const r = q(['master-bim-online', 'titulo-profesional-cualificam']);
     expect(r.ok).toBe(true);
-    expect(r.totalCents).toBe(220000 + 26250);
+    expect(r.totalCents).toBe(250000 + 26250);
   });
   it('ignora repetidos y rechaza vacío, desconocidos y sin precio', () => {
     expect(q(['master-bim-online', 'master-bim-online']).lines).toHaveLength(1);
@@ -53,12 +54,12 @@ describe('presupuesto', () => {
 describe('cupones', () => {
   it('porcentaje', () => {
     const r = q(['master-bim-online'], coupon());
-    expect(r.discountCents).toBe(22000);
-    expect(r.totalCents).toBe(198000);
+    expect(r.discountCents).toBe(25000);
+    expect(r.totalCents).toBe(225000);
     expect(r.coupon?.code).toBe('PRUEBA10');
   });
   it('importe fijo, sin pasar nunca del total', () => {
-    expect(q(['master-bim-online'], coupon({ discountType: 'amount', discountValue: 500 })).totalCents).toBe(170000);
+    expect(q(['master-bim-online'], coupon({ discountType: 'amount', discountValue: 500 })).totalCents).toBe(200000);
     expect(q(['titulo-profesional-cualificam'], coupon({ discountType: 'amount', discountValue: 999 })).totalCents).toBe(0);
   });
   it('precio especial: deja el producto en ese precio y no sube los baratos', () => {
@@ -69,7 +70,7 @@ describe('cupones', () => {
   it('solo descuenta los productos a los que se aplica', () => {
     const c = coupon({ appliesTo: ['master-bim-online'] });
     const r = q(['master-bim-online', 'titulo-profesional-cualificam'], c);
-    expect(r.discountCents).toBe(22000);
+    expect(r.discountCents).toBe(25000);
     expect(q(['titulo-profesional-cualificam'], c).couponError).toMatch(/no se aplica/);
   });
   it('rechaza inactivo, futuro, caducado y agotado, pero el pedido se calcula sin descuento', () => {
@@ -83,7 +84,7 @@ describe('cupones', () => {
     expect(bad(coupon({ maxUses: 5 }), 4)).toMatchObject({ ok: true });
     const r = q(['master-bim-online'], coupon({ active: false }));
     expect(r.ok).toBe(true);
-    expect(r.totalCents).toBe(220000);
+    expect(r.totalCents).toBe(250000);
     expect(r.couponError).toBeTruthy();
   });
   it('un código desconocido da error de cupón, no del pedido', () => {
@@ -153,7 +154,11 @@ describe('reserva de plaza', () => {
     expect(q.lines[0]).toMatchObject({ name: 'Reserva de plaza · Máster BIM Full Time', unitCents: 300000, fullCents: 1500000 });
   });
 
-  it('el máster online (2.200 €) se reserva con 100 €', () => {
+  it('el máster online (2.500 €) se reserva con 100 € y de una vez cuesta 2.250 €', () => {
+    expect(upfrontCents(SEED_PRODUCTS[2])).toBe(ONLINE_PLAN.upfrontEur * 100);
+    expect(upfrontCents(SEED_PRODUCTS[0])).toBeNull();
+    // Las dos formas de pago parten del mismo precio
+    expect(ONLINE_PLAN.initialEur + ONLINE_PLAN.monthlyEur * ONLINE_PLAN.months).toBe(SEED_PRODUCTS[2].priceEur);
     expect(buildQuote(products, ['master-bim-online']).totalCents).toBe(10000);
   });
 

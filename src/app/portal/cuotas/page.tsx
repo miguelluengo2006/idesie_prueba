@@ -24,7 +24,7 @@ const cta = 'portal-cta min-h-11 px-5 rounded-xl text-sm font-semibold inline-fl
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 
 function NewPlan({ from, today, token, onDone, onClose }: { from: Reservation | null; today: string; token?: string; onDone: (msg: string) => void; onClose: () => void }) {
-  const [f, setF] = useState({ firstName: from?.firstName ?? '', lastName: from?.lastName ?? '', email: from?.email ?? '', phone: from?.phone ?? '', initial: String(Math.max(0, ONLINE_PLAN.initialEur - (from?.paidEur ?? 0))), monthly: String(ONLINE_PLAN.monthlyEur), months: ONLINE_PLAN.months, single: '', firstDue: today });
+  const [f, setF] = useState({ firstName: from?.firstName ?? '', lastName: from?.lastName ?? '', email: from?.email ?? '', phone: from?.phone ?? '', initial: String(Math.max(0, ONLINE_PLAN.initialEur - (from?.paidEur ?? 0))), monthly: String(ONLINE_PLAN.monthlyEur), months: ONLINE_PLAN.months, single: String(ONLINE_PLAN.upfrontEur - (from?.paidEur ?? 0)), firstDue: today });
   const [mode, setMode] = useState<'plazos' | 'unico'>('plazos');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ function NewPlan({ from, today, token, onDone, onClose }: { from: Reservation | 
           <button type="button" aria-pressed={split} onClick={() => setMode('plazos')} className="pn-seg-btn">A plazos</button>
           <button type="button" aria-pressed={!split} onClick={() => setMode('unico')} className="pn-seg-btn">De una vez</button>
         </div>
-        {from && from.paidEur > 0 && <p className="text-sm text-white/65">Ya ha pagado {formatEur(toCents(from.paidEur))} de reserva{split ? ', descontados del pago inicial' : ''}.</p>}
+        {from && from.paidEur > 0 && <p className="text-sm text-white/65">Ya ha pagado {formatEur(toCents(from.paidEur))} de reserva{split ? ', descontados del pago inicial' : ', ya descontados'}.</p>}
         <div className={cn('grid gap-4', split ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-2')}>
           {split ? (
             <>

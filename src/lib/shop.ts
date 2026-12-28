@@ -66,7 +66,7 @@ export const SEED_PRODUCTS: ShopProduct[] = [
     kind: 'master',
     category: 'BIM',
     summary: 'Fórmate como BIM Manager desde donde estés, con los mismos mentores y la misma bolsa de empleo que el máster presencial.',
-    priceEur: 2200,
+    priceEur: 2500,
     reservationEur: 100,
     duration: '12 meses',
     modality: '100 % online · flexible',
@@ -147,6 +147,15 @@ export function formatEur(cents: number): string {
 export function reservationLabel(p: Pick<ShopProduct, 'priceEur' | 'reservationEur'>): string | null {
   if (!p.reservationEur || p.priceEur === null || toCents(p.reservationEur) >= toCents(p.priceEur)) return null;
   return formatEur(toCents(p.reservationEur));
+}
+
+/** Descuento por pagar el programa entero de una vez, en %. Solo lo tiene el Máster BIM Online. */
+export const UPFRONT_PERCENT: Record<string, number> = { 'master-bim-online': 10 };
+/** Lo que cuesta de una vez, en céntimos; null si no tiene descuento por ello. */
+export function upfrontCents(p: Pick<ShopProduct, 'slug' | 'priceEur'>): number | null {
+  const pct = UPFRONT_PERCENT[p.slug];
+  if (!pct || !p.priceEur) return null;
+  return Math.round((toCents(p.priceEur) * (100 - pct)) / 100);
 }
 
 export function priceLabel(priceEur: number | null): string {

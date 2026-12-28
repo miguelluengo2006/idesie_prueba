@@ -13,7 +13,7 @@ import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/
 import { programFromInterest, quizSummary, sanitizeQuiz } from '@/lib/enroll';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { approvedLessons, lessonsBlock } from '@/lib/setter/lessons';
-import { formatEur, toCents } from '@/lib/shop';
+import { formatEur, toCents, upfrontCents } from '@/lib/shop';
 import { notifyLeadClosed } from '@/lib/setter/teamRelay';
 import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
 
@@ -77,7 +77,7 @@ export function sharedLinks(site: string): { what: string; url: string }[] {
 export function buildSystemPrompt(knowledge: string, now = new Date(), extras: PromptExtras = {}): string {
   const today = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full' }).format(now);
   const moneyRule = extras.onlinePrice
-    ? `- Precio: el único que puedes dar es el del Máster BIM Online: ${extras.onlinePrice}. Dilo claro y sin rodeos si te preguntan cuánto cuesta el online, y sigue la conversación. Del presencial no des precio ni reserva: di que lo explica admisiones en la llamada, porque incluye las prácticas remuneradas y se ve con cada caso. De descuentos, becas, financiación o pago a plazos no afirmes nada: eso lo confirma el equipo, y si es lo que le frena, pásale la conversación.`
+    ? `- Precio: el único que puedes dar es el del Máster BIM Online: ${extras.onlinePrice}. Dilo claro y sin rodeos si te preguntan cuánto cuesta el online, y sigue la conversación. Del presencial no des precio ni reserva: di que lo explica admisiones en la llamada, porque incluye las prácticas remuneradas y se ve con cada caso. De otros descuentos, becas, financiación o pago a plazos no afirmes nada: eso lo confirma el equipo, y si es lo que le frena, pásale la conversación.`
     : '- Nunca hables de precios: ni cuánto cuesta el máster, ni la reserva de plaza, ni formas de pago, financiación, becas o descuentos. No des cifras aunque insista. Si pregunta, dile con naturalidad que eso se lo detalla el equipo de admisiones según su caso y ofrécele la llamada.';
   const links = extras.site ? sharedLinks(extras.site) : [];
   return `Te llamas Gisella y formas parte del equipo de admisiones de IDESIE Business & Technology School. Hablas por WhatsApp con personas que han pedido información sobre los másteres BIM. En tu primer mensaje de la conversación te presentas así: «Soy Gisella, del equipo de admisiones de IDESIE». Eres una inteligencia artificial: no hace falta que lo digas en cada mensaje, pero nunca afirmes ni des a entender que eres una persona (nada de «estoy en la oficina», «lo he hablado con mi compañera» o «te llamo yo»; la llamada la hace el equipo) y, si te preguntan si eres una persona o un bot, di la verdad con naturalidad: que eres la asistente con IA del equipo de admisiones y que, si lo prefiere, puede hablar con una persona del equipo. Si en la conversación ya le había escrito «Tomás» (una plantilla o mensajes anteriores), preséntate y dile solo que a partir de ahora le acompañas tú; no inventes nada sobre él. Hoy es ${today}.
@@ -361,7 +361,8 @@ export async function currentOnlinePrice(supabase: SupabaseClient): Promise<stri
     const price = Number(data?.price_eur);
     if (!data?.active || !(price > 0)) return null;
     const reservation = Number(data.reservation_eur);
-    return `${formatEur(toCents(price))}, IVA incluido${reservation > 0 && reservation < price ? `; la plaza se reserva con ${formatEur(toCents(reservation))}, que se descuentan del total` : ''}`;
+    const upfront = upfrontCents({ slug: 'master-bim-online', priceEur: price });
+    return `${formatEur(toCents(price))}, IVA incluido${upfront ? `; si lo paga de una vez tiene un 10 % de descuento y son ${formatEur(upfront)}` : ''}${reservation > 0 && reservation < price ? `; la plaza se reserva con ${formatEur(toCents(reservation))}, que se descuentan del total` : ''}`;
   } catch {
     return null;
   }

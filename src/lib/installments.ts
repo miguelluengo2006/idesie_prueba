@@ -3,8 +3,8 @@
  * Las fechas son días naturales de Madrid en formato AAAA-MM-DD.
  */
 export const ONLINE_SLUG = 'master-bim-online';
-/** Plan del Máster BIM Online: pago inicial y cuotas mensuales iguales. */
-export const ONLINE_PLAN = { initialEur: 700, monthlyEur: 150, months: 12 };
+/** Formas de pago del Máster BIM Online (2.500 €): a plazos, o de una vez con el 10 % de descuento. */
+export const ONLINE_PLAN = { initialEur: 700, monthlyEur: 150, months: 12, upfrontEur: 2250 };
 export const MAX_COUNT = 12;
 /** Días desde el vencimiento hasta que toca cerrar el acceso. */
 export const CLOSE_AFTER_DAYS = 10;

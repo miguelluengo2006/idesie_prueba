@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import Tile from '@/components/home/Tile';
 import AddButton from '@/components/shop/AddButton';
-import { priceLabel, reservationLabel, type ShopProduct } from '@/lib/shop';
+import { formatEur, priceLabel, reservationLabel, upfrontCents, type ShopProduct } from '@/lib/shop';
 
 /** Ficha de producto del catálogo: precio con IVA incluido y botón de compra según el caso. */
 export default function ProductCard({ product, delay = 0 }: { product: ShopProduct; delay?: number }) {
@@ -26,6 +26,7 @@ export default function ProductCard({ product, delay = 0 }: { product: ShopProdu
           <span className="font-kinetic font-bold text-3xl tabular-nums">{price}</span>
           {product.priceEur !== null && product.priceEur > 0 && <span className={`text-sm ${dark ? 'text-[#c9d9f0]' : 'text-[#0a1f44]/65'}`}>IVA incluido</span>}
         </p>
+        {upfrontCents(product) !== null && <p className={`mt-1.5 text-sm ${dark ? 'text-[#c9d9f0]' : 'text-[#0a1f44]/75'}`}>{formatEur(upfrontCents(product)!)} si lo pagas de una vez</p>}
         {reserve && <p className={`mt-1.5 text-sm font-semibold ${dark ? 'text-[#9fd8ff]' : 'text-[#0052cc]'}`}>Reserva tu plaza hoy con {reserve}</p>}
         <div className="relative z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           <AddButton product={product} tone="blue" />

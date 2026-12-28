@@ -7,7 +7,7 @@ import Section from '@/components/home/Section';
 import Reveal from '@/components/home/Reveal';
 import AddButton from '@/components/shop/AddButton';
 import { getCatalog } from '@/lib/shopServer';
-import { priceLabel, reservationLabel } from '@/lib/shop';
+import { formatEur, priceLabel, reservationLabel, upfrontCents } from '@/lib/shop';
 import { CONTACT } from '@/lib/bim';
 import JsonLd from '@/components/JsonLd';
 import { OG_IMAGES, breadcrumbJsonLd, courseJsonLd } from '@/lib/seo';
@@ -57,6 +57,7 @@ export default async function Page({ params }: Props) {
           <Reveal delay={0.1} className="rounded-3xl bg-[#fff] text-[#0a1f44] p-7 md:p-8">
             <p className="font-kinetic font-bold text-4xl tabular-nums">{priceLabel(p.priceEur)}</p>
             {p.priceEur !== null && p.priceEur > 0 && <p className="text-sm text-[#0a1f44]/65 mt-1">IVA incluido</p>}
+            {upfrontCents(p) !== null && <p className="mt-3 font-semibold">{formatEur(upfrontCents(p)!)} si lo pagas de una vez</p>}
             {reserve && <p className="mt-3 rounded-xl bg-[#e9f0fc] px-4 py-3 text-sm font-semibold text-[#0a1f44]">Reserva tu plaza hoy con {reserve}. El resto del importe lo acuerdas con admisiones.</p>}
             <div className="mt-6"><AddButton product={p} block /></div>
             <p className="text-sm text-[#0a1f44]/70 mt-4 leading-relaxed">

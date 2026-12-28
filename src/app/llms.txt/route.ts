@@ -1,7 +1,7 @@
 import { CONTACT, PROFILES, TOTAL_MICROS } from '@/lib/bim';
 import { FACTS } from '@/lib/content';
 import { MASTERS } from '@/lib/masters';
-import { SEED_PRODUCTS, priceLabel, reservationLabel } from '@/lib/shop';
+import { SEED_PRODUCTS, formatEur, priceLabel, reservationLabel, upfrontCents } from '@/lib/shop';
 import { SITE_URL, absoluteUrl } from '@/lib/seo';
 
 // Guía para asistentes de IA (llmstxt.org): qué es IDESIE, qué ofrece y dónde está cada cosa. Se genera con los mismos datos que la web.
@@ -27,7 +27,7 @@ export function GET() {
     '## Matrícula online y precios (IVA incluido)',
     ...SEED_PRODUCTS.filter((p) => p.active).map((p) => {
       const reserve = reservationLabel(p);
-      const price = p.priceEur === null ? 'precio a consultar con admisiones' : `${priceLabel(p.priceEur)}${reserve ? ` (se reserva la plaza online con ${reserve})` : ''}`;
+      const price = p.priceEur === null ? 'precio a consultar con admisiones' : `${priceLabel(p.priceEur)}${upfrontCents(p) ? ` (${formatEur(upfrontCents(p)!)} si se paga de una vez)` : ''}${reserve ? ` (se reserva la plaza online con ${reserve})` : ''}`;
       return `- [${p.name}](${absoluteUrl(`/tienda/${p.slug}`)}): ${price}.${p.duration ? ` Duración: ${p.duration}.` : ''}`;
     }),
     `- [Tienda completa](${absoluteUrl('/tienda')})`,
