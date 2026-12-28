@@ -5,9 +5,9 @@ import StudentDashboard from '@/components/students/StudentDashboard';
 import { SITE_URL } from '@/lib/seo';
 import { formatDay, madridDay, nextInstallment, planTotals } from '@/lib/installments';
 import { installmentPayUrl, planByEmail, planUrl } from '@/lib/installmentsServer';
-import { STUDENT_PATH, modalityOf, reqsFor } from '@/lib/students';
+import { STUDENT_PATH, modalityOf } from '@/lib/students';
 import type { PlanInfo } from '@/components/students/StudentExtras';
-import { currentStudent, latestApplicationOf, loadBundle, loadRequirements, loadTransferDetails, openCohorts, upcomingCallOf } from '@/lib/studentsServer';
+import { currentStudent, latestApplicationOf, loadBundle, requirementsOf, loadTransferDetails, openCohorts, upcomingCallOf } from '@/lib/studentsServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export default async function MiSolicitudPage() {
     );
   }
   const site = process.env.NEXT_PUBLIC_SITE_URL || SITE_URL;
-  const [bundle, allReqs, transferDetails, cohorts, plan, call] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id), loadTransferDetails(app.owner_id), openCohorts(app.owner_id), planByEmail(app.owner_id, student.email), upcomingCallOf(app.lead_id, site)]);
+  const [bundle, requirements, transferDetails, cohorts, plan, call] = await Promise.all([loadBundle(app.id), requirementsOf(app), loadTransferDetails(app.owner_id), openCohorts(app.owner_id), planByEmail(app.owner_id, student.email), upcomingCallOf(app.lead_id, site)]);
   if (!bundle) redirect(STUDENT_PATH);
   const online = modalityOf(bundle.app.program) === 'online';
   const today = madridDay();
@@ -51,7 +51,8 @@ export default async function MiSolicitudPage() {
         program={bundle.app.program}
         cohort={bundle.cohort}
         cohorts={online ? [] : cohorts}
-        requirements={reqsFor(allReqs, bundle.app.program)}
+        requirements={requirements}
+        noDocs={app.doc_ids?.length === 0}
         online={online}
         plan={planInfo}
         call={call}

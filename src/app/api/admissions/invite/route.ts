@@ -3,8 +3,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
 import { getClientIp } from '@/lib/security';
 import { linkOrigin } from '@/lib/jobBoardServer';
-import { isUuid, validateApplicationForm } from '@/lib/students';
-import { createApplication, createStudentLoginLink, mailStudent, studentLoginEmail, upsertStudent } from '@/lib/studentsServer';
+import { cleanDocChoices, isUuid, validateApplicationForm } from '@/lib/students';
+import { createApplication, createStudentLoginLink, mailStudent, setDocsForApplication, studentLoginEmail, upsertStudent } from '@/lib/studentsServer';
 
 // POST /api/admissions/invite { leadId? , name, email, phone, cohortId? } → abre el espacio de alumno y le manda el acceso
 export async function POST(req: NextRequest) {
@@ -28,6 +28,9 @@ export async function POST(req: NextRequest) {
   const student = await upsertStudent(auth.ownerId, v.values);
   if (!student.active) return NextResponse.json({ error: 'Este alumno tiene el acceso desactivado.' }, { status: 409 });
   const { app, created } = await createApplication(auth.ownerId, student, { cohortId: v.values.cohortId, source: 'invite', leadId, country: v.values.country, modality: v.values.modality });
+  // Los documentos elegidos para esta persona, antes de mandarle el acceso: lo primero que ve ya es su lista
+  const docs = cleanDocChoices(body?.docs);
+  if (docs && !(await setDocsForApplication(auth.ownerId, app.id, docs))) return NextResponse.json({ error: 'La solicitud está creada, pero no se han guardado los documentos. Revísalos en su ficha.' }, { status: 500 });
   const link = await createStudentLoginLink(student.id, { ip: getClientIp(req.headers), origin: linkOrigin(req) });
   const sent = link ? await mailStudent(student.email, studentLoginEmail(student.name, link, true, app.program)) : false;
   return NextResponse.json({ ok: true, applicationId: app.id, created, emailed: sent });

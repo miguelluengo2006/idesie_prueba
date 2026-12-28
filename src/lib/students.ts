@@ -17,8 +17,30 @@ export const CAMPUS_URL = 'https://aula.idesie.com/';
 export type Modality = 'presencial' | 'online';
 export const modalityOf = (program: string): Modality => (/online/i.test(program) ? 'online' : 'presencial');
 export const programOf = (m: Modality) => (m === 'online' ? ONLINE_PROGRAM : DEFAULT_PROGRAM);
-/** Los documentos que le tocan a esa solicitud: los comunes y los de su modalidad. */
-export const reqsFor = <T extends { modality?: string }>(reqs: T[], program: string): T[] => reqs.filter((r) => !r.modality || r.modality === 'all' || r.modality === modalityOf(program));
+/**
+ * Los documentos que se piden en esa solicitud. Si el equipo los ha elegido para esa persona (doc_ids), exactamente esos
+ * y en ese orden; si no, los de la lista general de su modalidad.
+ */
+export function reqsFor<T extends { id: string; modality?: string; active?: boolean; application_id?: string | null }>(all: T[], app: { program: string; doc_ids?: string[] | null }): T[] {
+  if (app.doc_ids) return app.doc_ids.map((id) => all.find((r) => r.id === id)).filter((r): r is T => !!r).map((r) => ({ ...r, active: true }));
+  return all.filter((r) => r.active !== false && !r.application_id && (!r.modality || r.modality === 'all' || r.modality === modalityOf(app.program)));
+}
+
+/** La lista que manda el CRM: documentos existentes (id) o nuevos (texto), sin repetir. null si no es una lista. */
+export function cleanDocChoices(input: unknown): { id: string | null; label: string }[] | null {
+  if (!Array.isArray(input)) return null;
+  const seen = new Set<string>();
+  const out: { id: string | null; label: string }[] = [];
+  for (const d of input.slice(0, 40)) {
+    const id = isUuid(d?.id) ? d.id : null;
+    const label = String(d?.label ?? '').trim().slice(0, 120);
+    const key = id || label.toLowerCase();
+    if ((!id && label.length < 2) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id, label });
+  }
+  return out;
+}
 export const STORAGE_BUCKET = 'student-docs';
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const ALLOWED_MIME: Record<string, string> = {
@@ -77,6 +99,8 @@ export interface DocRequirement {
   active: boolean;
   /** A quién se le pide: a todos o solo a una modalidad */
   modality?: 'all' | Modality;
+  /** Solo de esa persona (no sale en la lista general) */
+  application_id?: string | null;
 }
 
 export interface StudentDocument {
@@ -143,8 +167,8 @@ export function docsProgress(reqs: DocRequirement[], docs: StudentDocument[]): D
 }
 
 /** Puede enviarla a revisión: está completando o corrigiendo y no le falta nada obligatorio. */
-export function canSubmit(status: ApplicationStatus, progress: DocsProgress): boolean {
-  return (status === 'draft' || status === 'needs_changes') && progress.complete;
+export function canSubmit(status: ApplicationStatus, progress: DocsProgress, noDocs = false): boolean {
+  return (status === 'draft' || status === 'needs_changes') && (progress.complete || noDocs);
 }
 
 /** El alumno puede subir o cambiar documentos mientras la solicitud no esté cerrada. */

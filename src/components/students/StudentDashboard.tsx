@@ -33,6 +33,8 @@ export interface DashboardProps {
   transferDetails: string;
   today: string;
   online: boolean;
+  /** El equipo ha decidido no pedirle documentos */
+  noDocs: boolean;
   plan: PlanInfo | null;
   call: CallInfo | null;
 }
@@ -122,7 +124,7 @@ export default function StudentDashboard(p: DashboardProps) {
   const prog = docsProgress(p.requirements, p.docs);
   const pay = paymentsSummary(p.payments, p.today);
   const editable = canEditDocs(p.status);
-  const ready = canSubmit(p.status, prog);
+  const ready = canSubmit(p.status, prog, p.noDocs);
   const livePayments = p.payments.filter((x) => x.status !== 'cancelled');
 
   async function upload(key: string, file: File, kind: 'doc' | 'receipt', register: (path: string) => Promise<Response>) {
@@ -147,7 +149,7 @@ export default function StudentDashboard(p: DashboardProps) {
   // Qué paso está activo: documentación → revisión → pagos
   const step = p.status === 'accepted' || livePayments.length || p.plan ? 3 : p.status === 'submitted' ? 2 : 1;
   const headline: Record<ApplicationStatus, string> = {
-    draft: prog.required ? ready ? 'Ya tienes todos los documentos' : `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
+    draft: p.noDocs ? 'Tu espacio está listo' : prog.required ? ready ? 'Ya tienes todos los documentos' : `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
     needs_changes: 'Hay documentos que tienes que cambiar',
     submitted: 'Estamos revisando tu solicitud',
     accepted: p.plan?.access === 'open' || (pay.totalCents && pay.paidCents >= pay.totalCents) ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
@@ -155,7 +157,7 @@ export default function StudentDashboard(p: DashboardProps) {
     withdrawn: 'Has retirado tu solicitud',
   };
   const sub: Record<ApplicationStatus, string> = {
-    draft: ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los subas todos, envía la solicitud a revisión.',
+    draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los subas todos, envía la solicitud a revisión.',
     needs_changes: 'Mira las notas en rojo, sube el documento corregido y vuelve a enviarla.',
     submitted: 'Te escribimos en cuanto la revisemos. Si hace falta cambiar algo, lo verás aquí.',
     accepted: p.plan?.access === 'open' ? 'Ya tienes acceso al curso. Aquí ves tus pagos cuando te toquen.' : pay.next || p.plan?.next ? 'Abajo tienes los pagos para reservar tu plaza.' : 'Admisiones te indicará los siguientes pasos.',
@@ -229,7 +231,9 @@ export default function StudentDashboard(p: DashboardProps) {
           )}
         </div>
 
-        {p.requirements.length === 0 ? (
+        {p.noDocs ? (
+          <p className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-6 text-[#0d1522]/70">No tienes que subir nada.</p>
+        ) : p.requirements.length === 0 ? (
           <p className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-6 text-[#0d1522]/70">El equipo de admisiones está preparando la lista de documentos. Te avisaremos por email.</p>
         ) : (
           <ul className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 divide-y divide-[#0a1f44]/[0.07] overflow-hidden">
@@ -280,9 +284,9 @@ export default function StudentDashboard(p: DashboardProps) {
             })}
           </ul>
         )}
-        <p className="text-xs text-[#0d1522]/65">PDF o foto (JPG, PNG, HEIC), hasta 15 MB. Solo el equipo de admisiones puede ver tus documentos.</p>
+        {!p.noDocs && <p className="text-xs text-[#0d1522]/65">PDF o foto (JPG, PNG, HEIC), hasta 15 MB. Solo el equipo de admisiones puede ver tus documentos.</p>}
 
-        {(p.status === 'draft' || p.status === 'needs_changes') && p.requirements.length > 0 && (
+        {(p.status === 'draft' || p.status === 'needs_changes') && (p.requirements.length > 0 || p.noDocs) && (
           <div id="enviar" className="scroll-mt-6 rounded-2xl bg-[#0a1f44] text-[#fff] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="font-semibold">{ready ? 'Todo listo para enviar' : 'Envía la solicitud cuando esté completa'}</p>

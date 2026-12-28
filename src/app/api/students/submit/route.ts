@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { canSubmit, docsProgress, reqsFor } from '@/lib/students';
-import { loadBundle, loadRequirements, notifyTeam, syncLeadFromApplication } from '@/lib/studentsServer';
+import { canSubmit, docsProgress } from '@/lib/students';
+import { loadBundle, notifyTeam, requirementsOf, syncLeadFromApplication } from '@/lib/studentsServer';
 import { siteOf, studentContext } from '@/lib/studentRoute';
 
 // POST /api/students/submit → envía la solicitud a revisión (con toda la documentación obligatoria)
@@ -9,10 +9,10 @@ export async function POST(req: NextRequest) {
   const ctx = await studentContext(req, { post: true });
   if ('error' in ctx) return ctx.error;
   const { student, app } = ctx;
-  const [bundle, reqs] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id).then((r) => reqsFor(r, app.program))]);
+  const [bundle, reqs] = await Promise.all([loadBundle(app.id), requirementsOf(app)]);
   if (!bundle) return NextResponse.json({ error: 'No encontrada' }, { status: 404 });
   const progress = docsProgress(reqs, bundle.docs);
-  if (!canSubmit(app.status, progress)) {
+  if (!canSubmit(app.status, progress, app.doc_ids?.length === 0)) {
     return NextResponse.json({ error: progress.missing.length ? `Te falta: ${progress.missing.map((r) => r.label).join(', ')}.` : 'Esta solicitud ya está enviada.' }, { status: 409 });
   }
   const resubmit = app.status === 'needs_changes';

@@ -129,11 +129,18 @@ describe('formulario', () => {
 
 describe('presencial y online en el mismo espacio', () => {
   it('cada modalidad tiene su programa y sus documentos', async () => {
-    const { modalityOf, programOf, reqsFor, validateApplicationForm } = await import('@/lib/students');
+    const base0 = '11111111-1111-4111-8111-111111111111';
+    const { cleanDocChoices, modalityOf, programOf, reqsFor, validateApplicationForm } = await import('@/lib/students');
     expect(modalityOf(programOf('online'))).toBe('online');
     expect(modalityOf(programOf('presencial'))).toBe('presencial');
-    const reqs = [{ l: 'a', modality: 'all' }, { l: 'b', modality: 'presencial' }, { l: 'c', modality: 'online' }, { l: 'd' }];
-    expect(reqsFor(reqs, programOf('online')).map((r) => r.l)).toEqual(['a', 'c', 'd']);
+    const reqs = [{ id: 'a', modality: 'all' }, { id: 'b', modality: 'presencial' }, { id: 'c', modality: 'online' }, { id: 'd' }, { id: 'e', application_id: 'otra' }, { id: 'f', active: false }];
+    const program = programOf('online');
+    expect(reqsFor(reqs, { program }).map((r) => r.id)).toEqual(['a', 'c', 'd']);
+    // Lo elegido para esa persona manda, en su orden y aunque ya no esté en la lista general
+    expect(reqsFor(reqs, { program, doc_ids: ['f', 'b', 'x'] }).map((r) => r.id)).toEqual(['f', 'b']);
+    expect(reqsFor(reqs, { program, doc_ids: [] })).toEqual([]);
+    expect(cleanDocChoices([{ label: ' Visado ' }, { label: 'visado' }, { label: 'x' }, { id: base0, label: 'DNI' }, { id: base0 }])).toEqual([{ id: null, label: 'Visado' }, { id: base0, label: 'DNI' }]);
+    expect(cleanDocChoices('no')).toBeNull();
     const base = { name: 'Ana Gómez', email: 'ana@example.com', phone: '+34 600 000 000', cohortId: '11111111-1111-4111-8111-111111111111' };
     expect(validateApplicationForm({ ...base, modality: 'online' })).toMatchObject({ values: { modality: 'online', cohortId: null } });
   });

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
 import { docsProgress, modalityOf, reqsFor, paymentsSummary, type StudentDocument, type StudentPayment } from '@/lib/students';
-import { loadRequirements } from '@/lib/studentsServer';
+import { loadAllRequirements } from '@/lib/studentsServer';
 
 // GET /api/admissions → solicitudes de plaza con su avance de documentos y pagos
 export async function GET(req: NextRequest) {
@@ -10,14 +10,14 @@ export async function GET(req: NextRequest) {
   if ('error' in auth) return auth.error;
   const { data: apps, error } = await supabaseAdmin
     .from('student_applications')
-    .select('id, status, source, program, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone)')
+    .select('id, status, source, program, doc_ids, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone)')
     .eq('owner_id', auth.ownerId)
     .order('updated_at', { ascending: false })
     .limit(500);
   if (error) return NextResponse.json({ error: 'No se pudieron cargar las solicitudes' }, { status: 500 });
   const ids = (apps || []).map((a: any) => a.id);
   const [reqs, docs, pays, cohorts] = await Promise.all([
-    loadRequirements(auth.ownerId),
+    loadAllRequirements(auth.ownerId),
     ids.length ? supabaseAdmin.from('student_documents').select('id, application_id, requirement_id, status, created_at, label, file_name, mime, size_bytes, review_note, reviewed_at').in('application_id', ids) : Promise.resolve({ data: [] }),
     ids.length ? supabaseAdmin.from('student_payments').select('id, application_id, concept, amount_cents, due_date, reference, status, method, receipt_name, paid_at, created_at').in('application_id', ids) : Promise.resolve({ data: [] }),
     supabaseAdmin.from('cohorts').select('id, name, starts_at').eq('owner_id', auth.ownerId).order('starts_at'),
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   const list = (apps || []).map((a: any) => {
     const d = byApp((docs.data || []) as any[], a.id) as unknown as StudentDocument[];
     const p = byApp((pays.data || []) as any[], a.id) as unknown as StudentPayment[];
-    const prog = docsProgress(reqsFor(reqs, a.program), d);
+    const prog = docsProgress(reqsFor(reqs, a), d);
     const pay = paymentsSummary(p, today);
     return {
       id: a.id,

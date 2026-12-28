@@ -2,7 +2,7 @@
 export async function crm<T = any>(
   token: string | undefined,
   path: string,
-  init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {}
+  init: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown } = {}
 ): Promise<T> {
   if (!token) throw new Error('La sesión ha caducado. Vuelve a entrar.');
   const res = await fetch(path, {

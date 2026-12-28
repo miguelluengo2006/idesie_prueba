@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Modal from '@/components/portal/Modal';
 import { crm } from '@/components/portal/crmApi';
+import DocPicker, { type DocChoice } from './DocPicker';
 import { inputCls, lblCls, primaryBtn } from './shared';
 
 type Cohort = { id: string; name: string; starts_at: string };
@@ -23,11 +24,20 @@ export default function InviteStudent({
   onDone: (applicationId: string) => void;
 }) {
   const [f, setF] = useState({ name: lead?.name || '', email: lead?.email || '', phone: lead?.phone || '', cohortId: lead?.cohortId || cohorts[0]?.id || '', modality: lead?.online ? 'online' : 'presencial' });
+  const [catalog, setCatalog] = useState<DocChoice[] | null>(null);
+  const [docs, setDocs] = useState<DocChoice[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+  useEffect(() => {
+    crm<{ requirements: DocChoice[] }>(token, '/api/admissions/settings').then((r) => setCatalog(r.requirements)).catch(() => setError('No se ha podido cargar la lista de documentos. Cierra y vuelve a abrir.'));
+  }, [token]);
+  // Al cambiar de modalidad se marcan los suyos; lo escrito a mano se conserva
+  useEffect(() => {
+    if (catalog) setDocs((cur) => [...catalog.filter((d) => !d.modality || d.modality === 'all' || d.modality === f.modality), ...cur.filter((d) => !d.id)]);
+  }, [catalog, f.modality]);
   return (
-    <Modal title="Invitar al espacio de alumno" onClose={onClose}>
+    <Modal title="Invitar al espacio de alumno" onClose={onClose} wide>
       <form
         className="grid gap-4"
         onSubmit={async (e) => {
@@ -35,7 +45,7 @@ export default function InviteStudent({
           setBusy(true);
           setError('');
           try {
-            const r = await crm<{ applicationId: string; emailed: boolean }>(token, '/api/admissions/invite', { method: 'POST', body: { ...f, leadId: lead?.id, cohortId: f.cohortId || null } });
+            const r = await crm<{ applicationId: string; emailed: boolean }>(token, '/api/admissions/invite', { method: 'POST', body: { ...f, leadId: lead?.id, cohortId: f.cohortId || null, docs } });
             if (!r.emailed) window.alert('La solicitud está creada, pero el email no ha salido. Revisa la configuración del correo.');
             onDone(r.applicationId);
           } catch (err) {
@@ -74,10 +84,14 @@ export default function InviteStudent({
             </select>
           </div>
         )}
+        <fieldset>
+          <legend className={lblCls}>Qué documentos le pides</legend>
+          {catalog ? <DocPicker catalog={catalog} value={docs} onChange={setDocs} /> : <p className="text-sm text-white/50">Cargando…</p>}
+        </fieldset>
         {error && <p role="alert" className="text-sm text-[#dc4b34]">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="pn-btn-ghost">Cancelar</button>
-          <button type="submit" disabled={busy} className={primaryBtn}>
+          <button type="submit" disabled={busy || !catalog} className={primaryBtn}>
             {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />} Enviar invitación
           </button>
         </div>

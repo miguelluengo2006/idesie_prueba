@@ -19,6 +19,7 @@ import {
   type StudentDocument,
   type StudentPayment, modalityOf } from '@/lib/students';
 import { cn } from '@/lib/utils';
+import DocPicker, { type DocChoice } from './DocPicker';
 import { areaCls, inputCls, lblCls, primaryBtn } from './shared';
 
 type Detail = {
@@ -28,6 +29,7 @@ type Detail = {
   docs: StudentDocument[];
   payments: StudentPayment[];
   requirements: DocRequirement[];
+  catalog: DocRequirement[];
   docUrls: Record<string, string | null>;
   receiptUrls: Record<string, string | null>;
 };
@@ -48,6 +50,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
   const [payForm, setPayForm] = useState(false);
   const [pay, setPay] = useState({ concept: 'Reserva de plaza', amount: '', dueDate: '' });
   const [notes, setNotes] = useState('');
+  const [picking, setPicking] = useState<DocChoice[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -106,13 +109,22 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               {d.app.country && <span>{d.app.country}</span>}
               <span className="text-white/45">{d.student.last_login_at ? `Último acceso ${day(d.student.last_login_at)}` : 'Aún no ha entrado'}</span>
             </div>
-            {modalityOf(d.app.program) === 'online' ? <p className="text-sm text-white/70">{d.app.program}</p> : <div className="max-w-xs">
+            <div className="grid sm:grid-cols-2 gap-4 max-w-xl">
+              <div>
+                <label className={lblCls} htmlFor="adm-mod">Modalidad</label>
+                <select id="adm-mod" className={inputCls} value={modalityOf(d.app.program)} onChange={(e) => act('modality', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { modality: e.target.value } }))}>
+                  <option value="presencial">Presencial</option>
+                  <option value="online">Online</option>
+                </select>
+              </div>
+            {modalityOf(d.app.program) === 'presencial' && <div>
               <label className={lblCls} htmlFor="adm-cohort">Convocatoria</label>
               <select id="adm-cohort" className={inputCls} value={d.app.cohort_id || ''} onChange={(e) => act('cohort', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { cohortId: e.target.value || null } }))}>
                 <option value="">Sin convocatoria</option>
                 {cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>}
+            </div>
           </div>
 
           {error && <p role="alert" className="text-sm text-[#dc4b34]">{error}</p>}
@@ -123,7 +135,19 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               <h3 className="pn-title">Documentos</h3>
               {prog && prog.required > 0 && <span className="text-xs text-white/50 tabular-nums">{prog.approved} validados · {prog.uploaded} de {prog.required} subidos</span>}
             </div>
-            {d.requirements.length === 0 && <p className="text-sm text-white/50">No hay documentos definidos. Añádelos en «Documentos y transferencia».</p>}
+            {picking ? (
+              <div className="rounded-2xl border border-[var(--portal-line)] p-4 grid gap-3">
+                <p className="text-sm text-white/60">Lo ve en su espacio al momento. Lo que ya haya subido se conserva.</p>
+                <DocPicker catalog={d.catalog} value={picking} onChange={setPicking} />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setPicking(null)} className="pn-btn-ghost">Cancelar</button>
+                  <button type="button" disabled={!!busy} onClick={async () => { if (await act('docs', () => crm(token, `/api/admissions/${id}/requirements`, { method: 'PUT', body: { docs: picking } }))) setPicking(null); }} className={primaryBtn}>Guardar</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setPicking(d.requirements)} className="pn-btn-ghost justify-self-start">Elegir qué se le pide</button>
+            )}
+            {d.requirements.length === 0 && !picking && <p className="text-sm text-white/50">Ahora no se le pide ningún documento.</p>}
             <ul className="grid gap-2">
               {[...d.requirements.filter((r) => r.active !== false).map((r) => ({ r, doc: currentDocFor(r.id, d.docs) })), ...extraDocs.map((doc) => ({ r: null, doc }))].map(({ r, doc }) => (
                 <li key={r?.id || doc!.id} className="rounded-2xl border border-[var(--portal-line)] p-3 grid gap-2">

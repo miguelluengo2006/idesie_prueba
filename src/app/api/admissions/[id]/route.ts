@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
-import { isApplicationStatus, isUuid, reqsFor } from '@/lib/students';
-import { loadBundle, loadRequirements, mailStudent, signedFileUrl, studentUpdateEmail, syncLeadFromApplication } from '@/lib/studentsServer';
+import { isApplicationStatus, isUuid, programOf, reqsFor } from '@/lib/students';
+import { loadBundle, loadAllRequirements, mailStudent, signedFileUrl, studentUpdateEmail, syncLeadFromApplication } from '@/lib/studentsServer';
 
 const siteOf = (req: NextRequest) => (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
 
@@ -22,13 +22,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const [{ data: docRows }, { data: payRows }, reqs] = await Promise.all([
     supabaseAdmin.from('student_documents').select('id, storage_path, file_name').eq('application_id', id),
     supabaseAdmin.from('student_payments').select('id, receipt_path, receipt_name').eq('application_id', id),
-    loadRequirements(auth.ownerId, false),
+    loadAllRequirements(auth.ownerId),
   ]);
   const docUrls: Record<string, string | null> = {};
   for (const d of docRows || []) docUrls[d.id] = await signedFileUrl(d.storage_path);
   const receiptUrls: Record<string, string | null> = {};
   for (const p of payRows || []) if (p.receipt_path) receiptUrls[p.id] = await signedFileUrl(p.receipt_path);
-  return NextResponse.json({ ...b, requirements: reqsFor(reqs, b.app.program), docUrls, receiptUrls });
+  return NextResponse.json({ ...b, requirements: reqsFor(reqs, b.app), catalog: reqs.filter((r) => r.active && !r.application_id), docUrls, receiptUrls });
 }
 
 // PATCH /api/admissions/:id { status?, teamNotes?, cohortId?, message? } → decisión del equipo (avisa al alumno)
@@ -42,6 +42,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body?.teamNotes === 'string') patch.team_notes = body.teamNotes.slice(0, 4000);
   if (body?.cohortId !== undefined) patch.cohort_id = isUuid(body.cohortId) ? body.cohortId : null;
+  if (body?.modality === 'online' || body?.modality === 'presencial') {
+    patch.program = programOf(body.modality);
+    if (body.modality === 'online') patch.cohort_id = null;
+  }
   let newStatus: string | null = null;
   if (body?.status !== undefined) {
     if (!isApplicationStatus(body.status)) return NextResponse.json({ error: 'Estado no válido' }, { status: 400 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { canEditDocs, isOwnUploadPath, isUuid, safeFileName, validateUpload, reqsFor } from '@/lib/students';
-import { DOC_FIELDS, loadRequirements, notifyTeam, removeFile, storedFileInfo } from '@/lib/studentsServer';
+import { canEditDocs, isOwnUploadPath, isUuid, safeFileName, validateUpload } from '@/lib/students';
+import { DOC_FIELDS, notifyTeam, removeFile, requirementsOf, storedFileInfo } from '@/lib/studentsServer';
 import { siteOf, studentContext } from '@/lib/studentRoute';
 
 // POST /api/students/documents { requirementId, path, fileName } → registra un documento ya subido (sustituye al anterior)
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const path = body?.path;
   if (!isUuid(requirementId)) return NextResponse.json({ error: 'Documento no válido.' }, { status: 400 });
   if (!isOwnUploadPath(path, app.id, 'doc')) return NextResponse.json({ error: 'Archivo no válido.' }, { status: 400 });
-  const req0 = reqsFor(await loadRequirements(app.owner_id), app.program).find((r) => r.id === requirementId);
+  const req0 = (await requirementsOf(app)).find((r) => r.id === requirementId);
   if (!req0) return NextResponse.json({ error: 'Ese documento ya no se pide.' }, { status: 400 });
   const info = await storedFileInfo(path);
   if (!info) return NextResponse.json({ error: 'No encontramos el archivo. Vuelve a subirlo.' }, { status: 400 });
