@@ -31,18 +31,19 @@ export async function POST(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
 
   const cohorts = await openCohorts(owner.id);
-  const cohortId = v.values.cohortId && cohorts.some((c) => c.id === v.values.cohortId) ? v.values.cohortId : cohorts[0]?.id || null;
+  const online = v.values.modality === 'online';
+  const cohortId = online ? null : v.values.cohortId && cohorts.some((c) => c.id === v.values.cohortId) ? v.values.cohortId : cohorts[0]?.id || null;
   const origin = linkOrigin(req);
   const site = siteOf(req);
   after(async () => {
     try {
       const student = await upsertStudent(owner.id, v.values);
-      const { app, created } = await createApplication(owner.id, student, { cohortId, country: v.values.country, source: 'web' });
+      const { app, created } = await createApplication(owner.id, student, { cohortId, country: v.values.country, source: 'web', modality: v.values.modality });
       const link = await createStudentLoginLink(student.id, { ip, origin });
-      if (link) await mailStudent(student.email, studentLoginEmail(student.name, link, created));
+      if (link) await mailStudent(student.email, studentLoginEmail(student.name, link, created, app.program));
       if (created) {
         const cohort = cohorts.find((c) => c.id === cohortId);
-        await notifyTeam(site, app.id, '🎓 <b>Nueva solicitud de plaza</b> (Máster BIM presencial)', [
+        await notifyTeam(site, app.id, `🎓 <b>Nueva solicitud de plaza</b> (${app.program})`, [
           `👤 ${student.name}`,
           `✉️ ${student.email}`,
           student.phone ? `📱 ${student.phone}` : '',

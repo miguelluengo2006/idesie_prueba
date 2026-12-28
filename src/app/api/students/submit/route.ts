@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { canSubmit, docsProgress } from '@/lib/students';
+import { canSubmit, docsProgress, reqsFor } from '@/lib/students';
 import { loadBundle, loadRequirements, notifyTeam, syncLeadFromApplication } from '@/lib/studentsServer';
 import { siteOf, studentContext } from '@/lib/studentRoute';
 
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const ctx = await studentContext(req, { post: true });
   if ('error' in ctx) return ctx.error;
   const { student, app } = ctx;
-  const [bundle, reqs] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id)]);
+  const [bundle, reqs] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id).then((r) => reqsFor(r, app.program))]);
   if (!bundle) return NextResponse.json({ error: 'No encontrada' }, { status: 404 });
   const progress = docsProgress(reqs, bundle.docs);
   if (!canSubmit(app.status, progress)) {

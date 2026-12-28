@@ -86,11 +86,11 @@ export function quizSummary(program: EnrollProgram, quiz: Quiz): string {
 }
 
 /**
- * Qué se le ofrece al terminar:
- *  - call: elegir día y hora (presencial que encaja)
- *  - degree: el presencial pide titulación; se explica antes de ofrecer la llamada
- *  - buy: precio y reserva del online, o hablar antes
- *  - explore: aún está mirando; se le deja el programa sin insistir
+ * Todos terminan eligiendo su llamada; cambia lo que se le cuenta al lado:
+ *  - call: presencial que encaja
+ *  - degree: el presencial pide titulación, se ve en la llamada
+ *  - buy: online, con el precio a mano por si quiere reservar ya
+ *  - explore: aún está mirando, con el programa a mano
  */
 export function outcomeFor(program: EnrollProgram, quiz: Quiz): 'call' | 'degree' | 'buy' | 'explore' {
   if (program === 'online') return quiz.timeline === EXPLORING ? 'explore' : 'buy';

@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
     label: String(r?.label ?? '').trim().slice(0, 120),
     help: String(r?.help ?? '').trim().slice(0, 600),
     required: r?.required !== false,
+    modality: ['presencial', 'online'].includes(r?.modality) ? r.modality : 'all',
     position: i,
   }));
   if (clean.some((r: any) => r.label.length < 2)) return NextResponse.json({ error: 'Cada documento necesita un nombre.' }, { status: 400 });
@@ -33,9 +34,9 @@ export async function POST(req: NextRequest) {
   for (const r of clean) {
     if (r.id && existing.some((e) => e.id === r.id)) {
       keep.add(r.id);
-      await supabaseAdmin.from('student_doc_requirements').update({ label: r.label, help: r.help, required: r.required, position: r.position, active: true, updated_at: now }).eq('id', r.id);
+      await supabaseAdmin.from('student_doc_requirements').update({ label: r.label, help: r.help, required: r.required, modality: r.modality, position: r.position, active: true, updated_at: now }).eq('id', r.id);
     } else {
-      const { data } = await supabaseAdmin.from('student_doc_requirements').insert({ owner_id: auth.ownerId, label: r.label, help: r.help, required: r.required, position: r.position }).select('id').single();
+      const { data } = await supabaseAdmin.from('student_doc_requirements').insert({ owner_id: auth.ownerId, label: r.label, help: r.help, required: r.required, modality: r.modality, position: r.position }).select('id').single();
       if (data) keep.add(data.id);
     }
   }

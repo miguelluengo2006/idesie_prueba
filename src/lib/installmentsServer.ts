@@ -45,6 +45,11 @@ async function loadPlan(col: 'id' | 'public_token', value: string, ownerId?: str
   const { data } = await q.maybeSingle();
   return data ? planFromRow(data) : null;
 }
+/** El plan de pago de un alumno (por su email, ya verificado al entrar en su espacio). El cancelado no cuenta. */
+export async function planByEmail(ownerId: string, email: string): Promise<Plan | null> {
+  const { data } = await supabaseAdmin.from('payment_plans').select(SELECT).eq('owner_id', ownerId).eq('email', email.toLowerCase()).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return data ? planFromRow(data) : null;
+}
 export const planByToken = (token: string) => loadPlan('public_token', token);
 
 /* ── Avisos ─────────────────────────────────────────────────────────────── */

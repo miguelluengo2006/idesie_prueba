@@ -7,7 +7,7 @@ import { crm } from '@/components/portal/crmApi';
 import { Skeleton } from '@/components/portal/ui';
 import { areaCls, inputCls, lblCls, primaryBtn } from './shared';
 
-type Req = { id?: string; label: string; help: string; required: boolean };
+type Req = { id?: string; label: string; help: string; required: boolean; modality: 'all' | 'presencial' | 'online' };
 
 /** Lista de documentos que se piden (en orden) y los datos para pagar por transferencia. */
 export default function AdmissionSettings({ token, onClose }: { token?: string; onClose: () => void }) {
@@ -20,7 +20,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
   useEffect(() => {
     crm<{ requirements: Req[]; transferDetails: string }>(token, '/api/admissions/settings')
       .then((d) => {
-        setReqs(d.requirements.map((r) => ({ id: r.id, label: r.label, help: r.help || '', required: r.required })));
+        setReqs(d.requirements.map((r) => ({ id: r.id, label: r.label, help: r.help || '', required: r.required, modality: r.modality || 'all' })));
         setTransfer(d.transferDetails || '');
       })
       .catch((e) => setError(e.message));
@@ -50,7 +50,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
             setSaved(false);
             try {
               const r = await crm<{ requirements: Req[] }>(token, '/api/admissions/settings', { method: 'POST', body: { requirements: reqs, transferDetails: transfer } });
-              setReqs(r.requirements.map((x) => ({ id: x.id, label: x.label, help: x.help || '', required: x.required })));
+              setReqs(r.requirements.map((x) => ({ id: x.id, label: x.label, help: x.help || '', required: x.required, modality: x.modality || 'all' })));
               setSaved(true);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'No se pudo guardar');
@@ -73,9 +73,16 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
                     <div className="flex-1 grid gap-2">
                       <input aria-label={`Nombre del documento ${i + 1}`} className={inputCls} value={r.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="DNI o pasaporte" required minLength={2} maxLength={120} />
                       <input aria-label={`Ayuda del documento ${i + 1}`} className={inputCls} value={r.help} onChange={(e) => update(i, { help: e.target.value })} placeholder="Ayuda para el alumno (opcional): por las dos caras, en vigor…" maxLength={600} />
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                      <select aria-label={`A quién se pide el documento ${i + 1}`} className={`${inputCls} !w-auto`} value={r.modality} onChange={(e) => update(i, { modality: e.target.value as Req['modality'] })}>
+                        <option value="all">A todos</option>
+                        <option value="presencial">Solo presencial</option>
+                        <option value="online">Solo online</option>
+                      </select>
                       <label className="inline-flex items-center gap-2 text-xs text-white/70 cursor-pointer">
                         <input type="checkbox" checked={r.required} onChange={(e) => update(i, { required: e.target.checked })} className="accent-[var(--signal)] w-4 h-4" /> Obligatorio
                       </label>
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1">
                       <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => move(i, -1)} className="w-9 h-9 rounded-lg grid place-items-center text-white/50 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 cursor-pointer"><ArrowUp className="w-4 h-4" /></button>
@@ -86,7 +93,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
                 </li>
               ))}
             </ol>
-            <button type="button" onClick={() => setReqs((rs) => [...rs!, { label: '', help: '', required: true }])} className="pn-btn-ghost justify-self-start">
+            <button type="button" onClick={() => setReqs((rs) => [...rs!, { label: '', help: '', required: true, modality: 'all' }])} className="pn-btn-ghost justify-self-start">
               <Plus className="w-4 h-4" aria-hidden="true" /> Añadir documento
             </button>
           </section>

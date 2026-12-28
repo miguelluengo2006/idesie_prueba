@@ -121,8 +121,20 @@ describe('subidas', () => {
 describe('formulario', () => {
   it('normaliza y valida', () => {
     const ok = validateApplicationForm({ name: ' Ana Gómez ', email: 'Ana@Mail.com ', phone: '+57 300 123 4567', cohortId: 'x' });
-    expect(ok).toEqual({ values: { name: 'Ana Gómez', email: 'ana@mail.com', phone: '+57 300 123 4567', country: '', cohortId: null } });
+    expect(ok).toEqual({ values: { name: 'Ana Gómez', email: 'ana@mail.com', phone: '+57 300 123 4567', country: '', cohortId: null, modality: 'presencial' } });
     expect(validateApplicationForm({ name: 'Ana', email: 'no', phone: '123456789' })).toEqual({ error: 'Escribe un email válido.' });
     expect(validateApplicationForm({ name: 'Ana', email: 'a@b.co', phone: '12' })).toHaveProperty('error');
+  });
+});
+
+describe('presencial y online en el mismo espacio', () => {
+  it('cada modalidad tiene su programa y sus documentos', async () => {
+    const { modalityOf, programOf, reqsFor, validateApplicationForm } = await import('@/lib/students');
+    expect(modalityOf(programOf('online'))).toBe('online');
+    expect(modalityOf(programOf('presencial'))).toBe('presencial');
+    const reqs = [{ l: 'a', modality: 'all' }, { l: 'b', modality: 'presencial' }, { l: 'c', modality: 'online' }, { l: 'd' }];
+    expect(reqsFor(reqs, programOf('online')).map((r) => r.l)).toEqual(['a', 'c', 'd']);
+    const base = { name: 'Ana Gómez', email: 'ana@example.com', phone: '+34 600 000 000', cohortId: '11111111-1111-4111-8111-111111111111' };
+    expect(validateApplicationForm({ ...base, modality: 'online' })).toMatchObject({ values: { modality: 'online', cohortId: null } });
   });
 });

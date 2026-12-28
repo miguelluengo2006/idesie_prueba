@@ -19,6 +19,8 @@ import {
   type StudentPayment,
 } from '@/lib/students';
 
+import { CallCard, CampusCard, PlanCard, type CallInfo, type PlanInfo } from './StudentExtras';
+
 export interface DashboardProps {
   name: string;
   status: ApplicationStatus;
@@ -30,6 +32,9 @@ export interface DashboardProps {
   payments: StudentPayment[];
   transferDetails: string;
   today: string;
+  online: boolean;
+  plan: PlanInfo | null;
+  call: CallInfo | null;
 }
 
 const dateLabel = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
@@ -140,23 +145,31 @@ export default function StudentDashboard(p: DashboardProps) {
   const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   // Qué paso está activo: documentación → revisión → pagos
-  const step = p.status === 'accepted' || livePayments.length ? 3 : p.status === 'submitted' ? 2 : 1;
+  const step = p.status === 'accepted' || livePayments.length || p.plan ? 3 : p.status === 'submitted' ? 2 : 1;
   const headline: Record<ApplicationStatus, string> = {
-    draft: prog.required ? `Te faltan ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
+    draft: prog.required ? ready ? 'Ya tienes todos los documentos' : `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
     needs_changes: 'Hay documentos que tienes que cambiar',
     submitted: 'Estamos revisando tu solicitud',
-    accepted: pay.totalCents && pay.paidCents >= pay.totalCents ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
+    accepted: p.plan?.access === 'open' || (pay.totalCents && pay.paidCents >= pay.totalCents) ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
     rejected: 'Tu solicitud está cerrada',
     withdrawn: 'Has retirado tu solicitud',
   };
   const sub: Record<ApplicationStatus, string> = {
-    draft: 'Cuando los subas todos, envía la solicitud a revisión.',
+    draft: ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los subas todos, envía la solicitud a revisión.',
     needs_changes: 'Mira las notas en rojo, sube el documento corregido y vuelve a enviarla.',
     submitted: 'Te escribimos en cuanto la revisemos. Si hace falta cambiar algo, lo verás aquí.',
-    accepted: pay.next ? 'Abajo tienes los pagos para reservar tu plaza.' : 'Admisiones te indicará los siguientes pasos.',
+    accepted: p.plan?.access === 'open' ? 'Ya tienes acceso al curso. Aquí ves tus pagos cuando te toquen.' : pay.next || p.plan?.next ? 'Abajo tienes los pagos para reservar tu plaza.' : 'Admisiones te indicará los siguientes pasos.',
     rejected: 'Si tienes dudas, escríbenos y te lo explicamos.',
     withdrawn: 'Si quieres retomarla, escríbenos.',
   };
+
+  // Una sola cosa que hacer ahora: lo que le toca al alumno, no al equipo
+  // Con el curso ya abierto, la cuota siguiente no es urgente: solo se destaca si se ha pasado la fecha
+  const mustPay = p.plan?.next ? p.plan.next.state === 'late' || (p.plan.next.state === 'next' && p.plan.access !== 'open') : pay.next?.status === 'pending';
+  const todo =
+    p.status === 'draft' || p.status === 'needs_changes'
+      ? ready ? { label: 'Enviar mi solicitud', href: '#enviar' } : prog.required ? { label: prog.missing.length === 1 ? 'Subir el documento que falta' : 'Subir mis documentos', href: '#docs' } : null
+      : p.status === 'accepted' && mustPay ? { label: 'Ver mi pago pendiente', href: '#pagos' } : null;
 
   return (
     <div className="grid gap-10">
@@ -171,6 +184,11 @@ export default function StudentDashboard(p: DashboardProps) {
             {headline[p.status]}
           </h1>
           <p className="text-[#0d1522]/70 mt-2 max-w-2xl">{sub[p.status]}</p>
+          {todo && (
+            <a href={todo.href} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] !px-7 mt-5">
+              {todo.label}
+            </a>
+          )}
         </div>
         <ol className="grid grid-cols-3 gap-2" aria-label="Pasos de la admisión">
           {['Documentación', 'Revisión', 'Pagos'].map((label, i) => {
@@ -195,10 +213,13 @@ export default function StudentDashboard(p: DashboardProps) {
         )}
       </section>
 
+      {p.call && <CallCard call={p.call} />}
+      {p.plan && p.plan.access !== 'not_started' && <CampusCard access={p.plan.access} />}
+
       {/* Documentación */}
       <section aria-labelledby="docs" className="grid gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="docs" className="font-kinetic font-bold text-xl text-[#0a1f44]">
+          <h2 id="docs" className="scroll-mt-6 font-kinetic font-bold text-xl text-[#0a1f44]">
             Documentación
           </h2>
           {prog.required > 0 && (
@@ -262,7 +283,7 @@ export default function StudentDashboard(p: DashboardProps) {
         <p className="text-xs text-[#0d1522]/65">PDF o foto (JPG, PNG, HEIC), hasta 15 MB. Solo el equipo de admisiones puede ver tus documentos.</p>
 
         {(p.status === 'draft' || p.status === 'needs_changes') && p.requirements.length > 0 && (
-          <div className="rounded-2xl bg-[#0a1f44] text-[#fff] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div id="enviar" className="scroll-mt-6 rounded-2xl bg-[#0a1f44] text-[#fff] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="font-semibold">{ready ? 'Todo listo para enviar' : 'Envía la solicitud cuando esté completa'}</p>
               <p className="text-sm text-[#c9d9f0] mt-1">
@@ -327,7 +348,7 @@ export default function StudentDashboard(p: DashboardProps) {
       {/* Pagos */}
       <section aria-labelledby="pagos" className="grid gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="pagos" className="font-kinetic font-bold text-xl text-[#0a1f44]">
+          <h2 id="pagos" className="scroll-mt-6 font-kinetic font-bold text-xl text-[#0a1f44]">
             Pagos
           </h2>
           {pay.totalCents > 0 && (
@@ -336,8 +357,9 @@ export default function StudentDashboard(p: DashboardProps) {
             </span>
           )}
         </div>
-        {livePayments.length === 0 ? (
-          <p className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-6 text-[#0d1522]/70">Cuando admisiones acepte tu solicitud, verás aquí los pagos para reservar tu plaza.</p>
+        {p.plan && <PlanCard plan={p.plan} />}
+        {p.plan && livePayments.length === 0 ? null : livePayments.length === 0 ? (
+          <p className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-6 text-[#0d1522]/70">Cuando admisiones acepte tu solicitud, verás aquí {p.online ? 'tus cuotas y el botón para pagarlas' : 'los pagos para reservar tu plaza'}.</p>
         ) : (
           <>
             <ul className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 divide-y divide-[#0a1f44]/[0.07] overflow-hidden">

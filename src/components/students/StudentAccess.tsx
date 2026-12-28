@@ -41,8 +41,9 @@ function Sent({ message, onBack }: { message: string; onBack: () => void }) {
 }
 
 /** Puerta del espacio de alumnos: solicitar plaza (crea el espacio) o entrar con el email si ya lo tiene. */
-export default function StudentAccess({ cohorts, initialTab = 'apply' }: { cohorts: Cohort[]; initialTab?: 'apply' | 'login' }) {
+export default function StudentAccess({ cohorts, initialTab = 'apply', initialModality = 'presencial' }: { cohorts: Cohort[]; initialTab?: 'apply' | 'login'; initialModality?: 'presencial' | 'online' }) {
   const [tab, setTab] = useState<'apply' | 'login'>(initialTab);
+  const [modality, setModality] = useState(initialModality);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -98,12 +99,24 @@ export default function StudentAccess({ cohorts, initialTab = 'apply' }: { cohor
               email: d.get('email'),
               phone: d.get('phone'),
               country: d.get('country'),
+              modality,
               cohortId: d.get('cohortId') || null,
               privacy: d.get('privacy') === 'on',
               website: d.get('website'),
             });
           }}
         >
+          <fieldset>
+            <legend className="text-sm font-semibold text-[#0a1f44] mb-2">Modalidad</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['presencial', 'online'] as const).map((m) => (
+                <label key={m} className={`min-h-12 rounded-xl px-4 grid place-items-center text-sm font-semibold cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#0063e6] ${modality === m ? 'bg-[#0a1f44] text-[#fff]' : 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/20'}`}>
+                  <input type="radio" name="modality" value={m} checked={modality === m} onChange={() => setModality(m)} className="sr-only" />
+                  {m === 'presencial' ? 'Presencial en Madrid' : 'Online'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label className={labelCls}>
             Nombre y apellidos
             <input name="name" required minLength={3} maxLength={160} autoComplete="name" className={field} />
@@ -122,7 +135,7 @@ export default function StudentAccess({ cohorts, initialTab = 'apply' }: { cohor
             País de residencia
             <input name="country" maxLength={80} autoComplete="country-name" className={field} />
           </label>
-          {cohorts.length > 0 && (
+          {modality === 'presencial' && cohorts.length > 0 && (
             <label className={labelCls}>
               Convocatoria
               <select name="cohortId" defaultValue={cohorts[0].id} className={`${field} cursor-pointer`}>

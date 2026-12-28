@@ -13,8 +13,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/alumnos' },
-  title: 'Espacio de alumnos · Solicita tu plaza en el Máster BIM presencial',
-  description: 'Solicita tu plaza en el Máster BIM Full Time presencial de IDESIE, sube tu documentación y sigue tu admisión y tus pagos en un solo sitio.',
+  title: 'Espacio de alumnos · Solicita tu plaza en el Máster BIM',
+  description: 'Solicita tu plaza en el Máster BIM de IDESIE, presencial u online, sube tu documentación y sigue tu admisión y tus pagos en un solo sitio.',
   robots: { index: false, follow: true },
 };
 
@@ -24,11 +24,11 @@ const STEPS = [
   { n: '03', title: 'Admisión y pagos', text: 'Revisamos tu solicitud y aquí ves cada paso y cada pago.' },
 ];
 
-export default async function AlumnosPage({ searchParams }: { searchParams: Promise<{ entrar?: string }> }) {
+export default async function AlumnosPage({ searchParams }: { searchParams: Promise<{ entrar?: string; modalidad?: string }> }) {
   if (await currentStudent()) redirect(STUDENT_APP_PATH);
   const owner = await agencyOwner();
   const cohorts = owner ? await openCohorts(owner.id) : [];
-  const { entrar } = await searchParams;
+  const { entrar, modalidad } = await searchParams;
   return (
     <div className="home-root min-h-svh flex flex-col lg:flex-row bg-[#e9f0fc]">
       <section className="field-navy lg:w-[46%] px-6 sm:px-12 lg:px-16 py-10 lg:py-14 flex flex-col justify-between gap-12">
@@ -37,13 +37,13 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
             <IdesieLogo tone="white" className="h-10" priority />
           </Link>
           <span className="sr-only">Espacio de alumnos</span>
-          <Link href="/masters/mbim" className="inline-flex items-center gap-2 text-sm text-[#c9d9f0] hover:text-[#fff] transition-colors">
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> El máster
+          <Link href="/masters" className="inline-flex items-center gap-2 text-sm text-[#c9d9f0] hover:text-[#fff] transition-colors">
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Los másteres
           </Link>
         </div>
         <div>
-          <h1 className="font-kinetic font-bold text-4xl sm:text-5xl leading-[1.05] max-w-xl text-balance">Tu plaza en el Máster BIM presencial.</h1>
-          <p className="text-lg text-[#c9d9f0] leading-relaxed mt-5 max-w-md">Toda tu admisión en un solo sitio: documentación, estado de tu solicitud y pagos.</p>
+          <h1 className="font-kinetic font-bold text-4xl sm:text-5xl leading-[1.05] max-w-xl text-balance">Tu plaza en el Máster BIM.</h1>
+          <p className="text-lg text-[#c9d9f0] leading-relaxed mt-5 max-w-md">Toda tu admisión en un solo sitio: documentación, estado de tu solicitud, llamada y pagos.</p>
         </div>
         <ol className="grid gap-5 max-w-md">
           {STEPS.map((s) => (
@@ -62,7 +62,7 @@ export default async function AlumnosPage({ searchParams }: { searchParams: Prom
         <div className="w-full max-w-lg">
           <h2 className="font-kinetic font-bold text-3xl text-[#0a1f44]">Empieza tu admisión</h2>
           <p className="text-[#0d1522]/70 mt-2 mb-6">Si admisiones ya te ha invitado, entra con tu email.</p>
-          <StudentAccess cohorts={cohorts} initialTab={entrar === '1' ? 'login' : 'apply'} />
+          <StudentAccess cohorts={cohorts} initialTab={entrar === '1' ? 'login' : 'apply'} initialModality={modalidad === 'online' ? 'online' : 'presencial'} />
         </div>
       </section>
     </div>

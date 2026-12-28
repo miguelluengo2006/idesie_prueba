@@ -16,6 +16,7 @@ type AdmissionRow = {
   id: string;
   status: ApplicationStatus;
   source: 'web' | 'invite';
+  modality: 'presencial' | 'online';
   cohortId: string | null;
   leadId: string | null;
   country: string;
@@ -112,7 +113,7 @@ export default function SolicitudesPage() {
   return (
     <Page
       title="Solicitudes"
-      subtitle="Admisión al Máster BIM presencial: documentación y pagos"
+      subtitle="Admisión al Máster BIM: documentación y pagos"
       actions={
         <>
           <button type="button" onClick={() => setInviteOpen(true)} className="inline-flex bg-[var(--signal)] text-[var(--signal-ink)] hover:brightness-110 transition cursor-pointer items-center gap-2 h-9 px-4 rounded-full text-sm font-semibold">
@@ -207,7 +208,7 @@ export default function SolicitudesPage() {
                     {a.pay.toConfirm > 0 && <span className="ml-2 pn-chip">justificante</span>}
                     {a.pay.overdue > 0 && <span className="ml-2 text-xs text-[#dc4b34]">vencido</span>}
                   </td>
-                  <td className="hidden lg:table-cell text-sm text-white/60">{cohortName(a.cohortId)}</td>
+                  <td className="hidden lg:table-cell text-sm text-white/60">{a.modality === 'online' ? 'Online' : cohortName(a.cohortId)}</td>
                   <td className="text-sm text-white/50">{shortDate(a.updatedAt)}</td>
                 </tr>
               ))}

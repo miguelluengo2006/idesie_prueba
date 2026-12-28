@@ -2,8 +2,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import StudentFrame from '@/components/students/StudentFrame';
 import StudentDashboard from '@/components/students/StudentDashboard';
-import { STUDENT_PATH } from '@/lib/students';
-import { currentStudent, latestApplicationOf, loadBundle, loadRequirements, loadTransferDetails, openCohorts } from '@/lib/studentsServer';
+import { SITE_URL } from '@/lib/seo';
+import { formatDay, madridDay, nextInstallment, planTotals } from '@/lib/installments';
+import { installmentPayUrl, planByEmail, planUrl } from '@/lib/installmentsServer';
+import { STUDENT_PATH, modalityOf, reqsFor } from '@/lib/students';
+import type { PlanInfo } from '@/components/students/StudentExtras';
+import { currentStudent, latestApplicationOf, loadBundle, loadRequirements, loadTransferDetails, openCohorts, upcomingCallOf } from '@/lib/studentsServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,8 +28,21 @@ export default async function MiSolicitudPage() {
       </StudentFrame>
     );
   }
-  const [bundle, requirements, transferDetails, cohorts] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id), loadTransferDetails(app.owner_id), openCohorts(app.owner_id)]);
+  const site = process.env.NEXT_PUBLIC_SITE_URL || SITE_URL;
+  const [bundle, allReqs, transferDetails, cohorts, plan, call] = await Promise.all([loadBundle(app.id), loadRequirements(app.owner_id), loadTransferDetails(app.owner_id), openCohorts(app.owner_id), planByEmail(app.owner_id, student.email), upcomingCallOf(app.lead_id, site)]);
   if (!bundle) redirect(STUDENT_PATH);
+  const online = modalityOf(bundle.app.program) === 'online';
+  const today = madridDay();
+  let planInfo: PlanInfo | null = null;
+  // El plan de cuotas es del online: en el presencial los pagos los abre admisiones en la propia solicitud
+  if (plan && online) {
+    const n = nextInstallment(plan.installments);
+    const t = planTotals(plan.installments);
+    planInfo = {
+      url: planUrl(site, plan.token), status: plan.status, access: plan.access, ...t,
+      next: n ? { position: n.position, amountCents: n.amountCents, due: formatDay(n.dueDate), state: n.status === 'claimed' ? 'review' : n.dueDate < today ? 'late' : 'next', payUrl: installmentPayUrl(plan, n, site) } : null,
+    };
+  }
   return (
     <StudentFrame name={student.name}>
       <StudentDashboard
@@ -33,12 +50,15 @@ export default async function MiSolicitudPage() {
         status={bundle.app.status}
         program={bundle.app.program}
         cohort={bundle.cohort}
-        cohorts={cohorts}
-        requirements={requirements}
+        cohorts={online ? [] : cohorts}
+        requirements={reqsFor(allReqs, bundle.app.program)}
+        online={online}
+        plan={planInfo}
+        call={call}
         docs={bundle.docs}
         payments={bundle.payments}
         transferDetails={transferDetails}
-        today={new Date().toISOString().slice(0, 10)}
+        today={today}
       />
     </StudentFrame>
   );

@@ -151,6 +151,13 @@ describe('Gisella', () => {
     expect(m[0].content).toContain('Busca: Cambiar de sector');
   });
 
+  it('a la hora de la llamada no dice que sigue en pie, y pasa al equipo si no le han llamado', () => {
+    const at = '2026-12-28T15:00:00Z';
+    expect(bookedCall(at, new Date('2026-12-28T10:00:00Z'))).toContain('Ya tiene una llamada reservada');
+    for (const t of ['2026-12-28T15:00:30Z', '2026-12-28T15:45:00Z']) expect(bookedCall(at, new Date(t))).toMatch(/enseguida.*pasar_a_persona/);
+    expect(bookedCall(at, new Date('2026-12-28T19:00:00Z'))).toBe('');
+  });
+
   it('no conoce ningún precio, reserva ni financiación', () => {
     const k = setterKnowledge();
     expect(k).not.toMatch(/€|\bprecio|IVA incluido|se reserva con|financiaci/i);

@@ -6,6 +6,8 @@ import { hashToken, newToken, sendJobMail, idesieNotifyEmail } from '@/lib/jobBo
 import { sendTelegram } from '@/lib/telegram';
 import { buildFlywireUrl, flywireWebhookEnabled, orderStatusFromFlywire, type FlywireEvent } from '@/lib/flywire';
 import { phoneKey } from '@/lib/leadActions';
+import { manageCallUrl } from '@/lib/bookingServer';
+import { leadToken } from '@/lib/metaCapi';
 import { reachedStatus, isLeadStatus } from '@/lib/admissions';
 import {
   STORAGE_BUCKET,
@@ -14,13 +16,14 @@ import {
   STUDENT_LOGIN_TTL_MS,
   STUDENT_SESSION_COOKIE,
   STUDENT_SESSION_TTL_MS,
-  DEFAULT_PROGRAM,
+  programOf,
   formatEurCents,
   isStudentToken,
   leadStatusFor,
   paymentsSummary,
   type ApplicationStatus,
   type DocRequirement,
+  type Modality,
   type StudentDocument,
   type StudentPayment,
 } from '@/lib/students';
@@ -144,10 +147,10 @@ ${foot ? `<p style="margin:26px 0 0;font-size:13px;line-height:1.55;color:#5b657
 
 const hello = (name: string) => (name ? `Hola, ${name.trim().split(/\s+/)[0]}:` : 'Hola:');
 
-export function studentLoginEmail(name: string, link: string, first: boolean) {
+export function studentLoginEmail(name: string, link: string, first: boolean, program = 'Máster BIM') {
   const subject = first ? 'Tu espacio de alumno de IDESIE: completa tu solicitud' : 'Tu enlace para entrar en tu espacio de alumno de IDESIE';
   const body = first
-    ? ['Ya tienes tu espacio de alumno para el Máster BIM presencial. Desde ahí subes la documentación, sigues el estado de tu solicitud y ves tus pagos.', 'El enlace caduca en 30 minutos y solo sirve una vez. Cuando caduque, pide otro desde idesie.com/alumnos con tu email.']
+    ? [`Ya tienes tu espacio de alumno para el ${program}. Desde ahí subes la documentación, sigues el estado de tu solicitud y ves tus pagos.`, 'El enlace caduca en 30 minutos y solo sirve una vez. Cuando caduque, pide otro desde idesie.com/alumnos con tu email.']
     : ['Pulsa el botón para entrar en tu espacio de alumno. El enlace caduca en 30 minutos y solo sirve una vez.'];
   return { subject, ...mailShell('Espacio de alumno', hello(name), body, { label: 'Entrar en mi espacio', url: link }, 'Si no lo has pedido tú, ignora este correo: nadie puede entrar sin él.') };
 }
@@ -200,16 +203,16 @@ export async function findLeadFor(ownerId: string, email: string, phone: string)
 export async function createApplication(
   ownerId: string,
   student: Student,
-  v: { cohortId: string | null; country?: string; source: 'web' | 'invite'; leadId?: string | null }
+  v: { cohortId: string | null; country?: string; source: 'web' | 'invite'; leadId?: string | null; modality: Modality }
 ): Promise<{ app: ApplicationRow; created: boolean }> {
-  let q = supabaseAdmin.from('student_applications').select(APP_FIELDS).eq('student_id', student.id).not('status', 'in', '(rejected,withdrawn)');
+  let q = supabaseAdmin.from('student_applications').select(APP_FIELDS).eq('student_id', student.id).eq('program', programOf(v.modality)).not('status', 'in', '(rejected,withdrawn)');
   q = v.cohortId ? q.eq('cohort_id', v.cohortId) : q.is('cohort_id', null);
-  const { data: open } = await q.maybeSingle();
+  const { data: open } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (open) return { app: open as ApplicationRow, created: false };
   const leadId = v.leadId ?? (await findLeadFor(ownerId, student.email, student.phone))?.id ?? null;
   const { data, error } = await supabaseAdmin
     .from('student_applications')
-    .insert({ owner_id: ownerId, student_id: student.id, cohort_id: v.cohortId, country: v.country || '', source: v.source, lead_id: leadId, program: DEFAULT_PROGRAM })
+    .insert({ owner_id: ownerId, student_id: student.id, cohort_id: v.cohortId, country: v.country || '', source: v.source, lead_id: leadId, program: programOf(v.modality) })
     .select(APP_FIELDS)
     .single();
   if (error) throw new Error(error.message);
@@ -217,7 +220,7 @@ export async function createApplication(
 }
 
 export async function loadRequirements(ownerId: string, activeOnly = true): Promise<DocRequirement[]> {
-  let q = supabaseAdmin.from('student_doc_requirements').select('id, label, help, required, position, active').eq('owner_id', ownerId);
+  let q = supabaseAdmin.from('student_doc_requirements').select('id, label, help, required, position, active, modality').eq('owner_id', ownerId);
   if (activeOnly) q = q.eq('active', true);
   const { data } = await q.order('position', { ascending: true }).order('created_at', { ascending: true });
   return (data || []) as DocRequirement[];
@@ -260,6 +263,15 @@ export async function openCohorts(ownerId: string): Promise<{ id: string; name: 
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await supabaseAdmin.from('cohorts').select('id, name, starts_at').eq('owner_id', ownerId).gte('starts_at', today).order('starts_at', { ascending: true });
   return data || [];
+}
+
+/** La llamada reservada de esa persona, si está por venir (o acaba de empezar), para enseñarla en su espacio. */
+export async function upcomingCallOf(leadId: string | null, site: string, now = Date.now()): Promise<{ at: string; tz: string | null; meetUrl: string | null; manageUrl: string } | null> {
+  if (!leadId) return null;
+  const { data } = await supabaseAdmin.from('leads').select('call_at, answers').eq('id', leadId).maybeSingle();
+  if (!data?.call_at || new Date(data.call_at).getTime() < now - 3600_000) return null;
+  const meet = data.answers?.meet?.url;
+  return { at: data.call_at, tz: data.answers?.booking?.tz || null, meetUrl: typeof meet === 'string' && meet.startsWith('https://meet.google.com/') ? meet : null, manageUrl: manageCallUrl(site, leadId, leadToken(leadId)) };
 }
 
 /* ── Archivos privados ──────────────────────────────────────────────────── */

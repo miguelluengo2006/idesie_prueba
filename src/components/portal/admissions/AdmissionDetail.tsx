@@ -17,8 +17,7 @@ import {
   type ApplicationStatus,
   type DocRequirement,
   type StudentDocument,
-  type StudentPayment,
-} from '@/lib/students';
+  type StudentPayment, modalityOf } from '@/lib/students';
 import { cn } from '@/lib/utils';
 import { areaCls, inputCls, lblCls, primaryBtn } from './shared';
 
@@ -107,13 +106,13 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               {d.app.country && <span>{d.app.country}</span>}
               <span className="text-white/45">{d.student.last_login_at ? `Último acceso ${day(d.student.last_login_at)}` : 'Aún no ha entrado'}</span>
             </div>
-            <div className="max-w-xs">
+            {modalityOf(d.app.program) === 'online' ? <p className="text-sm text-white/70">{d.app.program}</p> : <div className="max-w-xs">
               <label className={lblCls} htmlFor="adm-cohort">Convocatoria</label>
               <select id="adm-cohort" className={inputCls} value={d.app.cohort_id || ''} onChange={(e) => act('cohort', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { cohortId: e.target.value || null } }))}>
                 <option value="">Sin convocatoria</option>
                 {cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            </div>
+            </div>}
           </div>
 
           {error && <p role="alert" className="text-sm text-[#dc4b34]">{error}</p>}
@@ -216,7 +215,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               <h3 className="pn-title">Pagos</h3>
               {sum && sum.totalCents > 0 && <span className="text-xs text-white/50 tabular-nums">Cobrado {formatEurCents(sum.paidCents)} de {formatEurCents(sum.totalCents)}</span>}
             </div>
-            {d.payments.length === 0 && !payForm && <p className="text-sm text-white/50">Sin pagos. Crea la reserva de plaza cuando le admitas.</p>}
+            {d.payments.length === 0 && !payForm && <p className="text-sm text-white/50">{modalityOf(d.app.program) === 'online' ? <>Las cuotas del online se crean en <a href="/portal/cuotas" className="underline underline-offset-4">Cuotas</a> con este mismo email, y le aparecen en su espacio.</> : 'Sin pagos. Crea la reserva de plaza cuando le admitas.'}</p>}
             <ul className="grid gap-2">
               {d.payments.map((p) => (
                 <li key={p.id} className={cn('rounded-2xl border border-[var(--portal-line)] p-3 flex flex-wrap items-center justify-between gap-3', p.status === 'cancelled' && 'opacity-50')}>

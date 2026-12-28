@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
-import { isApplicationStatus, isUuid } from '@/lib/students';
+import { isApplicationStatus, isUuid, reqsFor } from '@/lib/students';
 import { loadBundle, loadRequirements, mailStudent, signedFileUrl, studentUpdateEmail, syncLeadFromApplication } from '@/lib/studentsServer';
 
 const siteOf = (req: NextRequest) => (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   for (const d of docRows || []) docUrls[d.id] = await signedFileUrl(d.storage_path);
   const receiptUrls: Record<string, string | null> = {};
   for (const p of payRows || []) if (p.receipt_path) receiptUrls[p.id] = await signedFileUrl(p.receipt_path);
-  return NextResponse.json({ ...b, requirements: reqs, docUrls, receiptUrls });
+  return NextResponse.json({ ...b, requirements: reqsFor(reqs, b.app.program), docUrls, receiptUrls });
 }
 
 // PATCH /api/admissions/:id { status?, teamNotes?, cohortId?, message? } → decisión del equipo (avisa al alumno)

@@ -18,11 +18,11 @@ export default function InviteStudent({
 }: {
   token?: string;
   cohorts: Cohort[];
-  lead?: { id: string; name: string; email: string; phone: string; cohortId?: string | null };
+  lead?: { id: string; name: string; email: string; phone: string; cohortId?: string | null; online?: boolean };
   onClose: () => void;
   onDone: (applicationId: string) => void;
 }) {
-  const [f, setF] = useState({ name: lead?.name || '', email: lead?.email || '', phone: lead?.phone || '', cohortId: lead?.cohortId || cohorts[0]?.id || '' });
+  const [f, setF] = useState({ name: lead?.name || '', email: lead?.email || '', phone: lead?.phone || '', cohortId: lead?.cohortId || cohorts[0]?.id || '', modality: lead?.online ? 'online' : 'presencial' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
@@ -59,7 +59,14 @@ export default function InviteStudent({
             <input id="inv-phone" type="tel" className={inputCls} value={f.phone} onChange={set('phone')} required maxLength={40} />
           </div>
         </div>
-        {cohorts.length > 0 && (
+        <div>
+          <label className={lblCls} htmlFor="inv-mod">Modalidad</label>
+          <select id="inv-mod" className={inputCls} value={f.modality} onChange={set('modality')}>
+            <option value="presencial">Presencial</option>
+            <option value="online">Online</option>
+          </select>
+        </div>
+        {f.modality === 'presencial' && cohorts.length > 0 && (
           <div>
             <label className={lblCls} htmlFor="inv-cohort">Convocatoria</label>
             <select id="inv-cohort" className={inputCls} value={f.cohortId} onChange={set('cohortId')}>

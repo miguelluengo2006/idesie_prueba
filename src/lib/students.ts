@@ -1,6 +1,6 @@
 /**
  * Espacio de alumnos: piezas puras (sin base de datos ni red), compartidas por la web, el CRM y los tests.
- * Solicitud de plaza al Máster BIM presencial → documentación → revisión del equipo → pagos.
+ * Solicitud de plaza al Máster BIM (presencial u online) → documentación → revisión del equipo → pagos.
  */
 
 export const STUDENT_SESSION_COOKIE = '__Host-idesie_alumno';
@@ -12,6 +12,13 @@ export const STUDENT_ENTER_PATH = `${STUDENT_PATH}/entrar`;
 export const STUDENT_APP_PATH = `${STUDENT_PATH}/mi-solicitud`;
 
 export const DEFAULT_PROGRAM = 'Máster BIM Full Time (presencial)';
+export const ONLINE_PROGRAM = 'Máster BIM Online';
+export const CAMPUS_URL = 'https://aula.idesie.com/';
+export type Modality = 'presencial' | 'online';
+export const modalityOf = (program: string): Modality => (/online/i.test(program) ? 'online' : 'presencial');
+export const programOf = (m: Modality) => (m === 'online' ? ONLINE_PROGRAM : DEFAULT_PROGRAM);
+/** Los documentos que le tocan a esa solicitud: los comunes y los de su modalidad. */
+export const reqsFor = <T extends { modality?: string }>(reqs: T[], program: string): T[] => reqs.filter((r) => !r.modality || r.modality === 'all' || r.modality === modalityOf(program));
 export const STORAGE_BUCKET = 'student-docs';
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const ALLOWED_MIME: Record<string, string> = {
@@ -68,6 +75,8 @@ export interface DocRequirement {
   required: boolean;
   position: number;
   active: boolean;
+  /** A quién se le pide: a todos o solo a una modalidad */
+  modality?: 'all' | Modality;
 }
 
 export interface StudentDocument {
@@ -209,16 +218,18 @@ export function validateUpload(file: { size: number; type: string; name: string 
 }
 
 /** Validación del formulario «Solicitar plaza». */
-export function validateApplicationForm(b: any): { values: { name: string; email: string; phone: string; country: string; cohortId: string | null } } | { error: string } {
+export function validateApplicationForm(b: any): { values: { name: string; email: string; phone: string; country: string; cohortId: string | null; modality: Modality } } | { error: string } {
   const name = String(b?.name ?? '').trim().slice(0, 160);
   const email = String(b?.email ?? '').trim().toLowerCase();
   const phone = String(b?.phone ?? '').trim().slice(0, 40);
   const country = String(b?.country ?? '').trim().slice(0, 80);
-  const cohortId = isUuid(b?.cohortId) ? b.cohortId : null;
+  const modality: Modality = b?.modality === 'online' ? 'online' : 'presencial';
+  // El online no tiene convocatorias
+  const cohortId = modality === 'presencial' && isUuid(b?.cohortId) ? b.cohortId : null;
   if (name.length < 3) return { error: 'Escribe tu nombre y apellidos.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return { error: 'Escribe un email válido.' };
   if (phone.replace(/\D/g, '').length < 7) return { error: 'Escribe tu teléfono con el prefijo de tu país.' };
-  return { values: { name, email, phone, country, cohortId } };
+  return { values: { name, email, phone, country, cohortId, modality } };
 }
 
 /** Etapa del lead en el CRM según la solicitud y los pagos (nunca baja de etapa: lo decide quien llama). */

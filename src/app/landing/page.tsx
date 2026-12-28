@@ -90,7 +90,7 @@ const FAQS = [
   {
     topic: 'Admisión',
     q: '¿Qué pasa después de inscribirme?',
-    a: 'El formulario te hace unas preguntas y te dice qué modalidad te encaja. En el presencial eliges día y hora para una llamada de 30 minutos con admisiones: vemos tu perfil, resolvemos tus dudas y, si encajas, reservas tu plaza. En el online puedes ver el precio y reservar directamente desde la web, o hablar antes con nosotros.',
+    a: 'El formulario te hace unas preguntas, te dice qué modalidad te encaja y eliges día y hora para una llamada de 30 minutos con admisiones. Vemos tu perfil, resolvemos tus dudas y, si encajas, te explicamos cómo reservar tu plaza.',
   },
 ];
 

@@ -441,7 +441,7 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                 <InviteStudent
                   token={accessToken}
                   cohorts={cohorts || []}
-                  lead={{ id: lead.id, name: lead.name || '', email: lead.email || '', phone: lead.phone || '', cohortId: lead.cohort_id ?? null }}
+                  lead={{ id: lead.id, name: lead.name || '', email: lead.email || '', phone: lead.phone || '', cohortId: lead.cohort_id ?? null, online: /online/i.test(lead.answers?.needs?.[0] || '') }}
                   onClose={() => setInviteOpen(false)}
                   onDone={(appId) => {
                     setInviteOpen(false);

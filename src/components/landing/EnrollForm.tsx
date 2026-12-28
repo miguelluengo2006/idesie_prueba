@@ -93,7 +93,6 @@ export default function EnrollForm() {
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [serverError, setServerError] = useState<string | null>(null);
   const [lead, setLead] = useState<{ id: string; token: string } | null>(null);
-  const [talk, setTalk] = useState(false);
   const [booked, setBooked] = useState<BookedCall | null>(null);
 
   const [phoneError, setPhoneError] = useState<string | null>('Escribe tu teléfono.');
@@ -139,7 +138,7 @@ export default function EnrollForm() {
     const el = titleRef.current;
     el?.focus({ preventScroll: true });
     if (el && (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().top > window.innerHeight * 0.6)) el.scrollIntoView({ block: 'center' });
-  }, [step, status, talk, booked]);
+  }, [step, status, booked]);
 
   const track = (what: string, value: string) => {
     metaTrackCustom('EnrollStep', { step: what, value });
@@ -275,50 +274,22 @@ export default function EnrollForm() {
       <Link href="/agendar-llamada" className="btn-slab mt-6 self-start">Elegir día y hora</Link>
     );
 
-    if (outcome === 'call' || talk) {
-      return (
-        <div className="flex flex-col">
-          <h3 ref={titleRef} tabIndex={-1} className={heading}>{`${firstName}, elige cuándo hablamos`}</h3>
-          <p className="mt-4 text-[17px] leading-relaxed">Ya tenemos tus datos. Son 30 minutos con admisiones para ver tu perfil y resolver tus dudas, sin compromiso.</p>
-          {scheduler}
-          {whatsapp}
-        </div>
-      );
-    }
-
-    const talkButton = (label: string, main = false) => (
-      <button type="button" onClick={() => { moved.current = true; setTalk(true); }} className={main ? 'btn-slab mt-6 w-full' : 'link mt-4 min-h-11 inline-flex items-center self-start text-[17px] font-semibold cursor-pointer'}>{label}</button>
-    );
-
-    if (outcome === 'buy') {
-      return (
-        <div className="flex flex-col">
-          <h3 ref={titleRef} tabIndex={-1} className={heading}>{`${firstName}, ya puedes reservar tu plaza`}</h3>
-          <p className="mt-4 text-[17px] leading-relaxed">Todo se hace desde la web. Ahí ves el precio, qué incluye y cómo se reserva. Si prefieres hablarlo antes, elige día y hora.</p>
-          <Link href="/tienda/master-bim-online" onClick={() => gaEvent('online_price_click', { place: 'tras_inscripcion' })} className="btn-slab mt-6 w-full">
-            Ver precio y reservar plaza <ArrowRight className="w-5 h-5" aria-hidden="true" />
-          </Link>
-          {talkButton('Prefiero hablar antes')}
-          {whatsapp}
-        </div>
-      );
-    }
-    if (outcome === 'degree') {
-      return (
-        <div className="flex flex-col">
-          <h3 ref={titleRef} tabIndex={-1} className={heading}>{`Gracias, ${firstName}. Una cosa antes de seguir`}</h3>
-          <p className="mt-4 text-[17px] leading-relaxed">Para entrar en el presencial hace falta titulación universitaria en arquitectura, ingeniería o equivalente. Si crees que tu formación o tu experiencia encajan, lo vemos contigo en una llamada.</p>
-          {talkButton('Quiero que lo veamos', true)}
-          {whatsapp}
-        </div>
-      );
-    }
+    const intro = {
+      call: 'Son 30 minutos con admisiones para ver tu perfil, la empresa y el visado si vienes de fuera. Sin compromiso.',
+      degree: 'El presencial pide titulación universitaria en arquitectura, ingeniería o equivalente. En la llamada vemos si tu formación o tu experiencia encajan.',
+      buy: 'Son 30 minutos con admisiones para ver si te encaja, resolver tus dudas y explicarte cómo empezar. Sin compromiso.',
+      explore: 'No tienes que decidir nada: en 30 minutos te contamos cómo es y te resolvemos lo que quieras saber.',
+    }[outcome];
     return (
       <div className="flex flex-col">
-        <h3 ref={titleRef} tabIndex={-1} className={heading}>{`Gracias, ${firstName}. Míralo con calma`}</h3>
-        <p className="mt-4 text-[17px] leading-relaxed">Aquí tienes los módulos, el calendario y las herramientas del online. Cuando quieras dar el paso, reservas desde la web o hablas con nosotros.</p>
-        <a href="#temario" onClick={() => window.dispatchEvent(new CustomEvent(PROGRAM_EVENT, { detail: program }))} className="btn-slab mt-6 w-full">Ver el programa online</a>
-        {talkButton('Prefiero hablar con alguien')}
+        <h3 ref={titleRef} tabIndex={-1} className={heading}>{`${firstName}, elige cuándo hablamos`}</h3>
+        <p className="mt-4 text-[17px] leading-relaxed">{intro}</p>
+        {scheduler}
+        {program === 'online' && (
+          <Link href="/tienda/master-bim-online" onClick={() => gaEvent('online_price_click', { place: 'tras_inscripcion' })} className="link mt-5 min-h-11 inline-flex items-center self-start text-[17px] font-semibold">
+            Ver el precio del online
+          </Link>
+        )}
         {whatsapp}
       </div>
     );
@@ -472,7 +443,7 @@ export default function EnrollForm() {
             {status === 'sending' ? (
               <><Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> Enviando…</>
             ) : (
-              <>{{ call: 'Elegir día y hora', degree: 'Continuar', buy: 'Ver cómo reservar', explore: 'Ver el programa' }[outcomeFor(program, quiz)]} <ArrowRight className="w-5 h-5" aria-hidden="true" /></>
+              <>Elegir día y hora <ArrowRight className="w-5 h-5" aria-hidden="true" /></>
             )}
           </button>
           <p id={`${uid}-legal`} className="text-[15px] leading-snug text-[var(--muted)]">

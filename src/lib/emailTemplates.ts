@@ -402,7 +402,7 @@ export interface LeadAckData {
   bookingUrl: string;
   /** Chat de WhatsApp de admisiones con el mensaje escrito */
   whatsappUrl: string;
-  /** Página del online con el precio y la reserva: si está, ese es el siguiente paso y la llamada es opcional */
+  /** Página del online con el precio, como enlace secundario */
   shopUrl?: string;
   brand?: string;
 }
@@ -416,9 +416,9 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
   const first = d.name.trim().split(/\s+/)[0] || '';
   const hello = first ? `Hola ${first},` : 'Hola,';
   const subject = `${first ? `${first}, ` : ''}hemos recibido tu inscripción al ${d.interest}`;
-  const nextTitle = d.shopUrl ? 'Reservar tu plaza desde la web' : 'Una llamada de 30 minutos con admisiones';
+  const nextTitle = 'Una llamada de 30 minutos con admisiones';
   const nextText = d.shopUrl
-    ? 'En la página del máster ves el precio, qué incluye y cómo se reserva. Si prefieres hablarlo antes, elige día y hora y te llamamos. Sin compromiso.'
+    ? 'Vemos si te encaja, resolvemos tus dudas y te explicamos cómo empezar. Sin compromiso.'
     : 'Hablamos de tu perfil, resolvemos tus dudas (empresa, horarios, título, visado si vienes de fuera) y, si encajas, te explicamos cómo reservar tu plaza. Sin compromiso.';
 
   const html = customerShell(
@@ -430,7 +430,7 @@ export function leadAckEmail(d: LeadAckData): RenderedEmail {
         <div style="margin-top:8px;font:800 20px/1.25 ${FONT};letter-spacing:-.01em;color:${C.ink};">${esc(nextTitle)}</div>
         <p style="margin:8px 0 0;font:400 15px/1.6 ${FONT};color:${C.ink};">${esc(nextText)}</p>
       </div>
-      <div style="margin:22px 0 8px;">${d.shopUrl ? button(d.shopUrl, 'Ver precio y reservar', true) : ''}${button(d.bookingUrl, 'Elegir día y hora', !d.shopUrl)}${d.shopUrl ? '' : button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
+      <div style="margin:22px 0 8px;">${button(d.bookingUrl, 'Elegir día y hora', true)}${d.shopUrl ? button(d.shopUrl, 'Ver el precio', false) : button(d.whatsappUrl, 'Escribir por WhatsApp', false)}</div>
       <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Si ya has elegido día y hora, no tienes que hacer nada más. Puedes responder a este correo con cualquier duda.</p>`,
     subject
   );

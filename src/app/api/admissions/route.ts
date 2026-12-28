@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
-import { docsProgress, paymentsSummary, type StudentDocument, type StudentPayment } from '@/lib/students';
+import { docsProgress, modalityOf, reqsFor, paymentsSummary, type StudentDocument, type StudentPayment } from '@/lib/students';
 import { loadRequirements } from '@/lib/studentsServer';
 
 // GET /api/admissions → solicitudes de plaza con su avance de documentos y pagos
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if ('error' in auth) return auth.error;
   const { data: apps, error } = await supabaseAdmin
     .from('student_applications')
-    .select('id, status, source, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone)')
+    .select('id, status, source, program, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone)')
     .eq('owner_id', auth.ownerId)
     .order('updated_at', { ascending: false })
     .limit(500);
@@ -27,12 +27,13 @@ export async function GET(req: NextRequest) {
   const list = (apps || []).map((a: any) => {
     const d = byApp((docs.data || []) as any[], a.id) as unknown as StudentDocument[];
     const p = byApp((pays.data || []) as any[], a.id) as unknown as StudentPayment[];
-    const prog = docsProgress(reqs, d);
+    const prog = docsProgress(reqsFor(reqs, a.program), d);
     const pay = paymentsSummary(p, today);
     return {
       id: a.id,
       status: a.status,
       source: a.source,
+      modality: modalityOf(a.program),
       cohortId: a.cohort_id,
       leadId: a.lead_id,
       country: a.country,
