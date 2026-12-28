@@ -4,6 +4,7 @@
  */
 
 import { EXPLORING } from '@/lib/enroll';
+import { waRecipient } from '@/lib/phone';
 
 export interface WaLast {
   body: string;
@@ -15,6 +16,7 @@ export interface WaLast {
 
 export interface ConversationLead {
   status: string;
+  phone?: string | null;
   setter_mode?: 'ai' | 'human' | 'off' | null;
   contact_attempts?: number | null;
   last_contact_at?: string | null;
@@ -53,6 +55,8 @@ export const TOMAS_CHATS: boolean = true;
 export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS && TOMAS_CHATS): boolean {
   if (!starts) return false;
   if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
+  // Sin prefijo de país no se le puede escribir: que salga en «Hoy toca» en vez de esperar para siempre
+  if (l.phone !== undefined && !waRecipient(l.phone)) return false;
   if (l.answers?.timeline === EXPLORING) return false; // dijo que solo está mirando: no se le escribe
   if ((l.contact_attempts || 0) > 0 || l.last_contact_at || l.wa_last_inbound_at || (l.wa_count || 0) > 0) return false;
   return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;

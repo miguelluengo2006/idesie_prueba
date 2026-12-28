@@ -12,6 +12,10 @@ describe('conversationState', () => {
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, false)).toBe(false);
   });
+  it('sin prefijo de país le toca al equipo, no se queda esperando', () => {
+    expect(awaitingTomas({ ...base, setter_mode: 'ai', phone: '300 000 0000' }, now, true)).toBe(false);
+    expect(awaitingTomas({ ...base, setter_mode: 'ai', phone: '+57 300 000 0000' }, now, true)).toBe(true);
+  });
   it('los antiguos (más de 10 días) ya no esperan a Gisella', () => {
     expect(conversationState({ ...base, created_at: '2026-12-01T10:00:00Z', setter_mode: 'ai' }, now)).toBe('none');
   });

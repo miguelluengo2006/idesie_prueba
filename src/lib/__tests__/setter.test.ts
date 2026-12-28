@@ -12,6 +12,7 @@ describe('WhatsApp Cloud', () => {
     expect(waRecipient('+57 300 123 4567')).toBe('573001234567');
     expect(waRecipient('600 112 233')).toBe('34600112233');
     expect(waRecipient('0054 9 11 5555 6666')).toBe('5491155556666');
+    expect(waRecipient('011 5555 6666')).toBeNull(); // marcado desde dentro de Argentina
     expect(waRecipient('11 5555 6666')).toBeNull(); // Buenos Aires sin +54: no se sabe el país
   });
   it('solo acepta avisos firmados con el secreto de la app', () => {

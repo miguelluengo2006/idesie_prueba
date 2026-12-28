@@ -14,5 +14,7 @@ export function waRecipient(phone: string | null | undefined): string | null {
     if (digits.length === 9 && /^[67]/.test(digits)) digits = `34${digits}`;
     else if (!(digits.length >= 11 && digits.length <= 15)) return null;
   }
+  // Ningún prefijo de país empieza por 0: es un número escrito como se marca dentro de su país (011…)
+  if (digits.startsWith('0')) return null;
   return digits.length >= 10 && digits.length <= 15 ? digits : null;
 }
