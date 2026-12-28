@@ -158,7 +158,7 @@ export function PortalBottomNav() {
   const current = locate(usePathname())?.section.id;
   const badges = useBadges();
   return (
-    <nav aria-label="Secciones del CRM" className="md:hidden shrink-0 border-t border-[var(--portal-line)] bg-[var(--portal-surface)] grid grid-cols-5" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Secciones del CRM" className="md:hidden shrink-0 border-t border-[var(--portal-line)] bg-[var(--portal-surface)] grid grid-flow-col auto-cols-fr" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {MAIN_SECTIONS.map((s) => {
         const active = s.id === current;
         const n = badges[s.id] || 0;

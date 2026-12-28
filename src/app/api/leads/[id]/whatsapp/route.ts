@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAgencyPrincipal } from '@/lib/agencyAccess';
 import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidUUID, sanitizeString } from '@/lib/validation';
+import { WA_TEMPLATES } from '@/lib/conversation';
 import { followupTemplateName, sendHumanMessage, sendTeamTemplate, setterEnabled } from '@/lib/setter/engine';
 import { withinServiceWindow } from '@/lib/whatsappCloud';
 
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     mode: g.lead.setter_mode,
     windowOpen: withinServiceWindow(g.lead.wa_last_inbound_at),
     setterOn: setterEnabled(),
-    canTemplate: !!followupTemplateName(),
+    canTemplate: WA_TEMPLATES && !!followupTemplateName(),
   });
 }
 

@@ -38,6 +38,11 @@ describe('conversationState', () => {
   it('un descartado que escribe no cuenta como «te necesita»', () => {
     expect(conversationState({ ...base, status: 'lost', setter_mode: 'human', wa_count: 1, wa_last: msg('in', 'lead') as any }, now)).toBe('team');
   });
+  it('con el WhatsApp en el móvil, el CRM no puede saber quién espera respuesta', () => {
+    const l = { ...base, status: 'contacted', setter_mode: 'human' as const, wa_count: 3, wa_last: msg('in', 'lead') as any };
+    expect(conversationState(l, now, false, true)).toBe('needs_team');
+    expect(conversationState(l, now, false, false)).toBe('team');
+  });
   it('pausado', () => {
     expect(conversationState({ ...base, setter_mode: 'off' }, now)).toBe('paused');
   });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Loader2, PauseCircle, Send, UserRound } from 'lucide-react';
-import { TOMAS_CHATS } from '@/lib/conversation';
+import { TOMAS_CHATS, WA_API } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 
 interface Msg {
@@ -61,7 +61,7 @@ export default function WhatsAppThread({
   showModes?: boolean;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [mode, setMode] = useState<Mode>('ai');
+  const [mode, setMode] = useState<Mode>(TOMAS_CHATS ? 'ai' : 'human');
   const [windowOpen, setWindowOpen] = useState(false);
   const [setterOn, setSetterOn] = useState(false);
   const [canTemplate, setCanTemplate] = useState(false);
@@ -152,13 +152,13 @@ export default function WhatsAppThread({
   let lastDay = '';
   return (
     <div className={cn('flex flex-col', fill ? 'flex-1 min-h-0' : 'gap-4')}>
-      {!setterOn && (
+      {WA_API && !setterOn && (
         <p className={cn('text-xs text-white/60 rounded-xl border border-white/10 px-3 py-2', fill && 'mx-4 mt-3')}>
           WhatsApp por la API aún no está conectado del todo: verás la conversación, pero no se enviarán mensajes.
         </p>
       )}
 
-      {showModes && (
+      {WA_API && TOMAS_CHATS && showModes && (
         <div className={cn('flex items-center gap-3 flex-wrap', fill && 'px-4 py-2.5 border-b border-white/10')}>
           <div role="radiogroup" aria-label="Quién contesta" className="pn-seg">
             {MODES.map((m) => (
@@ -175,7 +175,7 @@ export default function WhatsAppThread({
       <ol ref={listRef} className={cn('flex flex-col gap-1.5 overflow-y-auto overscroll-contain', fill ? 'flex-1 min-h-0 px-4 py-4' : 'max-h-[46vh] pr-1')} aria-label="Mensajes" aria-live="polite">
         {messages.length === 0 && (
           <li className="m-auto max-w-xs text-center text-sm text-white/50">
-            {mode === 'ai' ? 'Aún no hay mensajes. Gisella le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
+            {TOMAS_CHATS && mode === 'ai' ? 'Aún no hay mensajes. Gisella le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
           </li>
         )}
         {messages.map((m, i) => {
@@ -202,7 +202,9 @@ export default function WhatsAppThread({
       </ol>
 
       <div className={cn(fill && 'border-t border-white/10 px-4 py-3 bg-[var(--portal-surface)]')}>
-        {windowOpen ? (
+        {!WA_API ? (
+          <p className="text-xs text-white/60">Mensajes de cuando el WhatsApp estaba en el CRM. Los nuevos están en la app de WhatsApp.</p>
+        ) : windowOpen ? (
           <>
             <label htmlFor={`wa-draft-${leadId}`} className="sr-only">Mensaje</label>
             <div className="flex gap-2 items-end">
@@ -211,7 +213,7 @@ export default function WhatsAppThread({
                 rows={Math.min(5, Math.max(1, draft.split('\n').length))}
                 value={draft}
                 disabled={busy}
-                placeholder={mode === 'ai' ? 'Escribe para tomar el control (Gisella dejará de contestar)…' : 'Escribe un mensaje…'}
+                placeholder={TOMAS_CHATS && mode === 'ai' ? 'Escribe para tomar el control (Gisella dejará de contestar)…' : 'Escribe un mensaje…'}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -230,7 +232,7 @@ export default function WhatsAppThread({
         ) : (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
             <p className="text-xs text-white/60">
-              {messages.length === 0 ? 'Todavía no ha escrito por WhatsApp.' : 'Han pasado más de 24 h desde su último mensaje.'} WhatsApp solo deja escribirle con una plantilla aprobada.
+              {messages.length === 0 ? 'Todavía no ha escrito por WhatsApp.' : 'Han pasado más de 24 h desde su último mensaje.'} {canTemplate ? 'WhatsApp solo deja escribirle con una plantilla aprobada.' : 'Desde aquí ya no se le puede contestar: escríbele desde tu móvil con el botón de WhatsApp de su ficha.'}
             </p>
             {canTemplate && (
               <button onClick={() => post({ template: 'followup' })} disabled={busy} className="shrink-0 h-9 px-4 rounded-full portal-cta text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer">

@@ -1,3 +1,4 @@
+import { TOMAS_STARTS } from '@/lib/conversation';
 import { describe, expect, it } from 'vitest';
 import { CANT_MOVE, EXPLORING, FIRST_JOB, KEEP_JOB, NO_DEGREE, PART_TIME, QUESTIONS, guideQuestions, outcomeFor, quizSummary, recommend, sanitizeQuiz, type Quiz } from '../enroll';
 import { NOTICE_AFTER_MIN, noticeDue } from '../setter/engine';
@@ -46,7 +47,7 @@ describe('único aviso a quien no reserva', () => {
   const ago = (min: number) => new Date(now - min * 60000).toISOString();
   const lead = { setter_mode: 'ai', status: 'new', phone: '+57 300 123 4567', created_at: ago(NOTICE_AFTER_MIN + 1), answers: {} };
   it('sale pasada una hora', () => {
-    expect(noticeDue(lead, now)).toBe(true);
+    expect(noticeDue(lead, now)).toBe(TOMAS_STARTS); // con los mensajes automáticos apagados no sale nunca
     expect(noticeDue({ ...lead, created_at: ago(5) }, now)).toBe(false);
   });
   it('no sale si reservó, si escribió, si ya se le avisó, si solo mira o si es de noche allí', () => {

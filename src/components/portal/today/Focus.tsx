@@ -8,10 +8,10 @@ import Avatar from '@/components/portal/Avatar';
 import CallOutcome from '@/components/portal/CallOutcome';
 import WhatsAppThread from '@/components/portal/WhatsAppThread';
 import { crm } from '@/components/portal/crmApi';
-import { leadInterest, statusMeta } from '@/components/portal/leadMeta';
+import { leadInterest, statusMeta, whatsappUrl } from '@/components/portal/leadMeta';
 import { MoreMenu } from '@/components/portal/ui';
 import { formatCallDate, formatCallTime } from '@/lib/booking';
-import { lastPreview, tomasFacts } from '@/lib/conversation';
+import { canReplyInCrm, lastPreview, tomasFacts } from '@/lib/conversation';
 import { daysUntilDiscard, phoneCountry, phoneFlag } from '@/lib/leadActions';
 import { lastNote, waitedFor, waiting } from '@/lib/todayWork';
 import type { StudentTodo } from './useStudentTodos';
@@ -106,6 +106,7 @@ export default function Focus({ kind, items, leads, token, refetch, onOpen, onEx
 function LeadCard({ kind, lead, heading, token, refetch, hasNext, onNext, onLater, onOpen }: { kind: FocusKind; lead: Lead; heading: React.RefObject<HTMLHeadingElement | null>; token?: string; refetch: () => Promise<void>; hasNext: boolean; onNext: () => void; onLater: () => void; onOpen: () => void }) {
   const [chat, setChat] = useState(kind === 'responder');
   const [asking, setAsking] = useState(kind === 'apuntar');
+  const [wrote, setWrote] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const country = phoneCountry(lead.phone);
@@ -159,7 +160,11 @@ function LeadCard({ kind, lead, heading, token, refetch, hasNext, onNext, onLate
       )}
 
       <div className="mt-7 flex flex-wrap items-center gap-2">
-        {lead.phone && !chat && <button type="button" onClick={() => setChat(true)} className={kind === 'contactar' ? 'inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer' : 'pn-btn-ghost !h-11 !px-5 !text-[15px]'}><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</button>}
+        {lead.phone && !chat && <button type="button" onClick={() => {
+          if (canReplyInCrm(lead)) return setChat(true);
+          window.open(whatsappUrl(lead.phone) || '', '_blank', 'noopener,noreferrer');
+          setWrote(true);
+        }} className={kind === 'contactar' ? 'inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer' : 'pn-btn-ghost !h-11 !px-5 !text-[15px]'}><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</button>}
         {lead.phone && <a href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} onClick={() => setAsking(true)} className="pn-btn-ghost !h-11 !px-5 !text-[15px]"><Phone className="w-4 h-4" aria-hidden="true" /> Llamar</a>}
         {kind === 'contactar' && (
           <MoreMenu
@@ -174,6 +179,7 @@ function LeadCard({ kind, lead, heading, token, refetch, hasNext, onNext, onLate
         )}
         <span className="ml-auto flex gap-2">
           {hasNext && <button type="button" onClick={onLater} className="pn-btn-ghost !h-11 !px-5 !text-[15px]"><Clock className="w-4 h-4" aria-hidden="true" /> Luego</button>}
+          {wrote && kind === 'contactar' && <button type="button" disabled={busy} onClick={() => act({ action: 'whatsapp' })} className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer">Ya le he escrito <ArrowRight className="w-4 h-4" aria-hidden="true" /></button>}
           {chat && kind !== 'apuntar' && <button type="button" onClick={onNext} className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer">{hasNext ? 'Siguiente' : 'Terminar'} <ArrowRight className="w-4 h-4" aria-hidden="true" /></button>}
         </span>
       </div>

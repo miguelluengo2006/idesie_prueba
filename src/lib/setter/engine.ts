@@ -14,7 +14,10 @@ import { leadTimeZone } from '@/lib/setter/slots';
 import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { sendTelegram } from '@/lib/telegram';
 import { EXPLORING } from '@/lib/enroll';
-import { TOMAS_CHATS, TOMAS_STARTS } from '@/lib/conversation';
+import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
+import { isValidEmail } from '@/lib/validation';
+import { esc } from '@/lib/emailTemplates';
+import { TOMAS_CHATS, TOMAS_STARTS, WA_API, WA_TEMPLATES } from '@/lib/conversation';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -295,14 +298,14 @@ export const isQuietHour = (tz: string, now = Date.now()) => {
 /** Seguimientos (los lanzan la tarea de cada hora y la diaria). Devuelve cuántos mensajes se han enviado. */
 export async function runFollowups(supabase: SupabaseClient, ownerId: string, siteOrigin = ''): Promise<number> {
   const template = process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim();
-  if (!setterEnabled()) return 0;
+  // Sin conversación automática no hay seguimientos ni descarte por no contestarlos: decide el equipo
+  if (!TOMAS_CHATS || !setterEnabled()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').in('status', ['new', 'contacted', 'followup']);
   let sent = 0;
   const discarded: string[] = [];
   for (const lead of data || []) {
     const kind = nextNudge(lead);
     if (!kind) continue;
-    if (!TOMAS_CHATS && kind !== 'discard') continue; // sin conversación no hay segundo mensaje
     if (kind === 'discard') {
       const note = `[${new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' })}] Descartado automáticamente: no contestó al mensaje de seguimiento.`;
       const { error } = await supabase
@@ -398,8 +401,24 @@ export function meetCode(url: unknown): string | null {
   return m ? m[1] : null;
 }
 
+/** Recordatorio de la llamada por email, cuando el WhatsApp no está en la API. */
+async function emailReminder(supabase: SupabaseClient, ownerId: string, lead: any, text: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isValidEmail(lead.email || '')) return { ok: false, error: 'no tenemos su email' };
+  try {
+    const mailer = await resolveLeadMailer(supabase, ownerId);
+    if (!mailer) return { ok: false, error: 'el correo no está configurado' };
+    const [, day, time] = reminderParams(lead);
+    const meet = lead.answers?.meet?.url;
+    const html = `<p>${esc(meet ? text.slice(0, text.lastIndexOf(' ')) : text)}${meet ? ` <a href="${esc(meet)}">${esc(meet)}</a>` : ''}</p><p>Si necesitas cambiar la hora, responde a este correo.</p><p>Admisiones · IDESIE</p>`;
+    await sendLeadMail(mailerFor(mailer, lead.email), { subject: `Tu llamada con IDESIE: ${day}, ${time}`, html, text: `${text}\n\nSi necesitas cambiar la hora, responde a este correo.\n\nAdmisiones · IDESIE`, replyTo: mailer.to.split(',')[0].trim(), idempotencyKey: `call-reminder-${lead.id}-${lead.call_at}` });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'no se pudo enviar el email' };
+  }
+}
+
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
-  if (!whatsappConfigured()) return 0;
+  if (WA_API && WA_TEMPLATES && !whatsappConfigured()) return 0;
   const plainTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
   const meetTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER_MEET?.trim();
   const { data } = await supabase
@@ -417,7 +436,11 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
     // Con videollamada: la plantilla con botón al Meet; si no la hay, la normal (el enlace le llega por email)
     const code = meetCode(lead.answers?.meet?.url);
     const template = code && meetTemplate ? meetTemplate : plainTemplate;
-    const res = !to
+    // Fuera de las 24 h y sin plantillas, el recordatorio va por email
+    const byEmail = !WA_API || (!open && !WA_TEMPLATES);
+    const res = byEmail
+      ? await emailReminder(supabase, ownerId, lead, text)
+      : !to
       ? { ok: false, error: 'teléfono sin prefijo de país' }
       : open
         ? await sendText(to, text)
@@ -434,17 +457,18 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
       ).catch(() => false);
       continue;
     }
+    sent++;
+    if (byEmail) continue;
     const [, day, time] = reminderParams(lead);
     await saveMessage(supabase, {
       owner_id: ownerId,
       lead_id: lead.id,
       direction: 'out',
-      author: open ? 'ai' : 'system',
+      author: open && TOMAS_CHATS ? 'ai' : 'system',
       body: open ? text : `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`,
       wa_message_id: (res as any).id,
       status: 'sent',
     });
-    sent++;
   }
   return sent;
 }

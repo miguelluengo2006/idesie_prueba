@@ -38,6 +38,7 @@ const nextConfig: NextConfig = {
       // La versión del dominio (con o sin www) se decide en Vercel → Domains, no aquí: una regla duplicada provoca bucles de redirección
       ...REDIRECTS.map((r) => ({ ...r, permanent: true })),
       // «Proceso» se unió al tablero de Leads
+      { source: '/portal/gisella', destination: '/portal/conversaciones', permanent: false },
       { source: '/portal/timeline', destination: '/portal/leads', permanent: false },
     ];
   },

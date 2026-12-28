@@ -11,7 +11,7 @@ import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import { Page, Skeleton } from '@/components/portal/ui';
 import { callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { callsToLog } from '@/lib/callLog';
-import { conversationState } from '@/lib/conversation';
+import { WA_API } from '@/lib/conversation';
 import { campaignFunnel, enrolledCount, goalProgress } from '@/lib/dashboard';
 import { dueToday, handoffs } from '@/lib/todayWork';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,7 @@ import Focus, { FOCUS_TITLE, type FocusItem, type FocusKind } from './Focus';
 import { useStudentTodos } from './useStudentTodos';
 
 const TILES: { kind: FocusKind; one: string; many: string; cta: string }[] = [
-  { kind: 'responder', one: 'Espera respuesta', many: 'Esperan respuesta', cta: 'Responder' },
+  ...(WA_API ? [{ kind: 'responder' as const, one: 'Espera respuesta', many: 'Esperan respuesta', cta: 'Responder' }] : []),
   { kind: 'apuntar', one: 'Llamada por apuntar', many: 'Llamadas por apuntar', cta: 'Apuntar' },
   { kind: 'contactar', one: 'Por contactar', many: 'Por contactar', cta: 'Empezar' },
   { kind: 'alumnos', one: 'Alumno te necesita', many: 'Alumnos te necesitan', cta: 'Revisar' },
@@ -62,7 +62,6 @@ export default function Today() {
         contactar: dueToday(leads, at).filter((l) => !seen.has(l.id)).map(item),
         alumnos: students.todos.map((t): FocusItem => ({ id: t.id, name: t.name, todo: t })),
       } satisfies Record<FocusKind, FocusItem[]>,
-      gisella: leads.filter((l) => conversationState(l, now) === 'tomas').length,
       goal: goalProgress(enrolledCount(leads), now),
       funnel: campaignFunnel(leads),
     };
@@ -107,7 +106,7 @@ export default function Today() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-3 md:gap-5">
         {TILES.map((t) => {
           const rows = s.items[t.kind];
           const hot = t.kind === first;
@@ -127,7 +126,7 @@ export default function Today() {
       </div>
       {students.failed && <p role="alert" className="text-sm text-[var(--danger)]">No se han podido cargar todos los pendientes de alumnos. Míralos en Alumnos.</p>}
 
-      <section className="grid gap-5 md:grid-cols-[minmax(0,1.3fr)_repeat(3,auto)] md:gap-10 md:items-end pt-2" aria-label="Cómo va el máster">
+      <section className="grid gap-5 md:grid-cols-[minmax(0,1.3fr)_repeat(2,auto)] md:gap-10 md:items-end pt-2" aria-label="Cómo va el máster">
         <div>
           <p><span className="text-2xl font-semibold tabular-nums">{g.enrolled}</span> <span className="text-white/65">de {g.goal} matrículas del BIM, {g.daysLeft > 0 ? `quedan ${g.daysLeft} días` : 'plazo terminado'}</span></p>
           <div className="mt-3 pn-goal-track" role="img" aria-label={`${g.enrolled} de ${g.goal} matrículas. Hoy tocarían ${g.expected}.`}>
@@ -136,7 +135,7 @@ export default function Today() {
           </div>
           {g.pace !== 'done' && <p className="mt-2.5 text-sm text-white/65">La raya marca hoy: tocarían {g.expected}.</p>}
         </div>
-        {[['Leads desde el 2 de diciembre', s.funnel.leads], ['Han llegado a la llamada', s.funnel.call], ['Conversaciones de Gisella', s.gisella]].map(([label, n]) => (
+        {[['Leads desde el 2 de diciembre', s.funnel.leads], ['Han llegado a la llamada', s.funnel.call]].map(([label, n]) => (
           <p key={label} className="flex md:block items-baseline justify-between gap-3 md:max-w-[130px]"><span className="md:block text-2xl font-semibold tabular-nums order-2">{n}</span><span className="text-sm text-white/65">{label}</span></p>
         ))}
       </section>

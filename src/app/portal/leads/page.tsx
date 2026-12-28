@@ -34,7 +34,8 @@ import CohortModal from '@/components/portal/CohortModal';
 import { PIPELINE, cohortStats, formatStartDate, nextStatus, type Cohort } from '@/lib/admissions';
 import { contactKeys, leadInterest, leadNote, statusMeta, timeAgo } from '@/components/portal/leadMeta';
 import Link from 'next/link';
-import { STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
+import WaButton from '@/components/portal/WaButton';
+import { WA_API, STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
 import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
@@ -297,14 +298,14 @@ export default function LeadsPage() {
                 </a>
               )}
               {lead.phone && (
-                <Link href={`/portal/conversaciones?lead=${lead.id}`} aria-label={`WhatsApp con ${lead.name}`} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
+                <WaButton lead={lead} leadId={lead.id} phone={lead.phone} name={lead.name} className="flex-1 min-h-10 flex items-center justify-center hover:bg-white/[0.06] text-white/70">
                   <MessageCircle className="w-4 h-4" />
-                </Link>
+                </WaButton>
               )}
             </div>
           )}
         </div>
-        {conversationState(lead) !== 'none' && (
+        {WA_API && conversationState(lead) !== 'none' && (
           <div className="px-4 py-2.5 border-t border-white/10">
             <ConversationCell lead={lead} compact={compact} />
           </div>

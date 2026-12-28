@@ -12,6 +12,7 @@ import CallOutcome from '@/components/portal/CallOutcome';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import Modal from '@/components/portal/Modal';
 import { crm } from '@/components/portal/crmApi';
+import WaButton from '@/components/portal/WaButton';
 import { leadInterest } from '@/components/portal/leadMeta';
 import { Page, Skeleton, untilLabel } from '@/components/portal/ui';
 import { callDayKey, dayOfWeek, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
@@ -206,7 +207,7 @@ function CallSheet({ lead: l, now, token, onClose, onDetail, onChanged }: { lead
       <div className="mt-6 flex flex-wrap gap-2">
         {l.answers?.meet?.url && <a href={l.answers.meet.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-sm"><Video className="w-4 h-4" aria-hidden="true" /> Entrar a Meet</a>}
         {l.phone && <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} className="pn-btn-ghost !h-11"><Phone className="w-4 h-4" aria-hidden="true" /> {l.phone}</a>}
-        {l.phone && <Link href={`/portal/conversaciones?lead=${l.id}`} className="pn-btn-ghost !h-11"><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</Link>}
+        {l.phone && <WaButton lead={l} leadId={l.id} phone={l.phone} name={l.name} className="pn-btn-ghost !h-11"><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</WaButton>}
         <button type="button" onClick={onDetail} className="pn-btn-ghost !h-11"><UserRound className="w-4 h-4" aria-hidden="true" /> Ficha</button>
       </div>
       {started && !logged && !['enrolled', 'paid'].includes(l.status) && (

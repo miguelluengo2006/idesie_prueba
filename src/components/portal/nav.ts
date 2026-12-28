@@ -1,5 +1,7 @@
 import { Briefcase, CalendarDays, GraduationCap, ListTodo, Mail, MessagesSquare, Settings, ShieldCheck, ShoppingBag, Users, type LucideIcon } from 'lucide-react';
 
+import { WA_API } from '@/lib/conversation';
+
 /**
  * El mapa del CRM en un solo sitio: lo usan la barra de arriba, las pestañas de cada sección, la barra del móvil
  * y el buscador. Las cinco secciones siguen el camino de una persona: qué hago hoy → leads → llamada → chat → alumno.
@@ -20,7 +22,7 @@ export const MAIN_SECTIONS: NavSection[] = [
   { id: 'hoy', label: 'Hoy', icon: ListTodo, pages: [{ label: 'Hoy', href: '/portal' }] },
   { id: 'leads', label: 'Leads', icon: Users, pages: [{ label: 'Leads', href: '/portal/leads' }] },
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, pages: [{ label: 'Llamadas', href: '/portal/calls' }, { label: 'Mi horario', href: '/portal/calls/horario' }] },
-  { id: 'chats', label: 'Chats', icon: MessagesSquare, pages: [{ label: 'Conversaciones', href: '/portal/conversaciones' }, { label: 'Gisella', href: '/portal/gisella' }] },
+  { id: 'chats', label: 'Chats', icon: MessagesSquare, pages: [{ label: 'Conversaciones', href: '/portal/conversaciones' }] },
   { id: 'alumnos', label: 'Alumnos', icon: GraduationCap, pages: [{ label: 'Alumnos', href: '/portal/solicitudes' }, { label: 'Cuotas', href: '/portal/cuotas' }, { label: 'Pedidos', href: '/portal/orders' }] },
 ];
 
@@ -32,6 +34,11 @@ export const MORE_SECTIONS: NavSection[] = [
   { id: 'seguridad', label: 'Seguridad', icon: ShieldCheck, pages: [{ label: 'Seguridad', href: '/portal/security' }] },
   { id: 'ajustes', label: 'Ajustes', icon: Settings, pages: [{ label: 'Ajustes', href: '/portal/settings' }] },
 ];
+
+if (!WA_API) {
+  // El WhatsApp está en el móvil: los chats del CRM quedan como historial, en el menú «Más»
+  MORE_SECTIONS.unshift({ ...MAIN_SECTIONS.splice(3, 1)[0], label: 'Historial de WhatsApp' });
+}
 
 export const ALL_SECTIONS = [...MAIN_SECTIONS, ...MORE_SECTIONS];
 

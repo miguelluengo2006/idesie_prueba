@@ -65,7 +65,7 @@ export default function ConversationsPage() {
   // Los avisos de Telegram antiguos llevan a ?aprende=1: ahora está en la pestaña de Gisella
   const learn = params?.get('aprende') === '1';
   useEffect(() => {
-    if (learn) router.replace('/portal/gisella');
+    if (learn) router.replace('/portal/conversaciones');
   }, [learn, router]);
 
   const rows = useMemo(() => {

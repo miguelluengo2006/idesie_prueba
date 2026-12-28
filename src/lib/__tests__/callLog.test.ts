@@ -29,7 +29,7 @@ describe('mapa del CRM', () => {
     expect(locate('/portal')?.section.id).toBe('hoy');
     expect(locate('/portal/calls')?.page.label).toBe('Llamadas');
     expect(locate('/portal/calls/horario')?.page.label).toBe('Mi horario');
-    expect(locate('/portal/gisella')?.section.id).toBe('chats');
+    expect(locate('/portal/conversaciones')?.section.id).toBe('chats');
     expect(locate('/portal/campaigns/abc')?.section.id).toBe('emails');
     expect(locate('/portal/inventada')).toBeNull();
   });

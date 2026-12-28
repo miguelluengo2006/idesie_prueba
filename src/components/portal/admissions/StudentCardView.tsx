@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, Check, Mail, MessageCircle } from 'lucide-react';
+import WaButton from '@/components/portal/WaButton';
 import { formatEurCents } from '@/lib/students';
 import type { StudentCard } from '@/lib/studentCards';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,7 @@ export default function StudentCardView({ card: c, cohort }: { card: StudentCard
           <p className="text-sm text-white/65">{c.modality === 'online' ? 'Online' : `Presencial${cohort ? `, ${cohort}` : ''}`}</p>
         </div>
         {c.app?.leadId && c.phone ? (
-          <Link href={`/portal/conversaciones?lead=${c.app.leadId}`} aria-label={`WhatsApp con ${c.name}`} title="WhatsApp" className="pn-btn-ghost !h-10 !min-w-10 !px-0 shrink-0"><MessageCircle className="w-4 h-4" aria-hidden="true" /></Link>
+          <WaButton leadId={c.app.leadId} phone={c.phone} name={c.name} className="pn-btn-ghost !h-10 !min-w-10 !px-0 shrink-0"><MessageCircle className="w-4 h-4" aria-hidden="true" /></WaButton>
         ) : (
           <a href={`mailto:${c.email}`} aria-label={`Escribir a ${c.name}`} title={c.email} className="pn-btn-ghost !h-10 !min-w-10 !px-0 shrink-0"><Mail className="w-4 h-4" aria-hidden="true" /></a>
         )}
