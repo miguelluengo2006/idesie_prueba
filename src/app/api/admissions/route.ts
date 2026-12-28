@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if ('error' in auth) return auth.error;
   const { data: apps, error } = await supabaseAdmin
     .from('student_applications')
-    .select('id, status, source, program, doc_ids, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone)')
+    .select('id, status, source, program, doc_ids, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone, last_login_at)')
     .eq('owner_id', auth.ownerId)
     .order('updated_at', { ascending: false })
     .limit(500);
@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
       name: a.students.name,
       email: a.students.email,
       phone: a.students.phone,
+      lastLoginAt: a.students.last_login_at,
       docs: { required: prog.required, uploaded: prog.uploaded, approved: prog.approved, toReview: d.filter((x) => x.status === 'pending').length },
       pay: { total: pay.totalCents, paid: pay.paidCents, overdue: pay.overdue, toConfirm: pay.awaitingConfirmation },
     };

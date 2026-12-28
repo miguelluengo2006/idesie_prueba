@@ -5,7 +5,7 @@ import { CalendarClock, Copy, ExternalLink, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { crm } from '@/components/portal/crmApi';
 import Modal from '@/components/portal/Modal';
-import { EmptyState, MoreMenu, Page, Panel, Skeleton } from '@/components/portal/ui';
+import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
 import { formatEur, toCents } from '@/lib/shop';
 import { ACCESS_LABEL, DEFAULT_COUNT, MAX_COUNT, addDays, buildSchedule, closeDate, formatDay, isDay, nextInstallment, planTotals, type Installment, type PlanAccess, type PlanStatus } from '@/lib/installments';
 import { cn } from '@/lib/utils';
@@ -108,6 +108,8 @@ export default function CuotasPage() {
   const [data, setData] = useState<Data | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('active');
   const [open, setOpen] = useState<string | null>(null);
+  // /portal/cuotas?open=<plan>: desde la tarjeta del alumno
+  useEffect(() => { setOpen(new URLSearchParams(window.location.search).get('open')); }, []);
   const [creating, setCreating] = useState<Reservation | 'new' | null>(null);
   const [extending, setExtending] = useState<{ plan: PlanRow; i: Installment } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -150,16 +152,17 @@ export default function CuotasPage() {
       )}
 
       {data && data.reservations.length > 0 && (
-        <Panel title="Reservas pagadas sin plan">
-          <ul className="divide-y divide-[var(--portal-line)]">
+        <section>
+          <h2 className="mb-2.5 text-[17px] font-semibold">Reservas pagadas sin plan</h2>
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.reservations.map((r) => (
-              <li key={r.orderId} className="py-3 flex flex-wrap items-center gap-3">
+              <li key={r.orderId} className="card-liquid p-4 flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1 basis-48"><span className="block text-sm truncate">{r.firstName} {r.lastName}</span><span className="block text-xs text-white/55">{r.number} · le quedan {formatEur(toCents(r.remainingEur))}</span></span>
                 <button className={cta} onClick={() => setCreating(r)}>Crear plan</button>
               </li>
             ))}
           </ul>
-        </Panel>
+        </section>
       )}
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar planes">
@@ -169,27 +172,36 @@ export default function CuotasPage() {
           </button>
         ))}
       </div>
-      <Panel>
+      <div>
         {!data ? (
           <div className="grid gap-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
         ) : shown.length === 0 ? (
           <EmptyState icon={<CalendarClock className="w-6 h-6" />} title={filter === 'todo' ? 'Nada por resolver' : 'Sin planes'} text={filter === 'todo' ? 'Aquí salen los retrasos, los pagos por confirmar y los accesos por abrir o cerrar.' : 'Crea un plan y el alumno recibe por correo su enlace para pagar.'} />
         ) : (
-          <ul className="divide-y divide-[var(--portal-line)]">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {shown.map((p) => {
               const t = planTotals(p.installments);
               const next = nextInstallment(p.installments);
               const review = claimed(p);
               const alert = review ? 'Dice que ya ha pagado' : p.shouldClose ? 'Toca cerrar el acceso' : p.shouldOpen ? 'Toca abrir el acceso' : p.overdue > 0 && p.status === 'active' ? `${p.overdue} sin pagar` : null;
               return (
-                <li key={p.id} className="py-3">
-                  <button onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id} className="w-full min-h-11 text-left flex flex-wrap items-center gap-x-4 gap-y-1.5 cursor-pointer">
-                    <span className="min-w-0 flex-1 basis-48"><span className="block text-sm font-medium truncate">{p.firstName} {p.lastName}</span><span className="block text-xs text-white/55 truncate">{p.status === 'cancelled' ? 'Cancelado' : next ? `Próxima: ${formatEur(next.amountCents)} el ${short(next.dueDate)}` : 'Todo pagado'}</span></span>
-                    <span className="text-sm tabular-nums text-white/80">{t.paidCount} de {t.count}</span>
-                    <span className={cn('text-xs font-medium px-2.5 py-1 rounded-full', alert ? 'text-amber-300 bg-amber-400/10' : p.access === 'open' ? 'text-emerald-300 bg-emerald-400/10' : 'text-white/60 bg-white/[0.06]')}>{alert ?? ACCESS_LABEL[p.access]}</span>
+                <li key={p.id}>
+                  <button type="button" onClick={() => setOpen(p.id)} className={cn('card-liquid w-full h-full p-5 text-left cursor-pointer', alert && '!border-[var(--signal)]')}>
+                    <span className="block text-base font-semibold break-words">{p.firstName} {p.lastName}</span>
+                    <span className="block text-sm text-white/65">{p.status === 'cancelled' ? 'Cancelado' : next ? `Próxima: ${formatEur(next.amountCents)} el ${short(next.dueDate)}` : 'Todo pagado'}</span>
+                    <span className="mt-4 flex gap-1" aria-hidden="true">
+                      {p.installments.map((i) => <span key={i.id} className={cn('h-2 flex-1 rounded-full', i.status === 'paid' ? 'bg-[var(--signal)]' : i.status === 'claimed' ? 'bg-[var(--signal)]/40' : i.status === 'pending' && i.dueDate < data.today ? 'bg-[var(--danger)]' : 'bg-[var(--portal-surface-3)]')} />)}
+                    </span>
+                    <span className="mt-3 flex items-center justify-between gap-3 text-sm">
+                      <span className="tabular-nums text-white/65">{t.paidCount} de {t.count} pagadas</span>
+                      <span className={cn('font-medium', alert && 'text-[var(--signal)]')}>{alert ?? ACCESS_LABEL[p.access]}</span>
+                    </span>
                   </button>
                   {open === p.id && (
-                    <div className="mt-3 rounded-2xl bg-white/[0.03] border border-[var(--portal-line)] p-4 grid gap-4 text-sm">
+                    <Modal title={`${p.firstName} ${p.lastName}`} onClose={() => setOpen(null)} wide>
+                    {error && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">{error}</p>}
+                    {notice && <p role="status" className="mb-3 text-sm break-all">{notice}</p>}
+                    <div className="grid gap-4 text-sm">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="text-white/70 min-w-0"><p className="break-all"><a href={`mailto:${p.email}`} className="underline">{p.email}</a></p>{p.phone && <p>{p.phone}</p>}<p className="mt-1">{ACCESS_LABEL[p.access]} · {formatEur(t.paidCents)} de {formatEur(t.totalCents)}</p></div>
                         <div className="flex gap-2">
@@ -235,13 +247,14 @@ export default function CuotasPage() {
                       </ol>
                       {p.log && <details><summary className="cursor-pointer text-white/60 min-h-11 flex items-center">Historial</summary><p className="text-xs text-white/60 whitespace-pre-line">{p.log}</p></details>}
                     </div>
+                    </Modal>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-      </Panel>
+      </div>
       {creating && data && <NewPlan from={creating === 'new' ? null : creating} today={data.today} token={token} onClose={() => setCreating(null)} onDone={(m) => { setCreating(null); setNotice(m); load(); }} />}
       {extending && data && <Extend i={extending.i} today={data.today} onClose={() => setExtending(null)} onSave={(until) => { const x = extending; setExtending(null); act(x.plan, { action: 'extend', installmentId: x.i.id, until }); }} />}
     </Page>

@@ -148,9 +148,15 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               <button type="button" onClick={() => setPicking(d.requirements)} className="pn-btn-ghost justify-self-start">Elegir qué se le pide</button>
             )}
             {d.requirements.length === 0 && !picking && <p className="text-sm text-white/50">Ahora no se le pide ningún documento.</p>}
-            <ul className="grid gap-2">
+            <ul className="grid gap-3 md:grid-cols-2 items-start">
               {[...d.requirements.filter((r) => r.active !== false).map((r) => ({ r, doc: currentDocFor(r.id, d.docs) })), ...extraDocs.map((doc) => ({ r: null, doc }))].map(({ r, doc }) => (
-                <li key={r?.id || doc!.id} className="rounded-2xl border border-[var(--portal-line)] p-3 grid gap-2">
+                <li key={r?.id || doc!.id} className="rounded-2xl border border-[var(--portal-line)] p-3 grid gap-3">
+                  {doc && d.docUrls[doc.id] && /^image\/(jpe?g|png|webp)$/.test(doc.mime || '') && (
+                    <a href={d.docUrls[doc.id]!} target="_blank" rel="noreferrer" className="block h-32 rounded-xl overflow-hidden bg-[var(--portal-surface-3)]" aria-label={`Abrir ${doc.file_name}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={d.docUrls[doc.id]!} alt="" className="w-full h-full object-cover" />
+                    </a>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{r?.label || doc?.label}{r && !r.required && <span className="text-white/40 font-normal"> · opcional</span>}</p>
@@ -240,7 +246,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
               {sum && sum.totalCents > 0 && <span className="text-xs text-white/50 tabular-nums">Cobrado {formatEurCents(sum.paidCents)} de {formatEurCents(sum.totalCents)}</span>}
             </div>
             {d.payments.length === 0 && !payForm && <p className="text-sm text-white/50">{modalityOf(d.app.program) === 'online' ? <>Las cuotas del online se crean en <a href="/portal/cuotas" className="underline underline-offset-4">Cuotas</a> con este mismo email, y le aparecen en su espacio.</> : 'Sin pagos. Crea la reserva de plaza cuando le admitas.'}</p>}
-            <ul className="grid gap-2">
+            <ul className="grid gap-3 md:grid-cols-2 items-start">
               {d.payments.map((p) => (
                 <li key={p.id} className={cn('rounded-2xl border border-[var(--portal-line)] p-3 flex flex-wrap items-center justify-between gap-3', p.status === 'cancelled' && 'opacity-50')}>
                   <div className="min-w-0">

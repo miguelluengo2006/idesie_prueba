@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Receipt } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { crm } from '@/components/portal/crmApi';
-import { EmptyState, Page, Panel, Skeleton } from '@/components/portal/ui';
+import { EmptyState, Page, Skeleton } from '@/components/portal/ui';
 import { ORDER_STATUS_LABEL, formatEur, toCents, type OrderStatus } from '@/lib/shop';
 import { cn } from '@/lib/utils';
 
@@ -71,28 +71,27 @@ export default function OrdersPage() {
           </button>
         ))}
       </div>
-      <Panel>
+      <div>
         {!orders ? (
           <div className="grid gap-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
         ) : shown.length === 0 ? (
           <EmptyState icon={<Receipt className="w-6 h-6" />} title="Sin pedidos" text="Cuando alguien pase por la tienda, el pedido aparecerá aquí con su estado de pago." />
         ) : (
-          <ul className="divide-y divide-[var(--portal-line)]">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start">
             {shown.map((o) => (
-              <li key={o.id} className="py-3">
-                <button onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id} className="w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1.5 cursor-pointer">
-                  <span className="font-mono text-sm font-semibold w-28">{o.number}</span>
-                  <span className="min-w-0 flex-1 basis-48">
-                    <span className="block text-sm truncate">{o.buyer.name}</span>
-                    <span className="block text-xs text-white/50 truncate">{o.items.map((i) => i.name).join(' · ')}</span>
+              <li key={o.id} className="card-liquid p-5">
+                <button type="button" onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id} className="w-full text-left cursor-pointer">
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="text-xl font-semibold tabular-nums">{o.totalEur === 0 ? 'Gratis' : eur(o.totalEur)}</span>
+                    <span className={cn('text-xs font-medium px-2.5 py-1 rounded-full', STATUS_CLS[o.status])}>{ORDER_STATUS_LABEL[o.status]}</span>
                   </span>
-                  <span className="text-sm font-semibold tabular-nums">{o.totalEur === 0 ? 'Gratis' : eur(o.totalEur)}</span>
-                  <span className={cn('text-xs font-medium px-2.5 py-1 rounded-full', STATUS_CLS[o.status])}>{ORDER_STATUS_LABEL[o.status]}</span>
-                  <span className="text-xs text-white/45 w-24 text-right">{new Date(o.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>
+                  <span className="block mt-2 text-[15px] font-semibold break-words">{o.buyer.name}</span>
+                  <span className="block mt-0.5 text-sm text-white/65">{o.items.map((i) => i.name).join(', ')}</span>
+                  <span className="block mt-3 text-xs text-white/60">{o.number} · {new Date(o.createdAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>
                 </button>
                 {open === o.id && (
-                  <div className="mt-3 rounded-2xl bg-white/[0.03] border border-[var(--portal-line)] p-4 grid gap-3 text-sm">
-                    <div className="grid sm:grid-cols-2 gap-3 text-white/70">
+                  <div className="mt-4 pt-4 border-t border-[var(--portal-line)] grid gap-3 text-sm">
+                    <div className="grid gap-3 text-white/70 break-words">
                       <div>
                         <p><a href={`mailto:${o.buyer.email}`} className="underline">{o.buyer.email}</a></p>
                         {o.buyer.phone && <p>{o.buyer.phone}</p>}
@@ -116,7 +115,7 @@ export default function OrdersPage() {
             ))}
           </ul>
         )}
-      </Panel>
+      </div>
     </Page>
   );
 }
