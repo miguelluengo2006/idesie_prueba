@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { SubPageShell } from '@/components/home/SubPage';
 import PlanView, { type PlanViewData } from '@/components/installments/PlanView';
 import { SITE_URL } from '@/lib/seo';
-import { formatDay, isPlanToken, madridDay, nextInstallment, planTotals } from '@/lib/installments';
+import { formatDay, installmentName, isPlanToken, madridDay, nextInstallment, planTotals } from '@/lib/installments';
 import { installmentPayUrl, planByToken } from '@/lib/installmentsServer';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +23,10 @@ export default async function Page({ params }: { params: Promise<{ token: string
     token, firstName: plan.firstName, program: plan.program, status: plan.status, access: plan.access,
     totalCents: totals.totalCents, paidCents: totals.paidCents,
     rows: live.map((i) => ({
-      position: i.position, amountCents: i.amountCents, due: formatDay(i.dueDate),
+      position: i.position, name: installmentName(i.position, live), amountCents: i.amountCents, due: formatDay(i.dueDate),
       state: i.status === 'paid' ? 'paid' : i.id === next?.id || i.status === 'claimed' || i.dueDate < today ? pendingState(i) : 'later',
     })),
-    next: next ? { position: next.position, amountCents: next.amountCents, due: formatDay(next.dueDate), state: pendingState(next), payUrl: installmentPayUrl(plan, next, site), canClaim: !next.claimedAt } : null,
+    next: next ? { position: next.position, name: installmentName(next.position, live), amountCents: next.amountCents, due: formatDay(next.dueDate), state: pendingState(next), payUrl: installmentPayUrl(plan, next, site), canClaim: !next.claimedAt } : null,
   };
   return (
     <SubPageShell>

@@ -48,7 +48,7 @@ export default function StudentCardView({ card: c, cohort }: { card: StudentCard
 
       {plan ? (
         <div>
-          <p className="text-sm text-white/65"><span className="font-semibold text-white tabular-nums">{paidCount} de {plan.installments.length}</span> cuotas pagadas</p>
+          <p className="text-sm text-white/65"><span className="font-semibold text-white tabular-nums">{paidCount} de {plan.installments.length}</span> pagos hechos</p>
           <div className="mt-2 flex gap-1" aria-hidden="true">
             {plan.installments.map((i) => <span key={i.position} className={cn('h-2 flex-1 rounded-full', i.status === 'paid' ? 'bg-[var(--signal)]' : i.status === 'claimed' ? 'bg-[var(--signal)]/40' : 'bg-[var(--portal-surface-3)]')} />)}
           </div>

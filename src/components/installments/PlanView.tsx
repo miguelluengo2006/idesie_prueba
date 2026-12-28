@@ -9,11 +9,11 @@ import { CONTACT } from '@/lib/bim';
 export interface PlanViewData {
   token: string; firstName: string; program: string; status: 'active' | 'completed' | 'cancelled'; access: 'not_started' | 'open' | 'closed';
   totalCents: number; paidCents: number;
-  rows: { position: number; amountCents: number; due: string; state: 'paid' | 'review' | 'late' | 'next' | 'later' }[];
-  next: { position: number; amountCents: number; due: string; state: 'review' | 'late' | 'next'; payUrl: string; canClaim: boolean } | null;
+  rows: { position: number; name: string; amountCents: number; due: string; state: 'paid' | 'review' | 'late' | 'next' | 'later' }[];
+  next: { position: number; name: string; amountCents: number; due: string; state: 'review' | 'late' | 'next'; payUrl: string; canClaim: boolean } | null;
 }
 
-const STATE: Record<PlanViewData['rows'][number]['state'], string> = { paid: 'Pagada', review: 'En revisión', late: 'Sin pagar', next: 'La siguiente', later: 'Pendiente' };
+const STATE: Record<PlanViewData['rows'][number]['state'], string> = { paid: 'Pagado', review: 'En revisión', late: 'Sin pagar', next: 'La siguiente', later: 'Pendiente' };
 
 /** Lo que ve el alumno: cuánto toca pagar ahora, un botón y el calendario completo. */
 export default function PlanView({ plan }: { plan: PlanViewData }) {
@@ -50,7 +50,7 @@ export default function PlanView({ plan }: { plan: PlanViewData }) {
           <><h2 id="ahora" className="font-kinetic font-bold text-2xl flex items-center gap-3"><Check className="w-7 h-7 text-[#0063e6]" aria-hidden="true" />Ya está todo pagado</h2><p className="mt-2 text-[#0a1f44]/75">No te queda nada pendiente. Gracias.</p></>
         ) : (
           <>
-            <h2 id="ahora" className="font-semibold">{single ? 'Pago pendiente' : `Cuota ${next.position} de ${plan.rows.length}`}</h2>
+            <h2 id="ahora" className="font-semibold">{single ? 'Pago pendiente' : next.name}</h2>
             <p className="font-kinetic font-bold text-5xl mt-2 tabular-nums">{formatEur(next.amountCents)}</p>
             <p className={next.state === 'late' ? 'mt-2 font-semibold text-[#b3261e]' : 'mt-2 text-[#0a1f44]/75'}>{next.state === 'late' ? `Venció el ${next.due}` : `Vence el ${next.due}`}</p>
             {plan.access === 'closed' && <p className="mt-4 rounded-xl bg-[#e9f0fc] px-4 py-3 text-sm leading-relaxed">Tu acceso al curso está en pausa. Tus notas y tu progreso están guardados, y lo reabrimos cuando te pongas al día.</p>}
@@ -76,14 +76,13 @@ export default function PlanView({ plan }: { plan: PlanViewData }) {
       {!single && (
         <section aria-labelledby="calendario" className="mt-10">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="calendario" className="font-kinetic font-bold text-xl">Tus cuotas</h2>
+            <h2 id="calendario" className="font-kinetic font-bold text-xl">Tus pagos</h2>
             <p className="text-sm text-[#0a1f44]/75 tabular-nums">{formatEur(plan.paidCents)} de {formatEur(plan.totalCents)}</p>
           </div>
           <ol className="mt-3 divide-y divide-[#c9d9f0] border-y border-[#c9d9f0]">
             {plan.rows.map((r) => (
-              <li key={r.position} className="py-3 grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3">
-                <span className="text-sm text-[#0a1f44]/65 tabular-nums">{r.position}</span>
-                <span className="min-w-0"><span className="block">{r.due}</span><span className={r.state === 'late' ? 'block text-sm font-semibold text-[#b3261e]' : r.state === 'paid' || r.state === 'next' ? 'block text-sm font-semibold text-[#0052cc]' : 'block text-sm text-[#0a1f44]/65'}>{STATE[r.state]}</span></span>
+              <li key={r.position} className="py-3 flex items-center justify-between gap-x-3">
+                <span className="min-w-0"><span className="block font-semibold">{r.name}</span><span className="block text-sm text-[#0a1f44]/75">{r.due}</span><span className={r.state === 'late' ? 'block text-sm font-semibold text-[#b3261e]' : r.state === 'paid' || r.state === 'next' ? 'block text-sm font-semibold text-[#0052cc]' : 'block text-sm text-[#0a1f44]/65'}>{STATE[r.state]}</span></span>
                 <span className="font-semibold tabular-nums">{formatEur(r.amountCents)}</span>
               </li>
             ))}

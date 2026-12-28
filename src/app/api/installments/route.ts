@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const r = await createPlan(
     auth.ownerId,
-    { orderId: str(b.orderId) || null, firstName: str(b.firstName), lastName: str(b.lastName), email: str(b.email), phone: str(b.phone), totalEur: Number(b.totalEur), count: Number(b.count), firstDue: str(b.firstDue) },
+    { orderId: str(b.orderId) || null, firstName: str(b.firstName), lastName: str(b.lastName), email: str(b.email), phone: str(b.phone), totalEur: Number(b.totalEur), count: Number(b.count), initialEur: Number(b.initialEur) || 0, firstDue: str(b.firstDue) },
     user?.email || 'equipo',
     siteUrlFrom(req)
   );

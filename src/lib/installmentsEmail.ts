@@ -1,7 +1,7 @@
 import { esc } from '@/lib/emailTemplates';
 import { formatEur } from '@/lib/shop';
 import { CONTACT } from '@/lib/bim';
-import { NOTICE, closeDate, formatDay, type Installment, type PlanAccess } from '@/lib/installments';
+import { NOTICE, closeDate, formatDay, hasInitial, type Installment, type PlanAccess } from '@/lib/installments';
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 export interface PlanMail { subject: string; html: string; text: string }
@@ -23,8 +23,10 @@ ${paragraphs.map((p) => `<p style="margin:0 0 14px;font:15px/1.6 ${FONT};color:#
 
 type Person = { firstName: string; program: string };
 
-export function planCreatedEmail(p: Person, list: Pick<Installment, 'amountCents' | 'dueDate'>[], url: string): PlanMail {
+export function planCreatedEmail(p: Person, list: Pick<Installment, 'position' | 'amountCents' | 'dueDate'>[], url: string): PlanMail {
   const one = list.length === 1;
+  const initial = hasInitial(list);
+  const monthly = formatEur(list[list.length - 1].amountCents);
   return {
     subject: one ? 'Tu pago pendiente · IDESIE' : 'Tu plan de cuotas · IDESIE',
     ...layout(
@@ -32,8 +34,10 @@ export function planCreatedEmail(p: Person, list: Pick<Installment, 'amountCents
       [
         one
           ? `Te queda un pago de ${formatEur(list[0].amountCents)} para el ${p.program}, con fecha ${formatDay(list[0].dueDate)}.`
-          : `El ${p.program} queda en ${list.length} cuotas mensuales de ${formatEur(list[list.length - 1].amountCents)}, sin intereses. La primera es el ${formatDay(list[0].dueDate)}.`,
-        `Cuando recibamos ${one ? 'el pago' : 'la primera cuota'} te daremos acceso al curso.`,
+          : initial
+            ? `El ${p.program} queda en un pago inicial de ${formatEur(list[0].amountCents)} y ${list.length - 1} cuotas mensuales de ${monthly}. En total, ${formatEur(list.reduce((s, i) => s + i.amountCents, 0))}. El pago inicial es el ${formatDay(list[0].dueDate)} y la primera cuota, el ${formatDay(list[1].dueDate)}.`
+            : `El ${p.program} queda en ${list.length} cuotas mensuales de ${monthly}. La primera es el ${formatDay(list[0].dueDate)}.`,
+        `Cuando recibamos ${one ? 'el pago' : initial ? 'el pago inicial' : 'la primera cuota'} te daremos acceso al curso.`,
         'Guarda este enlace: desde ahí pagas y ves lo que te queda.',
       ],
       { label: one ? 'Ver y pagar' : 'Ver mis cuotas', url }
@@ -41,9 +45,10 @@ export function planCreatedEmail(p: Person, list: Pick<Installment, 'amountCents
   };
 }
 
-export function noticeEmail(kind: number, p: Person & { access: PlanAccess; count: number }, i: Installment, url: string): PlanMail | null {
+export function noticeEmail(kind: number, p: Person & { access: PlanAccess; count: number; name?: string }, i: Installment, url: string): PlanMail | null {
   const eur = formatEur(i.amountCents);
-  const what = p.count === 1 ? 'tu pago' : `tu cuota ${i.position} de ${p.count}`;
+  const masc = p.count === 1 || p.name === 'Pago inicial';
+  const what = p.count === 1 ? 'tu pago' : p.name ? `tu ${p.name.toLowerCase()}` : `tu cuota ${i.position} de ${p.count}`;
   const button = { label: `Pagar ${eur}`, url };
   const close = formatDay(closeDate(i));
   // Quien aún no tiene acceso no puede perderlo
@@ -51,7 +56,7 @@ export function noticeEmail(kind: number, p: Person & { access: PlanAccess; coun
   const already = 'Si ya has pagado, pulsa «Ya he pagado» en esa misma página y lo revisamos.';
   switch (kind) {
     case NOTICE.upcoming:
-      return { subject: `El ${formatDay(i.dueDate)} vence ${what}`, ...layout(`Hola, ${p.firstName}. Se acerca ${what}`, [`Son ${eur} y vence el ${formatDay(i.dueDate)}. Puedes pagarla ya si te viene mejor.`.replace('pagarla', p.count === 1 ? 'pagarlo' : 'pagarla')], button) };
+      return { subject: `El ${formatDay(i.dueDate)} vence ${what}`, ...layout(`Hola, ${p.firstName}. Se acerca ${what}`, [`Son ${eur} y vence el ${formatDay(i.dueDate)}. Puedes pagarla ya si te viene mejor.`.replace('pagarla', masc ? 'pagarlo' : 'pagarla')], button) };
     case NOTICE.due:
       return { subject: `Hoy vence ${what}`, ...layout(`Hola, ${p.firstName}. Hoy vence ${what}`, [`Son ${eur}. Se paga en un par de minutos desde este enlace.`], button) };
     case NOTICE.late:
@@ -70,9 +75,9 @@ export function accessClosedEmail(p: Person, i: Installment, url: string): PlanM
   };
 }
 
-export function installmentPaidEmail(p: Person & { count: number }, i: Installment, next: Installment | null, url: string): PlanMail {
+export function installmentPaidEmail(p: Person & { count: number; name?: string }, i: Installment, next: Installment | null, url: string): PlanMail {
   return {
-    subject: p.count === 1 || !next ? 'Pago recibido: ya está todo pagado · IDESIE' : `Cuota ${i.position} de ${p.count} recibida · IDESIE`,
+    subject: p.count === 1 || !next ? 'Pago recibido: ya está todo pagado · IDESIE' : p.name === 'Pago inicial' ? 'Pago inicial recibido · IDESIE' : `${p.name ?? `Cuota ${i.position} de ${p.count}`} recibida · IDESIE`,
     ...layout(`Gracias, ${p.firstName}. Hemos recibido tu pago`, [
       `Importe: ${formatEur(i.amountCents)}. Programa: ${p.program}.`,
       next ? `La siguiente cuota es de ${formatEur(next.amountCents)} y vence el ${formatDay(next.dueDate)}.` : 'Has completado todos los pagos.',

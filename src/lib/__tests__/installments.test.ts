@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NOTICE, addMonths, buildSchedule, closeDate, isDay, madridDay, mustClose, noticeFor, validatePlan, type Installment } from '../installments';
+import { NOTICE, ONLINE_PLAN, addMonths, buildSchedule, installmentName, closeDate, isDay, madridDay, mustClose, noticeFor, validatePlan, type Installment } from '../installments';
 import { setMoodleAccess } from '../moodle';
 import { accessClosedEmail, noticeEmail, planCreatedEmail } from '../installmentsEmail';
 
@@ -77,5 +77,32 @@ describe('Moodle', () => {
     await expect(setMoodleAccess('a@b.es', false)).rejects.toThrow('No hay ninguna cuenta');
     setup([{ exception: 'x', message: 'Token no válido' }]);
     await expect(setMoodleAccess('a@b.es', true)).rejects.toThrow('Token no válido');
+  });
+});
+
+describe('plan con pago inicial', () => {
+  const list = buildSchedule(250000, ONLINE_PLAN.months, '2027-01-31', 70000);
+  it('700 € y doce cuotas de 150 €, una al mes desde el mes siguiente', () => {
+    expect(list.map((i) => i.amountCents)).toEqual([70000, ...Array(12).fill(15000)]);
+    expect(list.map((i) => i.position)).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+    expect([list[1].dueDate, list[2].dueDate, list[12].dueDate]).toEqual(['2027-02-28', '2027-03-31', '2028-01-31']);
+  });
+  it('nombra cada pago; el redondeo no se confunde con una entrada', () => {
+    expect(installmentName(1, list)).toBe('Pago inicial');
+    expect(installmentName(2, list)).toBe('Cuota 1 de 12');
+    expect(installmentName(13, list)).toBe('Cuota 12 de 12');
+    expect(installmentName(1, buildSchedule(10000, 3, '2027-01-01'))).toBe('Cuota 1 de 3');
+  });
+  it('el correo de alta cuenta el total y no promete «sin intereses»', () => {
+    const t = planCreatedEmail({ firstName: 'Ana', program: 'Máster BIM Online' }, list, 'u').text.replace(/\s/g, ' ');
+    expect(t).toContain('pago inicial de 700 € y 12 cuotas mensuales de 150 €. En total, 2.500 €');
+    expect(t).not.toContain('intereses');
+    expect(noticeEmail(NOTICE.upcoming, { firstName: 'Ana', program: 'x', access: 'not_started', count: 13, name: 'Pago inicial' }, inst(), 'u')!.subject).toContain('vence tu pago inicial');
+  });
+  it('rechaza un pago inicial que no deja nada para las cuotas', () => {
+    const ok = { firstName: 'Ana', lastName: '', email: 'ana@example.com', phone: '', totalCents: 250000, count: 12, firstDue: '2027-01-10' };
+    expect(validatePlan({ ...ok, initialCents: 70000 }, '2027-01-01')).toBeNull();
+    expect(validatePlan({ ...ok, initialCents: 250000 }, '2027-01-01')).toBeTruthy();
+    expect(validatePlan({ ...ok, initialCents: -1 }, '2027-01-01')).toBeTruthy();
   });
 });

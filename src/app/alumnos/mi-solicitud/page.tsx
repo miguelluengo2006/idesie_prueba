@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import StudentFrame from '@/components/students/StudentFrame';
 import StudentDashboard from '@/components/students/StudentDashboard';
 import { SITE_URL } from '@/lib/seo';
-import { formatDay, madridDay, nextInstallment, planTotals } from '@/lib/installments';
+import { formatDay, madridDay, installmentName, nextInstallment, planTotals } from '@/lib/installments';
 import { installmentPayUrl, planByEmail, planUrl } from '@/lib/installmentsServer';
 import { STUDENT_PATH, modalityOf } from '@/lib/students';
 import type { PlanInfo } from '@/components/students/StudentExtras';
@@ -40,7 +40,7 @@ export default async function MiSolicitudPage() {
     const t = planTotals(plan.installments);
     planInfo = {
       url: planUrl(site, plan.token), status: plan.status, access: plan.access, ...t,
-      next: n ? { position: n.position, amountCents: n.amountCents, due: formatDay(n.dueDate), state: n.status === 'claimed' ? 'review' : n.dueDate < today ? 'late' : 'next', payUrl: installmentPayUrl(plan, n, site) } : null,
+      next: n ? { name: installmentName(n.position, plan.installments), position: n.position, amountCents: n.amountCents, due: formatDay(n.dueDate), state: n.status === 'claimed' ? 'review' : n.dueDate < today ? 'late' : 'next', payUrl: installmentPayUrl(plan, n, site) } : null,
     };
   }
   return (

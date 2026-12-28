@@ -9,7 +9,7 @@ import { buildFlywireUrl, flywireWebhookEnabled, orderStatusFromFlywire, type Fl
 import { moodleConfigured, setMoodleAccess } from '@/lib/moodle';
 import { accessClosedEmail, installmentPaidEmail, noticeEmail, planCreatedEmail, type PlanMail } from '@/lib/installmentsEmail';
 import {
-  NOTICE, ONLINE_SLUG, addDays, buildSchedule, closeDate, formatDay, isDay, madridDay, madridHour, mustClose, nextInstallment, noticeFor, overdueCount, validatePlan,
+  NOTICE, ONLINE_SLUG, addDays, buildSchedule, closeDate, formatDay, isDay, madridDay, madridHour, mustClose, nextInstallment, noticeFor, installmentName, overdueCount, validatePlan,
   type Installment, type InstallmentStatus, type PlanAccess, type PlanStatus,
 } from '@/lib/installments';
 
@@ -82,12 +82,12 @@ async function addLog(planId: string, line: string): Promise<void> {
 
 /* ── Crear ──────────────────────────────────────────────────────────────── */
 
-export interface NewPlan { orderId?: string | null; firstName: string; lastName: string; email: string; phone: string; program?: string; totalEur: number; count: number; firstDue: string }
+export interface NewPlan { orderId?: string | null; firstName: string; lastName: string; email: string; phone: string; program?: string; totalEur: number; count: number; firstDue: string; initialEur?: number }
 
 export async function createPlan(ownerId: string, input: NewPlan, by: string, site: string): Promise<{ ok: true; token: string; emailed: boolean } | { ok: false; error: string; status: number }> {
   const p = {
     firstName: sanitizeString(input.firstName || '', 100), lastName: sanitizeString(input.lastName || '', 120), email: (input.email || '').trim().toLowerCase(),
-    phone: sanitizeString(input.phone || '', 25), totalCents: toCents(Number(input.totalEur)), count: Number(input.count), firstDue: input.firstDue,
+    phone: sanitizeString(input.phone || '', 25), totalCents: toCents(Number(input.totalEur)), count: Number(input.count), firstDue: input.firstDue, initialCents: toCents(Number(input.initialEur || 0)),
   };
   const today = madridDay();
   const err = validatePlan(p, today);
@@ -111,7 +111,7 @@ export async function createPlan(ownerId: string, input: NewPlan, by: string, si
   }
   const code = randomBytes(6).toString('hex').toUpperCase();
   const { error: e2 } = await supabaseAdmin.from('plan_installments').insert(
-    buildSchedule(p.totalCents, p.count, p.firstDue).map((i) => ({
+    buildSchedule(p.totalCents, p.count, p.firstDue, p.initialCents).map((i) => ({
       plan_id: row.id, position: i.position, amount_cents: i.amountCents, due_date: i.dueDate, reference: `CUO-${code}-${i.position}`,
       // El correo de alta ya dice cuándo vence la primera: no se repite el mismo día
       last_notice: noticeFor({ dueDate: i.dueDate, extendedTo: null, status: 'pending' }, today),
@@ -149,9 +149,9 @@ export async function listPlans(ownerId: string, site: string) {
     shouldOpen: p.access !== 'open' && canOpen(p, today),
   }));
   const reservations = ((items || []) as Row[])
-    .map((i) => ({ order: (Array.isArray(i.shop_orders) ? i.shop_orders[0] : i.shop_orders) as Row, remainingEur: (toCents(Number(i.full_price_eur)) - toCents(Number(i.unit_price_eur))) / 100 }))
+    .map((i) => ({ order: (Array.isArray(i.shop_orders) ? i.shop_orders[0] : i.shop_orders) as Row, remainingEur: (toCents(Number(i.full_price_eur)) - toCents(Number(i.unit_price_eur))) / 100, paidEur: Number(i.unit_price_eur) }))
     .filter((x) => x.order && !used.has(x.order.id) && x.remainingEur > 0)
-    .map(({ order: o, remainingEur }) => ({ orderId: o.id, number: o.number, firstName: o.buyer_first_name, lastName: o.buyer_last_name, email: o.buyer_email, phone: o.buyer_phone ?? '', paidAt: o.paid_at, remainingEur }));
+    .map(({ order: o, remainingEur, paidEur }) => ({ orderId: o.id, number: o.number, firstName: o.buyer_first_name, lastName: o.buyer_last_name, email: o.buyer_email, phone: o.buyer_phone ?? '', paidAt: o.paid_at, remainingEur, paidEur }));
   return { plans, reservations, today, moodle: moodleConfigured(), autoAccess: autoAccessEnabled() };
 }
 
@@ -203,10 +203,11 @@ async function settle(installmentId: string, by: string, site: string): Promise<
     await supabaseAdmin.from('payment_plans').update({ status: 'completed', updated_at: nowIso() }).eq('id', plan.id);
     plan.status = 'completed';
   }
-  await addLog(plan.id, `Cuota ${paid.position} pagada (${by})`);
-  await mailStudent(plan, installmentPaidEmail({ ...plan, count }, paid, next, planUrl(site, plan.token)), `installment-paid-${paid.id}`);
+  const name = installmentName(paid.position, plan.installments);
+  await addLog(plan.id, `${name}: recibido (${by})`);
+  await mailStudent(plan, installmentPaidEmail({ ...plan, count, name }, paid, next, planUrl(site, plan.token)), `installment-paid-${paid.id}`);
 
-  const lines = [`Cuota ${paid.position} de ${count}: ${formatEur(paid.amountCents)}`];
+  const lines = [`${name}: ${formatEur(paid.amountCents)}`];
   if (plan.access !== 'open' && canOpen(plan, madridDay())) {
     if (autoAccessEnabled()) {
       const r = await changeAccess(plan, true, 'el sistema', site);
@@ -229,7 +230,7 @@ export async function processInstallmentFlywireEvent(event: FlywireEvent, payloa
   const next = orderStatusFromFlywire(event.status);
   const plan = await loadPlan('id', row.plan_id);
   if (!plan) return 'unknown';
-  const label = `Cuota ${row.position}: ${formatEur(row.amount_cents)}`;
+  const label = `${installmentName(row.position, plan.installments)}: ${formatEur(row.amount_cents)}`;
 
   // Un segundo pago de la misma cuota no pisa los datos del primero
   if (row.status === 'paid' && row.provider_ref && row.provider_ref !== event.paymentId) {
@@ -252,7 +253,7 @@ export async function processInstallmentFlywireEvent(event: FlywireEvent, payloa
   if (next === 'refunded' && row.status === 'paid') {
     await supabaseAdmin.from('plan_installments').update({ status: 'pending', paid_at: null, confirmed_by: null, updated_at: nowIso() }).eq('id', row.id).eq('status', 'paid');
     if (plan.status === 'completed') await supabaseAdmin.from('payment_plans').update({ status: 'active', updated_at: nowIso() }).eq('id', plan.id);
-    await addLog(plan.id, `Flywire ha devuelto la cuota ${row.position}: vuelve a estar pendiente`);
+    await addLog(plan.id, `Flywire ha devuelto un pago (${installmentName(row.position, plan.installments)}): vuelve a estar pendiente`);
     await tellTeam(plan, 'Pago devuelto', [label, 'La cuota vuelve a estar pendiente.']);
   }
   return 'status_updated';
@@ -277,8 +278,8 @@ export async function claimInstallment(token: string): Promise<Result> {
     .from('plan_installments').update({ status: 'claimed', claimed_at: nowIso(), updated_at: nowIso() })
     .eq('id', i.id).eq('status', 'pending').is('claimed_at', null).select('id');
   if (!changed?.length) return { ok: false, error: 'Ya revisamos este pago y no nos consta. Escríbenos y lo vemos contigo.', status: 409 };
-  await addLog(plan.id, `El alumno dice que ha pagado la cuota ${i.position}`);
-  await tellTeam(plan, 'Dice que ya ha pagado', [`Cuota ${i.position}: ${formatEur(i.amountCents)}`, 'Compruébalo y confírmalo en el CRM. Mientras tanto no se cierra el acceso.']);
+  await addLog(plan.id, `El alumno dice que ha pagado: ${installmentName(i.position, plan.installments)}`);
+  await tellTeam(plan, 'Dice que ya ha pagado', [`${installmentName(i.position, plan.installments)}: ${formatEur(i.amountCents)}`, 'Compruébalo y confírmalo en el CRM. Mientras tanto no se cierra el acceso.']);
   return { ok: true };
 }
 
@@ -307,7 +308,7 @@ export async function applyPlanAction(ownerId: string, planId: string, action: P
   if (action === 'reject_claim') {
     const { data } = await supabaseAdmin.from('plan_installments').update({ status: 'pending', updated_at: nowIso() }).eq('id', i.id).eq('status', 'claimed').select('id');
     if (!data?.length) return stale;
-    await addLog(plan.id, `${by}: el pago de la cuota ${i.position} no ha llegado`);
+    await addLog(plan.id, `${by}: no ha llegado el pago (${installmentName(i.position, plan.installments)})`);
     return { ok: true };
   }
   // extend: nueva fecha de cierre; más tarde que la actual y como mucho dos meses
@@ -320,7 +321,7 @@ export async function applyPlanAction(ownerId: string, planId: string, action: P
     .update({ extended_to: o.until, last_notice: Math.min(i.lastNotice, NOTICE.late), updated_at: nowIso() })
     .eq('id', i.id).eq('status', 'pending').select('id');
   if (!data?.length) return stale;
-  await addLog(plan.id, `${by} da más días para la cuota ${i.position}: hasta el ${formatDay(o.until)}`);
+  await addLog(plan.id, `${by} da más días para «${installmentName(i.position, plan.installments)}»: hasta el ${formatDay(o.until)}`);
   return { ok: true };
 }
 
@@ -347,7 +348,7 @@ export async function runInstallmentNotices(site: string, now: Date = new Date()
       if (!mine?.length) continue;
 
       if (kind === NOTICE.close) {
-        const lines = [`Cuota ${i.position}: ${formatEur(i.amountCents)}, vencida el ${formatDay(i.dueDate)}`];
+        const lines = [`${installmentName(i.position, plan.installments)}: ${formatEur(i.amountCents)}, vencida el ${formatDay(i.dueDate)}`];
         const late = overdueCount(plan.installments, today);
         if (late > 1) lines.push(`Lleva ${late} cuotas sin pagar.`);
         if (plan.access === 'open' && autoAccessEnabled()) {
@@ -359,7 +360,7 @@ export async function runInstallmentNotices(site: string, now: Date = new Date()
         }
         continue;
       }
-      const mail = noticeEmail(kind, { ...plan, count: plan.installments.length }, i, planUrl(site, plan.token));
+      const mail = noticeEmail(kind, { ...plan, count: plan.installments.length, name: installmentName(i.position, plan.installments) }, i, planUrl(site, plan.token));
       if (mail && (await mailStudent(plan, mail, `installment-${i.id}-${kind}-${closeDate(i)}`))) out.sent++;
       // Si el correo falla se deja como estaba para reintentar en la próxima hora
       else await supabaseAdmin.from('plan_installments').update({ last_notice: i.lastNotice }).eq('id', i.id).eq('last_notice', kind);

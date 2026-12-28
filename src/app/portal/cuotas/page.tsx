@@ -7,14 +7,14 @@ import { crm } from '@/components/portal/crmApi';
 import Modal from '@/components/portal/Modal';
 import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
 import { formatEur, toCents } from '@/lib/shop';
-import { ACCESS_LABEL, DEFAULT_COUNT, MAX_COUNT, addDays, buildSchedule, closeDate, formatDay, isDay, nextInstallment, planTotals, type Installment, type PlanAccess, type PlanStatus } from '@/lib/installments';
+import { ACCESS_LABEL, MAX_COUNT, ONLINE_PLAN, addDays, buildSchedule, closeDate, formatDay, installmentName, isDay, nextInstallment, planTotals, type Installment, type PlanAccess, type PlanStatus } from '@/lib/installments';
 import { cn } from '@/lib/utils';
 
 interface PlanRow {
   id: string; url: string; firstName: string; lastName: string; email: string; phone: string; program: string; status: PlanStatus; access: PlanAccess; log: string;
   installments: Installment[]; overdue: number; shouldClose: boolean; shouldOpen: boolean;
 }
-interface Reservation { orderId: string; number: string; firstName: string; lastName: string; email: string; phone: string; paidAt: string | null; remainingEur: number }
+interface Reservation { orderId: string; number: string; firstName: string; lastName: string; email: string; phone: string; paidAt: string | null; remainingEur: number; paidEur: number }
 interface Data { plans: PlanRow[]; reservations: Reservation[]; today: string; moodle: boolean; autoAccess: boolean }
 
 const inputCls = 'w-full min-h-11 rounded-xl bg-white/[0.05] border border-[var(--portal-line-strong)] px-3.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[var(--signal)]';
@@ -24,20 +24,25 @@ const cta = 'portal-cta min-h-11 px-5 rounded-xl text-sm font-semibold inline-fl
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 
 function NewPlan({ from, today, token, onDone, onClose }: { from: Reservation | null; today: string; token?: string; onDone: (msg: string) => void; onClose: () => void }) {
-  const [f, setF] = useState({ firstName: from?.firstName ?? '', lastName: from?.lastName ?? '', email: from?.email ?? '', phone: from?.phone ?? '', total: String(from?.remainingEur ?? 2100), count: DEFAULT_COUNT, firstDue: today });
+  const [f, setF] = useState({ firstName: from?.firstName ?? '', lastName: from?.lastName ?? '', email: from?.email ?? '', phone: from?.phone ?? '', initial: String(Math.max(0, ONLINE_PLAN.initialEur - (from?.paidEur ?? 0))), monthly: String(ONLINE_PLAN.monthlyEur), months: ONLINE_PLAN.months, single: '', firstDue: today });
+  const [mode, setMode] = useState<'plazos' | 'unico'>('plazos');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const total = Number(f.total.replace(',', '.'));
-  const ok = Number.isFinite(total) && total > 0 && isDay(f.firstDue);
-  const list = ok ? buildSchedule(toCents(total), f.count, f.firstDue) : [];
+  const num = (s: string) => Number(s.replace(',', '.'));
+  const split = mode === 'plazos';
+  const initial = split ? num(f.initial || '0') : 0;
+  const count = split ? f.months : 1;
+  const total = split ? Math.round((initial + num(f.monthly) * count) * 100) / 100 : num(f.single);
+  const ok = Number.isFinite(total) && initial >= 0 && total > initial && isDay(f.firstDue);
+  const list = ok ? buildSchedule(toCents(total), count, f.firstDue, toCents(initial)) : [];
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      const r = await crm<{ emailed: boolean }>(token, '/api/installments', { method: 'POST', body: { ...f, totalEur: total, orderId: from?.orderId } });
+      const r = await crm<{ emailed: boolean }>(token, '/api/installments', { method: 'POST', body: { firstName: f.firstName, lastName: f.lastName, email: f.email, phone: f.phone, firstDue: f.firstDue, count, totalEur: total, initialEur: initial, orderId: from?.orderId } });
       onDone(r.emailed ? `Plan creado y enviado a ${f.email}.` : 'Plan creado, pero el correo no ha salido. Copia el enlace y envíaselo tú.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear');
@@ -56,19 +61,33 @@ function NewPlan({ from, today, token, onDone, onClose }: { from: Reservation | 
             <div><label className={lblCls} htmlFor="pl-ph">Teléfono</label><input id="pl-ph" type="tel" className={inputCls} value={f.phone} onChange={set('phone')} /></div>
           </div>
         )}
-        <div className="grid sm:grid-cols-3 gap-4">
-          <div><label className={lblCls} htmlFor="pl-to">Le queda por pagar (€)</label><input id="pl-to" inputMode="decimal" className={inputCls} value={f.total} onChange={set('total')} required /></div>
-          <div>
-            <label className={lblCls} htmlFor="pl-ct">En cuántos pagos</label>
-            <select id="pl-ct" className={inputCls} value={f.count} onChange={(e) => setF((x) => ({ ...x, count: Number(e.target.value) }))}>
-              {Array.from({ length: MAX_COUNT }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? 'Pago único' : `${n} cuotas`}</option>)}
-            </select>
-          </div>
+        <div className="pn-seg justify-self-start" role="group" aria-label="Forma de pago">
+          <button type="button" aria-pressed={split} onClick={() => setMode('plazos')} className="pn-seg-btn">A plazos</button>
+          <button type="button" aria-pressed={!split} onClick={() => setMode('unico')} className="pn-seg-btn">De una vez</button>
+        </div>
+        {from && from.paidEur > 0 && <p className="text-sm text-white/65">Ya ha pagado {formatEur(toCents(from.paidEur))} de reserva{split ? ', descontados del pago inicial' : ''}.</p>}
+        <div className={cn('grid gap-4', split ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-2')}>
+          {split ? (
+            <>
+              <div><label className={lblCls} htmlFor="pl-in">Pago inicial (€)</label><input id="pl-in" inputMode="decimal" className={inputCls} value={f.initial} onChange={set('initial')} required /></div>
+              <div><label className={lblCls} htmlFor="pl-mo">Cuota al mes (€)</label><input id="pl-mo" inputMode="decimal" className={inputCls} value={f.monthly} onChange={set('monthly')} required /></div>
+              <div>
+                <label className={lblCls} htmlFor="pl-ct">Meses</label>
+                <select id="pl-ct" className={inputCls} value={f.months} onChange={(e) => setF((x) => ({ ...x, months: Number(e.target.value) }))}>
+                  {Array.from({ length: MAX_COUNT }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+            </>
+          ) : (
+            <div><label className={lblCls} htmlFor="pl-si">Importe que queda por pagar (€)</label><input id="pl-si" inputMode="decimal" className={inputCls} value={f.single} onChange={set('single')} required /></div>
+          )}
           <div><label className={lblCls} htmlFor="pl-fd">Primer pago</label><input id="pl-fd" type="date" min={today} className={inputCls} value={f.firstDue} onChange={set('firstDue')} required /></div>
         </div>
         {list.length > 0 && (
           <p className="rounded-xl bg-white/[0.04] px-4 py-3 text-sm text-white/75">
-            {list.length === 1 ? `Un pago de ${formatEur(list[0].amountCents)} el ${formatDay(list[0].dueDate)}.` : `${list.length} cuotas de ${formatEur(list[list.length - 1].amountCents)}${list[0].amountCents !== list[1].amountCents ? ` (la primera, ${formatEur(list[0].amountCents)})` : ''}. La primera el ${formatDay(list[0].dueDate)} y la última el ${formatDay(list[list.length - 1].dueDate)}.`}
+            {list.length === 1
+              ? `Un pago de ${formatEur(list[0].amountCents)} el ${formatDay(list[0].dueDate)}.`
+              : `${initial > 0 ? `${formatEur(list[0].amountCents)} el ${formatDay(list[0].dueDate)} y ` : ''}${count} ${count === 1 ? 'cuota' : 'cuotas'} de ${formatEur(list[list.length - 1].amountCents)}, hasta el ${formatDay(list[list.length - 1].dueDate)}. En total, ${formatEur(toCents(total))}.`}
           </p>
         )}
         {error && <p role="alert" className="rounded-xl bg-red-500/15 text-red-300 px-4 py-3 text-sm">{error}</p>}
@@ -193,7 +212,7 @@ export default function CuotasPage() {
                       {p.installments.map((i) => <span key={i.id} className={cn('h-2 flex-1 rounded-full', i.status === 'paid' ? 'bg-[var(--signal)]' : i.status === 'claimed' ? 'bg-[var(--signal)]/40' : i.status === 'pending' && i.dueDate < data.today ? 'bg-[var(--danger)]' : 'bg-[var(--portal-surface-3)]')} />)}
                     </span>
                     <span className="mt-3 flex items-center justify-between gap-3 text-sm">
-                      <span className="tabular-nums text-white/65">{t.paidCount} de {t.count} pagadas</span>
+                      <span className="tabular-nums text-white/65">{t.paidCount} de {t.count} pagos hechos</span>
                       <span className={cn('font-medium', alert && 'text-[var(--signal)]')}>{alert ?? ACCESS_LABEL[p.access]}</span>
                     </span>
                   </button>
@@ -218,7 +237,7 @@ export default function CuotasPage() {
 
                       {next && p.status === 'active' && (
                         <div className="rounded-xl bg-white/[0.04] p-4 grid gap-3">
-                          <p>{review ? `Dice que ha pagado la cuota ${review.position}. Compruébalo en Flywire antes de confirmar.` : `Cuota ${next.position}: ${formatEur(next.amountCents)}, ${next.dueDate < data.today ? 'venció' : 'vence'} el ${formatDay(next.dueDate)}.${p.overdue > 0 && p.access === 'open' ? ` El acceso se cierra el ${formatDay(closeDate(next))}.` : ''}`}</p>
+                          <p>{review ? `Dice que ha pagado: ${installmentName(review.position, p.installments)}. Compruébalo en Flywire antes de confirmar.` : `${installmentName(next.position, p.installments)}: ${formatEur(next.amountCents)}, ${next.dueDate < data.today ? 'venció' : 'vence'} el ${formatDay(next.dueDate)}.${p.overdue > 0 && p.access === 'open' ? ` El acceso se cierra el ${formatDay(closeDate(next))}.` : ''}`}</p>
                           <div className="flex flex-wrap gap-2">
                             {review ? (
                               <>
@@ -240,8 +259,8 @@ export default function CuotasPage() {
                       <ol className="grid sm:grid-cols-2 gap-x-6">
                         {p.installments.map((i) => (
                           <li key={i.id} className="py-1.5 flex justify-between gap-3 tabular-nums text-white/75">
-                            <span>{i.position}. {short(i.dueDate)}</span>
-                            <span className={cn(i.status === 'paid' ? 'text-emerald-300' : i.status === 'pending' && i.dueDate < data.today ? 'text-amber-300' : undefined)}>{formatEur(i.amountCents)} · {i.status === 'paid' ? 'pagada' : i.status === 'claimed' ? 'en revisión' : i.status === 'cancelled' ? 'cancelada' : i.dueDate < data.today ? 'sin pagar' : 'pendiente'}</span>
+                            <span>{installmentName(i.position, p.installments).replace(/ de \d+$/, '')}, {short(i.dueDate)}</span>
+                            <span className={cn(i.status === 'paid' ? 'text-emerald-300' : i.status === 'pending' && i.dueDate < data.today ? 'text-amber-300' : undefined)}>{formatEur(i.amountCents)} · {i.status === 'paid' ? 'pagado' : i.status === 'claimed' ? 'en revisión' : i.status === 'cancelled' ? 'cancelado' : i.dueDate < data.today ? 'sin pagar' : 'pendiente'}</span>
                           </li>
                         ))}
                       </ol>

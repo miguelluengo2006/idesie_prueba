@@ -8,7 +8,7 @@ export interface CallInfo { at: string; tz: string | null; meetUrl: string | nul
 export interface PlanInfo {
   url: string; status: 'active' | 'completed' | 'cancelled'; access: 'not_started' | 'open' | 'closed';
   count: number; paidCount: number; paidCents: number; totalCents: number;
-  next: { position: number; amountCents: number; due: string; state: 'review' | 'late' | 'next'; payUrl: string } | null;
+  next: { name: string; position: number; amountCents: number; due: string; state: 'review' | 'late' | 'next'; payUrl: string } | null;
 }
 
 const card = 'rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-5 sm:p-6';
@@ -44,7 +44,7 @@ export function PlanCard({ plan }: { plan: PlanInfo }) {
       {next ? (
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-semibold text-[#0a1f44]">{plan.count === 1 ? 'Pago pendiente' : `Cuota ${next.position} de ${plan.count}`}</p>
+            <p className="font-semibold text-[#0a1f44]">{plan.count === 1 ? 'Pago pendiente' : next.name}</p>
             <p className="font-kinetic font-bold text-3xl text-[#0a1f44] tabular-nums mt-1">{formatEur(next.amountCents)}</p>
             <p className={`text-sm mt-1 ${next.state === 'late' ? 'font-semibold text-[#b42318]' : 'text-[#0d1522]/70'}`}>{next.state === 'review' ? 'Estamos comprobando tu pago.' : next.state === 'late' ? `Venció el ${next.due}` : `Vence el ${next.due}`}</p>
           </div>
@@ -57,7 +57,7 @@ export function PlanCard({ plan }: { plan: PlanInfo }) {
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
           <p className="text-sm text-[#0d1522]/70 tabular-nums">Pagado {formatEur(plan.paidCents)} de {formatEur(plan.totalCents)}</p>
-          <Link href={plan.url} className={quiet}>{plan.count === 1 ? 'Ver el detalle' : 'Ver todas las cuotas'}</Link>
+          <Link href={plan.url} className={quiet}>{plan.count === 1 ? 'Ver el detalle' : 'Ver todos los pagos'}</Link>
         </div>
       </div>
     </div>

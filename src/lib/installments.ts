@@ -3,7 +3,8 @@
  * Las fechas son días naturales de Madrid en formato AAAA-MM-DD.
  */
 export const ONLINE_SLUG = 'master-bim-online';
-export const DEFAULT_COUNT = 10;
+/** Plan del Máster BIM Online: pago inicial y cuotas mensuales iguales. */
+export const ONLINE_PLAN = { initialEur: 700, monthlyEur: 150, months: 12 };
 export const MAX_COUNT = 12;
 /** Días desde el vencimiento hasta que toca cerrar el acceso. */
 export const CLOSE_AFTER_DAYS = 10;
@@ -50,8 +51,14 @@ export function addMonths(day: string, n: number): string {
 export const formatDay = (day: string) =>
   new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${day}T00:00:00Z`));
 
-/** Reparte el importe en cuotas mensuales iguales; los céntimos que no cuadran van a la primera. */
-export function buildSchedule(totalCents: number, count: number, firstDue: string): { position: number; amountCents: number; dueDate: string }[] {
+/**
+ * Reparte el importe en `count` cuotas mensuales iguales; los céntimos que no cuadran van a la primera.
+ * Con pago inicial, este es el primero y las cuotas empiezan un mes después.
+ */
+export function buildSchedule(totalCents: number, count: number, firstDue: string, initialCents = 0): { position: number; amountCents: number; dueDate: string }[] {
+  if (initialCents > 0) {
+    return [{ position: 1, amountCents: initialCents, dueDate: firstDue }, ...buildSchedule(totalCents - initialCents, count, firstDue).map((i) => ({ ...i, position: i.position + 1, dueDate: addMonths(firstDue, i.position) }))];
+  }
   const base = Math.floor(totalCents / count);
   return Array.from({ length: count }, (_, i) => ({
     position: i + 1,
@@ -76,6 +83,19 @@ export function noticeFor(i: Pick<Installment, 'dueDate' | 'extendedTo' | 'statu
   return NOTICE.none;
 }
 
+/** ¿El primer pago es una entrada? Lo es si supera a la última cuota en más que los céntimos del redondeo. */
+export function hasInitial(list: { position: number; amountCents: number }[]): boolean {
+  if (list.length < 2) return false;
+  const s = [...list].sort((a, b) => a.position - b.position);
+  return s[0].position === 1 && s[0].amountCents - s[s.length - 1].amountCents > 100;
+}
+/** «Pago inicial», «Cuota 3 de 12» o «Pago»: el nombre de cada pago dentro de su plan. */
+export function installmentName(position: number, list: { position: number; amountCents: number }[]): string {
+  if (list.length === 1) return 'Pago';
+  const ini = hasInitial(list) ? 1 : 0;
+  return ini && position === 1 ? 'Pago inicial' : `Cuota ${position - ini} de ${list.length - ini}`;
+}
+
 const byPosition = <T extends { position: number }>(l: T[]) => [...l].sort((a, b) => a.position - b.position);
 
 /** La cuota que toca pagar: la más antigua sin pagar. */
@@ -97,13 +117,15 @@ export function planTotals(list: Pick<Installment, 'status' | 'amountCents'>[]) 
 export const isInstallmentReference = (v: unknown): v is string => typeof v === 'string' && /^CUO-[A-Z0-9]{12}-\d{1,2}$/.test(v);
 export const isPlanToken = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 
-export interface PlanInput { firstName: string; lastName: string; email: string; phone: string; totalCents: number; count: number; firstDue: string }
+export interface PlanInput { firstName: string; lastName: string; email: string; phone: string; totalCents: number; count: number; firstDue: string; initialCents?: number }
 
 export function validatePlan(i: PlanInput, today: string): string | null {
   if (!i.firstName.trim()) return 'Escribe el nombre del alumno.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(i.email) || i.email.length > 200) return 'El email no es válido.';
   if (!Number.isInteger(i.totalCents) || i.totalCents < 1000 || i.totalCents > 2_000_000) return 'El importe pendiente no es válido.';
   if (!Number.isInteger(i.count) || i.count < 1 || i.count > MAX_COUNT) return `El número de cuotas debe estar entre 1 y ${MAX_COUNT}.`;
+  const initial = i.initialCents ?? 0;
+  if (!Number.isInteger(initial) || initial < 0 || i.totalCents - initial < i.count * 100) return 'El pago inicial no es válido.';
   if (!isDay(i.firstDue)) return 'Elige la fecha de la primera cuota.';
   if (i.firstDue < today) return 'La primera cuota no puede tener una fecha pasada.';
   if (i.firstDue > addDays(today, 366)) return 'La primera cuota está demasiado lejos.';
