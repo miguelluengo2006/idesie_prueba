@@ -1,6 +1,6 @@
 /**
  * Google Meet para las llamadas con admisiones: el equipo conecta una vez su cuenta de Google desde el CRM y,
- * cada vez que se reserva una llamada (web o Tomás), se crea el evento en su Google Calendar con enlace de Meet.
+ * cada vez que se reserva una llamada (web o Gisella), se crea el evento en su Google Calendar con enlace de Meet.
  * Se habla directamente con la API REST de Google (sin dependencias). El token de acceso se guarda cifrado.
  */
 import crypto from 'crypto';

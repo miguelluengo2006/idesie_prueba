@@ -1,10 +1,10 @@
 /**
  * El equipo lleva WhatsApp desde Telegram.
  *
- *  - Avisos al grupo del equipo: cuando Tomás pasa una conversación a una persona y cada mensaje que llega
+ *  - Avisos al grupo del equipo: cuando Gisella pasa una conversación a una persona y cada mensaje que llega
  *    de un lead cuya conversación lleva el equipo.
  *  - Respuesta: en Telegram se «responde» a ese aviso y el texto sale por WhatsApp desde el número de admisiones.
- *    Comandos (respondiendo al aviso): /ia devuelve la conversación a Tomás · /parar deja de escribir a ese lead.
+ *    Comandos (respondiendo al aviso): /ia devuelve la conversación a Gisella · /parar deja de escribir a ese lead.
  *
  * Va por un bot propio, distinto del de avisos: TELEGRAM_TEAM_BOT_TOKEN, TELEGRAM_TEAM_CHAT_ID (el grupo o chat
  * del equipo) y TELEGRAM_WEBHOOK_SECRET (la contraseña que Telegram manda en cada aviso a /api/telegram/webhook).
@@ -24,11 +24,11 @@ interface RelayLead {
 
 /** La última línea lleva el id del lead: así, al responder a este mensaje, sabemos a quién va la respuesta. */
 function footer(lead: RelayLead): string {
-  return `\n\n↩️ Responde a este mensaje para contestarle por WhatsApp${TOMAS_CHATS ? ' · /ia para devolvérselo a Tomás' : ''}\n🆔 <code>${lead.id}</code>`;
+  return `\n\n↩️ Responde a este mensaje para contestarle por WhatsApp${TOMAS_CHATS ? ' · /ia para devolvérselo a Gisella' : ''}\n🆔 <code>${lead.id}</code>`;
 }
 
 export function handoffText(lead: RelayLead, reason: string, lastMessage?: string | null): string {
-  const lines = [`🙋 <b>Tomás te pasa una conversación</b>`, `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(reason, 300))}`];
+  const lines = [`🙋 <b>Gisella te pasa una conversación</b>`, `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(reason, 300))}`];
   if (lastMessage) lines.push(`💬 «${esc(clip(lastMessage, 500))}»`);
   return lines.join('\n') + footer(lead);
 }
@@ -77,16 +77,16 @@ export function newWhatsappLeadText(lead: RelayLead, firstMessage: string, tomas
     '🆕 <b>Nuevo lead por WhatsApp</b>',
     `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`,
     `💬 «${esc(clip(firstMessage, 500))}»`,
-    tomasAnswers ? '🤖 Le contesta Tomás.' : '🙋 Lo lleva el equipo.',
+    tomasAnswers ? '🤖 Le contesta Gisella.' : '🙋 Lo lleva el equipo.',
   ].join('\n');
 }
 
 export function tomasFailedText(lead: RelayLead, why: string): string {
-  return ['⚠️ <b>Tomás no ha podido contestar</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(why, 300))}`, 'Escríbele desde el CRM o revisa la configuración.'].join('\n');
+  return ['⚠️ <b>Gisella no ha podido contestar</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(why, 300))}`, 'Escríbele desde el CRM o revisa la configuración.'].join('\n');
 }
 
 export function leadClosedText(lead: RelayLead, reason: string): string {
-  return ['🚫 <b>Tomás ha cerrado un lead</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(reason || 'Sin motivo', 300))}`].join('\n');
+  return ['🚫 <b>Gisella ha cerrado un lead</b>', `👤 ${esc(lead.name)}${lead.phone ? ` · ${esc(lead.phone)}` : ''}`, `📝 ${esc(clip(reason || 'Sin motivo', 300))}`].join('\n');
 }
 
 export async function notifyNewWhatsappLead(site: string, lead: RelayLead, firstMessage: string, tomasAnswers: boolean): Promise<boolean> {

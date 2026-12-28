@@ -19,7 +19,7 @@ import { TOMAS_CHATS, TOMAS_STARTS } from '@/lib/conversation';
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
 /**
- * Un solo mensaje para retomar la conversación (el de Tomás si la ventana de 24 h sigue abierta, o la plantilla
+ * Un solo mensaje para retomar la conversación (el de Gisella si la ventana de 24 h sigue abierta, o la plantilla
  * de seguimiento al día siguiente). Si después de eso no contesta en DISCARD_AFTER_DAYS días, queda descartado.
  */
 export const FOLLOWUP_DAYS = [1];
@@ -42,16 +42,16 @@ async function saveMessage(
   return !error; // un wa_message_id repetido (Meta reenvía avisos) falla por la restricción única: no se duplica
 }
 
-/** Deja en la conversación del CRM por qué Tomás no ha contestado, para que no falle en silencio. */
+/** Deja en la conversación del CRM por qué Gisella no ha contestado, para que no falle en silencio. */
 export async function noteNoReply(supabase: SupabaseClient, leadId: string, why: string, siteOrigin?: string): Promise<void> {
   const { data: lead } = await supabase.from('leads').select('owner_id, name, phone').eq('id', leadId).maybeSingle();
   if (!lead) return;
-  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: leadId, direction: 'out', author: 'ai', body: `Tomás no ha contestado a este mensaje.\n\n[No enviado: ${why.slice(0, 300)}]`, status: 'failed' });
+  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: leadId, direction: 'out', author: 'ai', body: `Gisella no ha contestado a este mensaje.\n\n[No enviado: ${why.slice(0, 300)}]`, status: 'failed' });
   if (siteOrigin) await notifyTomasFailed(siteOrigin, { id: leadId, name: lead.name, phone: lead.phone }, why).catch(() => false);
 }
 
 async function history(supabase: SupabaseClient, leadId: string): Promise<SetterMessage[]> {
-  // Lo que no llegó a enviarse (status «failed») la persona no lo ha visto: Tomás tampoco debe darlo por dicho
+  // Lo que no llegó a enviarse (status «failed») la persona no lo ha visto: Gisella tampoco debe darlo por dicho
   const { data } = await supabase.from('wa_messages').select('author, body, created_at, status').eq('lead_id', leadId).order('created_at', { ascending: false }).limit(40);
   return ((data || []) as (SetterMessage & { status?: string })[])
     .filter((m) => m.status !== 'failed')
@@ -72,7 +72,7 @@ function contactUpdate(lead: any, now = new Date()) {
 /** Primer mensaje al lead (plantilla aprobada, porque es él quien no ha escrito todavía). */
 export async function startConversation(supabase: SupabaseClient, leadId: string): Promise<{ sent: boolean; reason?: string }> {
   if (!setterEnabled()) return { sent: false, reason: 'setter apagado o sin configurar' };
-  if (!TOMAS_STARTS) return { sent: false, reason: 'no aplica: Tomás espera a que escriba la persona' };
+  if (!TOMAS_STARTS) return { sent: false, reason: 'no aplica: Gisella espera a que escriba la persona' };
   const template = process.env.WHATSAPP_TEMPLATE_FIRST?.trim();
   if (!template) return { sent: false, reason: 'falta WHATSAPP_TEMPLATE_FIRST' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
@@ -84,7 +84,7 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
   const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal', interest]);
   if (!res.ok) return { sent: false, reason: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'system', body: `Primer contacto (plantilla «${template}») sobre ${interest}`, wa_message_id: res.id, status: 'sent' });
-  // Si Tomás no conversa, este es el único aviso: cuenta ya como seguimiento para que no salga un segundo mensaje
+  // Si Gisella no conversa, este es el único aviso: cuenta ya como seguimiento para que no salga un segundo mensaje
   await supabase.from('leads').update({ ...contactUpdate(lead), ...(TOMAS_CHATS ? {} : { setter_followups: 1 }), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
   return { sent: true };
 }
@@ -149,7 +149,7 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
   // Quien nos escribe por primera vez siempre recibe respuesta
   if (!reply && !handoff && !past.some((m) => m.author === 'ai' || m.author === 'human')) {
     ({ reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin, { nudge: FIRST_REPLY_PROMPT }));
-    if (!reply && !handoff) throw new Error('Tomás no ha dado con una respuesta para su primer mensaje. Contéstale tú.');
+    if (!reply && !handoff) throw new Error('Gisella no ha dado con una respuesta para su primer mensaje. Contéstale tú.');
   }
   if (handoff) {
     // Al grupo de Telegram del equipo: desde ahí se le contesta respondiendo al aviso
@@ -213,7 +213,7 @@ export function followupDue(lead: { setter_followups?: number | null; last_conta
   return now - lastOut >= wait - 3600000;
 }
 
-/** Primer contacto pendiente: lead de Tomás que aún no ha recibido nada (entró cuando no había plantilla o falló el envío). */
+/** Primer contacto pendiente: lead de Gisella que aún no ha recibido nada (entró cuando no había plantilla o falló el envío). */
 export const PENDING_MAX_DAYS = 10;
 export function awaitingFirstContact(
   lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null; call_at?: string | null },
@@ -227,10 +227,10 @@ export function awaitingFirstContact(
 }
 
 /** Minutos que se le dan para reservar solo antes de avisarle. */
-export const NOTICE_AFTER_MIN = 60;
+export const NOTICE_AFTER_MIN = 20;
 
 /**
- * Con Tomás sin conversar: ¿toca el único aviso a quien dejó sus datos y no ha reservado? No a quien nos ha escrito,
+ * ¿Toca escribirle por primera vez a quien dejó sus datos y no ha reservado? Se le deja un rato para que reserve solo. No a quien nos ha escrito,
  * ni a quien dijo que solo está mirando, ni de noche en su país.
  */
 export function noticeDue(lead: Parameters<typeof awaitingFirstContact>[0] & { phone?: string | null; answers?: any }, now = Date.now()): boolean {
@@ -240,25 +240,25 @@ export function noticeDue(lead: Parameters<typeof awaitingFirstContact>[0] & { p
   return !isQuietHour(leadTimeZone(lead as any).tz, now);
 }
 
-/** Manda el primer mensaje a todos los que esperan a Tomás (hasta `limit`). Devuelve cuántos se han enviado. */
+/** Manda el primer mensaje a todos los que esperan a Gisella (hasta `limit`). Devuelve cuántos se han enviado. */
 export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId: string, limit = 25): Promise<number> {
   if (!TOMAS_STARTS || !setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').eq('status', 'new').order('created_at', { ascending: true });
   let sent = 0;
-  for (const lead of (data || []).filter((l: any) => (TOMAS_CHATS ? awaitingFirstContact(l) : noticeDue(l))).slice(0, limit)) {
+  for (const lead of (data || []).filter((l: any) => noticeDue(l)).slice(0, limit)) {
     const r = await startConversation(supabase, lead.id).catch(() => ({ sent: false }));
     if (r.sent) sent++;
   }
   return sent;
 }
 
-/** Horas sin respuesta antes de que Tomás retome una conversación abierta (dentro de las 24 h de WhatsApp). */
+/** Horas sin respuesta antes de que Gisella retome una conversación abierta (dentro de las 24 h de WhatsApp). */
 export const NUDGE_AFTER_H = 4;
 
 /**
  * Qué le toca a un lead que no contesta:
  *  - nada si ya tiene llamada reservada (no se le insiste);
- *  - «ai»: ya ha hablado con nosotros y la ventana de 24 h sigue abierta → Tomás le escribe un mensaje propio (gratis);
+ *  - «ai»: ya ha hablado con nosotros y la ventana de 24 h sigue abierta → Gisella le escribe un mensaje propio (gratis);
  *  - «template»: no hubo conversación abierta y ha pasado un día → plantilla de seguimiento (una sola vez);
  *  - «discard»: ya se le escribió para seguir y lleva DISCARD_AFTER_DAYS días sin contestar → descartado.
  */
@@ -270,7 +270,7 @@ export function nextNudge(
   if (!lead.last_contact_at) return null;
   const lastOut = new Date(lead.last_contact_at).getTime();
   const lastIn = lead.wa_last_inbound_at ? new Date(lead.wa_last_inbound_at).getTime() : 0;
-  if (lastIn > lastOut) return null; // ya contestó: le toca a Tomás, no un recordatorio
+  if (lastIn > lastOut) return null; // ya contestó: le toca a Gisella, no un recordatorio
   if (lastIn && (lead.setter_followups || 0) === 0 && now - lastIn < 23 * 3600000 && now - lastOut >= NUDGE_AFTER_H * 3600000) return 'ai';
   if (followupDue(lead, now)) return 'template';
   // Ya se le escribió para seguir y no ha contestado: se descarta (salvo si él mismo lo dejó para más adelante)

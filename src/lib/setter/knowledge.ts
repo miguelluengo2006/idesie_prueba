@@ -6,6 +6,8 @@ import { CONTACT } from '@/lib/bim';
 import { FACTS } from '@/lib/content';
 import { MASTERS } from '@/lib/masters';
 import { SEED_PRODUCTS } from '@/lib/shop';
+import { AI_BLOCKS, CATALOG } from '@/lib/landingCatalog';
+import { COMPARE } from '@/lib/enroll';
 
 /** El usuario no quiere que se dé la cifra de lo que se cobra en las prácticas: se quita de todo lo que lee el setter. */
 const PAY_FIGURES = /ingresos aproximados|n[oó]mina|€ al mes|€\/mes|11\.000|brutos/i;
@@ -31,7 +33,16 @@ export function setterKnowledge(): string {
     if (facts.length) lines.push(`Datos: ${facts.map((f) => `${f.label}: ${f.value}`).join(' · ')}.`);
     if (m.requirements.length) lines.push(`Requisitos: ${m.requirements.join(' · ')}.`);
     for (const f of m.faqs) if (!hidden(`${f.q} ${f.a}`)) lines.push(`P: ${f.q}\nR: ${f.a}`);
+    const c = m.slug === 'mbim' ? CATALOG.presencial : m.slug === 'mbim-online' ? CATALOG.online : null;
+    if (c) {
+      lines.push(`Temario (${c.floors.length} módulos):`);
+      for (const f of c.floors) lines.push(`- ${f.title}: ${f.points.join('; ')}.${f.ai ? ` Con IA: ${f.ai}` : ''}`);
+      if (m.slug === 'mbim') lines.push(`Módulo de IA, 8 sesiones de 4,5 h: ${AI_BLOCKS.map((b) => `${b.title} (${b.sessions}): ${b.points.join('; ')}`).join(' · ')}.`);
+      lines.push(`Calendario: ${c.timeline.spans.map((x) => `${x.when}, ${x.title.toLowerCase()}: ${x.text}`).join(' ')} ${c.timeline.after}`);
+      lines.push(`Herramientas: ${c.tools.map((t) => `${t.group}: ${t.items.join(', ')}`).join(' · ')}.`);
+    }
     lines.push('');
   }
+  lines.push('## Máster BIM: diferencias entre presencial y online', ...COMPARE.map((r) => `- ${r.label}: presencial, ${r.presencial}; online, ${r.online}.`));
   return lines.join('\n');
 }

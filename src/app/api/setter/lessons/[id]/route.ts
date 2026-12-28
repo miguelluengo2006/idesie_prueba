@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
 import { isValidUUID } from '@/lib/validation';
 
-// PATCH /api/setter/lessons/:id  { status: 'approved' | 'rejected' } — Tomás solo aplica lo aprobado.
+// PATCH /api/setter/lessons/:id  { status: 'approved' | 'rejected' } — Gisella solo aplica lo aprobado.
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await agencyUser(req, { write: true });
   if ('error' in auth) return auth.error;

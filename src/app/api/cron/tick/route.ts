@@ -9,7 +9,7 @@ import { TOMAS_CHATS } from '@/lib/conversation';
 import { after } from 'next/server';
 
 /**
- * Tarea de cada hora: recordatorios de llamada (unas horas antes) seguimientos de Tomás y avisos de cuotas.
+ * Tarea de cada hora: recordatorios de llamada (unas horas antes) seguimientos de Gisella y avisos de cuotas.
  * La lanza la propia base de datos (pg_cron + pg_net) con un token aleatorio guardado en su Vault;
  * aquí solo se guarda su huella (tabla cron_tokens), así que el token no está en ningún otro sitio.
  * También vale la cabecera de Vercel «Authorization: Bearer CRON_SECRET».
@@ -38,12 +38,12 @@ async function run(req: NextRequest) {
   const notices = await runPendingFirstContacts(supabaseAdmin, owner.id).catch((e) => (console.error('tick: notices', e), 0));
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: followups', e), 0));
   const installments = await runInstallmentNotices(siteOrigin).catch((e) => (console.error('tick: installments', e), { sent: 0, closed: 0 }));
-  // Una vez por semana Tomás repasa sus conversaciones y propone qué mejorar; el equipo lo aprueba en el CRM
+  // Una vez por semana Gisella repasa sus conversaciones y propone qué mejorar; el equipo lo aprueba en el CRM
   if (TOMAS_CHATS && setterEnabled()) {
     after(async () => {
       const r = await weeklyLearning(supabaseAdmin, owner.id).catch((e) => (console.error('tick: learning', e), null));
       if (r?.ok && r.proposed) {
-        await sendTelegram(`🎓 <b>Tomás ha aprendido algo</b>\nHa repasado ${r.reviewed} conversaciones y propone ${r.proposed} ${r.proposed === 1 ? 'mejora' : 'mejoras'}. No las usa hasta que las apruebes.`, { label: 'Revisar', url: `${siteOrigin.replace(/\/$/, '')}/portal/conversaciones?aprende=1` }).catch(() => false);
+        await sendTelegram(`🎓 <b>Gisella ha aprendido algo</b>\nHa repasado ${r.reviewed} conversaciones y propone ${r.proposed} ${r.proposed === 1 ? 'mejora' : 'mejoras'}. No las usa hasta que las apruebes.`, { label: 'Revisar', url: `${siteOrigin.replace(/\/$/, '')}/portal/conversaciones?aprende=1` }).catch(() => false);
       }
     });
   }

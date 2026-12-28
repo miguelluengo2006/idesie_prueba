@@ -7,7 +7,7 @@ import { checkRateLimit } from '@/lib/validation';
 export const maxDuration = 60;
 const FIELDS = 'id, body, why, source, status, created_at';
 
-// GET /api/setter/lessons — propuestas pendientes y lo que Tomás ya aplica.
+// GET /api/setter/lessons — propuestas pendientes y lo que Gisella ya aplica.
 export async function GET(req: NextRequest) {
   const auth = await agencyUser(req);
   if ('error' in auth) return auth.error;
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ lessons: data || [] });
 }
 
-// POST /api/setter/lessons  { body } enseña algo a Tomás (queda aprobado) · { analyse: true } repasa las conversaciones ahora.
+// POST /api/setter/lessons  { body } enseña algo a Gisella (queda aprobado) · { analyse: true } repasa las conversaciones ahora.
 export async function POST(req: NextRequest) {
   const auth = await agencyUser(req, { write: true });
   if ('error' in auth) return auth.error;

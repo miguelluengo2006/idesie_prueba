@@ -3,6 +3,8 @@
  * Puro (sin red ni base de datos): se prueba en src/lib/__tests__/conversation.test.ts.
  */
 
+import { EXPLORING } from '@/lib/enroll';
+
 export interface WaLast {
   body: string;
   direction: 'in' | 'out';
@@ -20,13 +22,13 @@ export interface ConversationLead {
   created_at: string;
   wa_last?: WaLast | null;
   wa_count?: number | null;
-  answers?: { setter?: Record<string, string> } | null;
+  answers?: { setter?: Record<string, string>; timeline?: string } | null;
 }
 
 /**
- * - needs_team: Tomás la ha pasado (o la lleva el equipo) y lo último es un mensaje del lead sin contestar.
- * - awaiting_tomas: lead nuevo de Tomás al que todavía no se ha podido escribir (sin plantilla o sin número).
- * - tomas: la lleva Tomás.
+ * - needs_team: Gisella la ha pasado (o la lleva el equipo) y lo último es un mensaje del lead sin contestar.
+ * - awaiting_tomas: lead nuevo de Gisella al que todavía no se ha podido escribir (sin plantilla o sin número).
+ * - tomas: la lleva Gisella.
  * - team: la lleva el equipo y está al día.
  * - paused: «No escribir».
  * - none: sin conversación de WhatsApp.
@@ -37,20 +39,21 @@ const PENDING_MAX_DAYS = 10;
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
 
 /**
- * ¿Escribe Tomás el primero a quien deja sus datos y no nos ha escrito? Con false espera a que escriba la persona;
+ * ¿Escribe Gisella el primero a quien deja sus datos y no nos ha escrito? Con false espera a que escriba la persona;
  * quien no escribe sale en «Hoy toca» para que le contacte el equipo.
  */
 export const TOMAS_STARTS: boolean = true;
 
 /**
- * ¿Conversa Tomás? Con false solo salen mensajes fijos (un aviso a quien no reservó y el recordatorio de la llamada)
+ * ¿Conversa Gisella? Con false solo salen mensajes fijos (un aviso a quien no reservó y el recordatorio de la llamada)
  * y todo lo que escribe la gente le llega al equipo. Para que vuelva a conversar basta con ponerlo a true.
  */
-export const TOMAS_CHATS: boolean = false;
+export const TOMAS_CHATS: boolean = true;
 
 export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS && TOMAS_CHATS): boolean {
   if (!starts) return false;
   if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
+  if (l.answers?.timeline === EXPLORING) return false; // dijo que solo está mirando: no se le escribe
   if ((l.contact_attempts || 0) > 0 || l.last_contact_at || l.wa_last_inbound_at || (l.wa_count || 0) > 0) return false;
   return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
 }
@@ -67,14 +70,14 @@ export function conversationState(l: ConversationLead, now = Date.now(), chats =
 
 export const STATE_LABEL: Record<ConversationState, string> = {
   needs_team: 'Te necesita',
-  awaiting_tomas: 'Esperando a Tomás',
-  tomas: 'Tomás',
+  awaiting_tomas: 'Esperando a Gisella',
+  tomas: 'Gisella',
   team: 'Equipo',
   paused: 'Pausado',
   none: 'Sin chat',
 };
 
-/** Lo que Tomás ha averiguado (lo guarda con guardar_datos en answers.setter). */
+/** Lo que Gisella ha averiguado (lo guarda con guardar_datos en answers.setter). */
 export function tomasFacts(l: ConversationLead): { label: string; value: string }[] {
   const s = l.answers?.setter || {};
   const out: { label: string; value: string }[] = [];
@@ -89,7 +92,7 @@ export function tomasFacts(l: ConversationLead): { label: string; value: string 
 export function lastPreview(l: ConversationLead): string {
   const m = l.wa_last;
   if (!m) return '';
-  const who = m.direction === 'in' ? '' : m.author === 'ai' ? 'Tomás: ' : m.author === 'human' ? 'Tú: ' : 'Plantilla: ';
+  const who = m.direction === 'in' ? '' : m.author === 'ai' ? 'Gisella: ' : m.author === 'human' ? 'Tú: ' : 'Plantilla: ';
   const body = m.body.replace(/\n\n\[No enviado:[^\]]*\]$/, '').replace(/\s+/g, ' ').trim();
   return `${who}${body}`;
 }

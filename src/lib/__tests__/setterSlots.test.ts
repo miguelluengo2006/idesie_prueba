@@ -63,7 +63,7 @@ describe('slotMenu', () => {
   });
 });
 
-describe('avisos de Telegram de Tomás', () => {
+describe('avisos de Telegram de Gisella', () => {
   const lead = { id: 'x', name: 'Ana <b>', phone: '+34600000000' };
   it('escapan el HTML y dicen lo importante', () => {
     expect(newWhatsappLeadText(lead, 'Hola, info del máster', true)).toContain('Nuevo lead por WhatsApp');

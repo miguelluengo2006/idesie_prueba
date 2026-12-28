@@ -13,7 +13,7 @@ afterEach(() => {
 describe('equipo por Telegram', () => {
   it('los avisos llevan el id del lead y escapan el HTML', () => {
     const h = handoffText(lead, 'Quiere pagar ya', 'Quiero reservar mi plaza');
-    expect(h).toContain('Tomás te pasa una conversación');
+    expect(h).toContain('Gisella te pasa una conversación');
     expect(h).toContain('Ana &lt;López&gt;');
     expect(h).toContain(lead.id);
     expect(leadIdFromReply(inboundText(lead, 'hola'))).toBe(lead.id);

@@ -8,8 +8,8 @@ import { leadIdFromReply, parseTeamReply } from '@/lib/setter/teamRelay';
 
 /**
  * Lo que el equipo escribe en su grupo de Telegram. Respondiendo a un aviso de un lead:
- *  - texto → sale por WhatsApp a esa persona (y Tomás deja de contestarle)
- *  - /ia → Tomás vuelve a llevar la conversación · /parar → no se le escribe más
+ *  - texto → sale por WhatsApp a esa persona (y Gisella deja de contestarle)
+ *  - /ia → Gisella vuelve a llevar la conversación · /parar → no se le escribe más
  *
  * Seguridad: solo se aceptan avisos con la contraseña TELEGRAM_WEBHOOK_SECRET (cabecera de Telegram)
  * y que vengan del chat del bot de conversaciones (TELEGRAM_TEAM_CHAT_ID).
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const who = String(msg.from?.first_name || 'el equipo').slice(0, 40);
   if (command.kind === 'ai' && !TOMAS_CHATS) {
-    await sendTelegram('Tomás ya no conversa: contéstale tú respondiendo al aviso.', undefined, msg.message_id, 'team');
+    await sendTelegram('Gisella ya no conversa: contéstale tú respondiendo al aviso.', undefined, msg.message_id, 'team');
     return NextResponse.json({ ok: true });
   }
   if (command.kind === 'ai' || command.kind === 'off') {
@@ -54,12 +54,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     const stamp = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
-    const line = `[${stamp}] ${who} (Telegram): ${mode === 'ai' ? 'devuelve la conversación a Tomás' : 'no escribir más a este lead'}`;
+    const line = `[${stamp}] ${who} (Telegram): ${mode === 'ai' ? 'devuelve la conversación a Gisella' : 'no escribir más a este lead'}`;
     await supabaseAdmin
       .from('leads')
       .update({ setter_mode: mode, notes: lead.notes ? `${lead.notes}\n${line}` : line, updated_at: new Date().toISOString() })
       .eq('id', leadId);
-    await sendTelegram(mode === 'ai' ? '🤖 Hecho: Tomás vuelve a llevar esta conversación.' : '🔕 Hecho: no se le escribirá más.', undefined, msg.message_id, 'team');
+    await sendTelegram(mode === 'ai' ? '🤖 Hecho: Gisella vuelve a llevar esta conversación.' : '🔕 Hecho: no se le escribirá más.', undefined, msg.message_id, 'team');
     return NextResponse.json({ ok: true });
   }
 

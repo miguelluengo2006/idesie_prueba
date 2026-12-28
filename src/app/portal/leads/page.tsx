@@ -83,7 +83,7 @@ function ConversationCell({ lead, compact }: { lead: Lead; compact?: boolean }) 
   const st: ConversationState = conversationState(lead);
   if (st === 'none') return <span className="text-xs text-white/35">—</span>;
   const facts = tomasFacts(lead);
-  const preview = st === 'awaiting_tomas' ? 'Tomás le escribirá en cuanto se pueda' : lastPreview(lead);
+  const preview = st === 'awaiting_tomas' ? 'Gisella le escribirá en cuanto se pueda' : lastPreview(lead);
   return (
     <Link href={`/portal/conversaciones?lead=${lead.id}`} className="group block min-w-0" title={facts.map((f) => `${f.label}: ${f.value}`).join(' · ') || undefined}>
       <span className="flex items-center gap-1.5">

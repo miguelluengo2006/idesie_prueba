@@ -1,5 +1,5 @@
 /**
- * Cálculos del Resumen del CRM: cómo va el objetivo, el embudo de la campaña, el trabajo de Tomás y de dónde
+ * Cálculos del Resumen del CRM: cómo va el objetivo, el embudo de la campaña, el trabajo de Gisella y de dónde
  * llegan los leads. Sin red ni React, para poder probarlo.
  */
 import { ENROLL_GOAL, GOAL_END, GOAL_START } from '@/lib/dailyReport';

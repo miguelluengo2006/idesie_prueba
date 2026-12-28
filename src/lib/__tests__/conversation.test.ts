@@ -7,25 +7,25 @@ const base = { status: 'new', created_at: '2026-12-19T10:00:00Z' };
 const msg = (direction: 'in' | 'out', author: any, at = '2026-12-19T11:00:00Z') => ({ direction, author, body: 'hola', created_at: at });
 
 describe('conversationState', () => {
-  it('lead nuevo de Tomás sin mensajes: espera a Tomás', () => {
-    expect(conversationState({ ...base, setter_mode: 'ai' }, now, true)).toBe(TOMAS_STARTS ? 'awaiting_tomas' : 'none'); // si Tomás no empieza, le toca al equipo
+  it('lead nuevo de Gisella sin mensajes: espera a Gisella', () => {
+    expect(conversationState({ ...base, setter_mode: 'ai' }, now, true)).toBe(TOMAS_STARTS ? 'awaiting_tomas' : 'none'); // si Gisella no empieza, le toca al equipo
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, false)).toBe(false);
   });
-  it('los antiguos (más de 10 días) ya no esperan a Tomás', () => {
+  it('los antiguos (más de 10 días) ya no esperan a Gisella', () => {
     expect(conversationState({ ...base, created_at: '2026-12-01T10:00:00Z', setter_mode: 'ai' }, now)).toBe('none');
   });
-  it('si ya se le contactó, no espera a Tomás', () => {
+  it('si ya se le contactó, no espera a Gisella', () => {
     expect(awaitingTomas({ ...base, setter_mode: 'ai', contact_attempts: 1 }, now, true)).toBe(false);
   });
   it('traspaso: la lleva el equipo y lo último es del lead', () => {
     expect(conversationState({ ...base, status: 'admission', setter_mode: 'human', wa_count: 3, wa_last: msg('in', 'lead') as any }, now)).toBe('needs_team');
   });
-  it('equipo al día y Tomás', () => {
+  it('equipo al día y Gisella', () => {
     expect(conversationState({ ...base, status: 'contacted', setter_mode: 'human', wa_count: 3, wa_last: msg('out', 'human') as any }, now)).toBe('team');
     expect(conversationState({ ...base, status: 'contacted', setter_mode: 'ai', wa_count: 3, wa_last: msg('out', 'ai') as any }, now, true)).toBe('tomas');
   });
-  it('si Tomás no conversa, todo lo que escribe la gente le toca al equipo', () => {
+  it('si Gisella no conversa, todo lo que escribe la gente le toca al equipo', () => {
     const ai = { ...base, status: 'contacted', setter_mode: 'ai' as const, wa_count: 3 };
     expect(conversationState({ ...ai, wa_last: msg('in', 'lead') as any }, now, false)).toBe('needs_team');
     expect(conversationState({ ...ai, wa_last: msg('out', 'system') as any }, now, false)).toBe('team');
@@ -41,10 +41,10 @@ describe('conversationState', () => {
 
 describe('ayudas de la bandeja', () => {
   it('vista previa con autor y sin el aviso de fallo', () => {
-    expect(lastPreview({ ...base, wa_last: { ...msg('out', 'ai'), body: 'Hola\n\n[No enviado: error]' } as any })).toBe('Tomás: Hola');
+    expect(lastPreview({ ...base, wa_last: { ...msg('out', 'ai'), body: 'Hola\n\n[No enviado: error]' } as any })).toBe('Gisella: Hola');
     expect(lastPreview({ ...base, wa_last: msg('in', 'lead') as any })).toBe('hola');
   });
-  it('datos de Tomás legibles', () => {
+  it('datos de Gisella legibles', () => {
     expect(tomasFacts({ ...base, answers: { setter: { titulacion: 'Arquitecta', modalidad: 'online' } } })).toEqual([
       { label: 'Perfil', value: 'Arquitecta' },
       { label: 'Modalidad', value: 'Online' },

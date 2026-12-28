@@ -50,13 +50,12 @@ html:has(.lx) {
   background: #f4f7fc;
 }
 .lx input {
-  caret-color: #fff;
+  caret-color: var(--ink);
 }
 
-/* Los bloques azules (presencial, empresas, cupón) siguen en «modo noche»: texto blanco sobre el azul.
+/* Los bloques azules (presencial, empresas) siguen en «modo noche»: texto blanco sobre el azul.
    En este proyecto text-white se invierte con color-scheme, así que basta con fijarlo aquí. */
-.lx .on-blue-scope,
-.lx .coupon {
+.lx .on-blue-scope {
   color-scheme: dark;
   --ink: #ffffff;
   --muted: #e9f2ff;
@@ -188,65 +187,31 @@ html:has(.lx) {
   transition-delay: var(--d, 0ms);
 }
 
-/* ===== Cupón de inscripción ===== */
-.lx .coupon {
-  --notch: 15px;
-  position: relative;
-  background: var(--blue);
-  -webkit-mask:
-    radial-gradient(circle var(--notch) at 46% 0, #0000 98%, #000) top / 100% 51% no-repeat, /* taste-skill-ignore */
-    radial-gradient(circle var(--notch) at 46% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; /* taste-skill-ignore */
-  mask:
-    radial-gradient(circle var(--notch) at 46% 0, #0000 98%, #000) top / 100% 51% no-repeat, /* taste-skill-ignore */
-    radial-gradient(circle var(--notch) at 46% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; /* taste-skill-ignore */
-}
-.lx .perforation {
-  position: absolute;
-  top: calc(var(--notch) + 10px);
-  bottom: calc(var(--notch) + 10px);
-  left: 46%;
-  width: 6px;
-  margin-left: -3px;
-  background: radial-gradient(circle, var(--ground) 2.6px, transparent 3px) 0 0 / 6px 16px repeat-y; /* taste-skill-ignore */
-}
-@media (max-width: 1023px) {
-  /* En móvil el cupón se corta en horizontal: la perforación va en el flujo, entre los datos y el formulario */
-  .lx .coupon {
-    -webkit-mask: none;
-    mask: none;
-  }
-  .lx .perforation-row {
-    display: block;
-    height: 6px;
-    margin: 0 1.75rem;
-    background: radial-gradient(circle, var(--ground) 2.6px, transparent 3px) 0 0 / 16px 6px repeat-x; /* taste-skill-ignore */
-  }
-}
-
+/* ===== Inscripción guiada ===== */
 .lx .field {
   width: 100%;
   min-height: 3.25rem;
   padding: 0 1rem;
   font-size: 1rem;
-  color: #fff;
-  background: var(--field);
+  color: var(--ink);
+  background: var(--ground-3);
   border: 2px solid transparent;
   transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
 }
 .lx .field::placeholder {
-  color: #dceaff;
+  color: #4a5f85;
   opacity: 1;
 }
 .lx .field:hover {
-  background: var(--field-hover);
+  background: var(--paper);
 }
 .lx .field:focus {
   outline: none;
-  border-color: #fff;
-  background: var(--field-focus);
+  border-color: var(--blue);
+  background: #fff;
 }
 .lx .field[aria-invalid='true'] {
-  border-color: var(--warn);
+  border-color: #b42318;
 }
 
 .lx .seg {
@@ -283,34 +248,55 @@ html:has(.lx) {
   outline-offset: 2px;
 }
 
-/* Respuestas de un toque del formulario por pasos */
+/* Respuestas de un toque */
 .lx .opt {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  min-height: 3.5rem;
+  min-height: 3.75rem;
   padding: 0.75rem 1.25rem;
   text-align: left;
   font-size: 1.0625rem;
   font-weight: 600;
-  background: var(--field);
-  color: #fff;
+  background: var(--ground-3);
+  color: var(--ink);
   cursor: pointer;
-  transition: background-color 160ms var(--ease);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
 }
-.lx .opt:hover {
-  background: var(--field-focus);
+.lx .opt .opt-arrow {
+  color: var(--blue);
+  transition: transform 200ms var(--ease), color 160ms var(--ease);
+}
+@media (hover: hover) {
+  .lx .opt:hover {
+    background: var(--blue);
+    color: #fff;
+  }
+  .lx .opt:hover .opt-arrow {
+    color: #fff;
+    transform: translateX(4px);
+  }
 }
 .lx .opt[aria-pressed='true'] {
   background: var(--navy);
+  color: #fff;
 }
-.lx .coupon .opt:focus-visible,
-.lx .coupon button:focus-visible,
-.lx .coupon a:focus-visible {
-  outline-color: #fff;
-  outline-offset: -4px;
+.lx .opt[aria-pressed='true'] .opt-arrow {
+  color: #fff;
+}
+.lx .opt:focus-visible {
+  outline-offset: -5px;
+}
+.lx .step-in {
+  animation: lx-step 320ms var(--ease) both;
+}
+@keyframes lx-step {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
 }
 
 /* El mismo selector sobre fondo claro (catálogo) */
@@ -341,6 +327,7 @@ html:has(.lx) {
 
 @media (prefers-reduced-motion: reduce) {
   .lx .tower.assemble .tower-floor,
+  .lx .step-in,
   .lx .drift {
     animation: none;
   }

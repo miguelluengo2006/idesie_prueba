@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
   }
 
-  // Último mensaje de WhatsApp de cada lead (para ver de un vistazo qué lleva Tomás y quién espera respuesta)
+  // Último mensaje de WhatsApp de cada lead (para ver de un vistazo qué lleva Gisella y quién espera respuesta)
   const leads: any[] = data || [];
   const { data: msgs } = await supabaseAdmin
     .from('wa_messages')

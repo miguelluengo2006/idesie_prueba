@@ -1,5 +1,5 @@
 /**
- * Huecos libres para la llamada, contados a Tomás en la hora de la persona. Sin red ni base de datos: se prueba aparte.
+ * Huecos libres para la llamada, contados a Gisella en la hora de la persona. Sin red ni base de datos: se prueba aparte.
  * Los huecos salen de la misma disponibilidad que la página de reserva de la web (CRM → Llamadas → horario).
  */
 import { BOOKING_COUNTRIES, BOOKING_TZ, countryByCode, countryFromPhone, countryFromTz, countryShortName, dayKeyIn, formatDateIn, formatTimeIn, isReasonableLocalHour, isValidTz, type BookingCountry } from '@/lib/booking';

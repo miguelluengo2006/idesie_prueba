@@ -118,13 +118,14 @@ describe('memoria del CRM', () => {
   });
 });
 
-describe('Tomás', () => {
-  it('se presenta como Tomás, del equipo de admisiones, sin decir que es una persona, y acompaña antes de pedir la llamada', () => {
+describe('Gisella', () => {
+  it('se presenta como Gisella, del equipo de admisiones, sin decir que es una persona, vende y contesta primero', () => {
     const p = buildSystemPrompt(setterKnowledge());
-    expect(p).toContain('Te llamas Tomás');
-    expect(p).toContain('Soy Tomás, del equipo de admisiones de IDESIE');
+    expect(p).toContain('Te llamas Gisella');
+    expect(p).toContain('Soy Gisella, del equipo de admisiones de IDESIE');
     expect(p).toContain('nunca afirmes ni des a entender que eres una persona');
-    expect(p).toMatch(/acompañar a cada persona durante todo el proceso/);
+    expect(p).toMatch(/Tu trabajo es vender el máster a quien le encaja/);
+    expect(p).toMatch(/Nada de trucos para meter prisa/);
     expect(p).toMatch(/Responde siempre primero a lo que te ha preguntado/);
     expect(p).toMatch(/Nunca hables de precios/);
   });
@@ -137,6 +138,16 @@ describe('Tomás', () => {
     expect(p).toMatch(/No des nunca cifras de lo que se cobra/);
     expect(p).toContain('- Contesta antes de preguntar.');
     expect(p.indexOf('Reglas que no puedes romper')).toBeLessThan(p.indexOf('Contesta antes de preguntar.'));
+  });
+
+  it('solo comparte los enlaces de la lista y conoce el temario', () => {
+    const p = buildSystemPrompt(setterKnowledge(), new Date(), { site: 'https://www.idesie.com/' });
+    expect(p).toContain('https://www.idesie.com/tienda/master-bim-online');
+    expect(p).toContain('https://www.idesie.com/landing?modalidad=online#temario');
+    expect(p).not.toContain('idesie.com//');
+    expect(p).toContain('BIM Construction: Planificación y control');
+    const m = toModelMessages({ ...lead, answers: { needs: ['Máster BIM Online'], quiz: { goal: 'Cambiar de sector' } } } as any, []);
+    expect(m[0].content).toContain('Busca: Cambiar de sector');
   });
 
   it('no conoce ningún precio, reserva ni financiación', () => {
@@ -154,7 +165,7 @@ describe('nextNudge: qué toca a quien no contesta', () => {
     expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(48), call_at: '2026-12-22T15:00:00Z' }, now)).toBeNull();
     expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(6), wa_last_inbound_at: hAgo(7), call_at: '2026-12-22T15:00:00Z' }, now)).toBeNull();
   });
-  it('conversación parada con la ventana abierta: escribe Tomás', () => {
+  it('conversación parada con la ventana abierta: escribe Gisella', () => {
     expect(nextNudge({ setter_followups: 0, last_contact_at: hAgo(6), wa_last_inbound_at: hAgo(6.1) }, now)).toBe('ai');
   });
   it('no tan pronto, ni dos veces, ni con la ventana cerrada', () => {

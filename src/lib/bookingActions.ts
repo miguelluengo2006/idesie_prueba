@@ -1,6 +1,6 @@
 /**
  * Reservar, cambiar y cancelar la llamada con admisiones, y los avisos que salen de ello. Lo usan la página
- * pública de reserva (/llamada/…) y Tomás por WhatsApp, para que ambos guarden lo mismo y avisen igual.
+ * pública de reserva (/llamada/…) y Gisella por WhatsApp, para que ambos guarden lo mismo y avisen igual.
  */
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { leadToken } from '@/lib/metaCapi';
@@ -30,7 +30,7 @@ export type BookingLead = {
 
 export const BOOKING_LEAD_FIELDS = 'id, owner_id, name, email, phone, company, message, status, notes, call_at, answers, source, kind';
 
-/** Quién hace el cambio: la persona desde la web o Tomás por WhatsApp. Sale en la nota y en el aviso. */
+/** Quién hace el cambio: la persona desde la web o Gisella por WhatsApp. Sale en la nota y en el aviso. */
 export type BookingActor = 'web' | 'tomas';
 
 const plain = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
@@ -64,7 +64,7 @@ export async function saveBooking(
   const { tz, country, actor } = opts;
   const prevAt = l.call_at;
   const mode: 'booked' | 'moved' = prevAt ? 'moved' : 'booked';
-  const where = actor === 'tomas' ? 'con Tomás por WhatsApp' : 'desde la web';
+  const where = actor === 'tomas' ? 'con Gisella por WhatsApp' : 'desde la web';
   const local = tz !== BOOKING_TZ ? `, ${formatTimeIn(at, tz)} en ${countryShortName(country) || tz}` : '';
   const note = prevAt
     ? `[${stampNow()}] Ha cambiado su llamada ${where} de ${madridLabel(prevAt)} a ${madridLabel(at)} (hora de Madrid)${local}.`
@@ -129,7 +129,7 @@ export async function notifyBooking(
   const interest = interestOf(l);
   const meetUrl = mode !== 'cancelled' && isMeetInfo(l.answers?.meet) ? l.answers.meet.url : null;
 
-  const by = actor === 'tomas' ? ' por Tomás' : '';
+  const by = actor === 'tomas' ? ' por Gisella' : '';
   const head = mode === 'cancelled' ? '❌ <b>Llamada cancelada</b>' : mode === 'moved' ? `🔁 <b>Llamada cambiada${by}</b>` : `📅 <b>Llamada reservada${by}</b>`;
   const localTime = at && tz !== BOOKING_TZ ? ` (en ${plain(countryName || tz)}: ${formatTimeIn(at, tz)})` : '';
   await sendTelegram(

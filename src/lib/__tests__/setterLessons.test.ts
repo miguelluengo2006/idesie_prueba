@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anonymize, cleanLesson, lessonsBlock, parseProposals } from '@/lib/setter/lessons';
 
-describe('aprendizajes de Tomás', () => {
+describe('aprendizajes de Gisella', () => {
   it('solo acepta indicaciones cortas y sin datos de nadie', () => {
     expect(cleanLesson('  Contesta primero a lo que\n preguntan. ')).toBe('Contesta primero a lo que preguntan.');
     expect(cleanLesson('corto')).toBeNull();

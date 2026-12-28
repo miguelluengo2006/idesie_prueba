@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     const r = await recordInbound(supabaseAdmin, owner.id, m);
     if (!r) continue;
     if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: TOMAS_CHATS && r.lead.setter_mode === 'ai' });
-    // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Tomás
+    // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Gisella
     if (!TOMAS_CHATS || r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
     else toAnswer.push({ leadId: r.lead.id, waId: m.waId });
   }
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         const r = await replyIfAi(supabaseAdmin, t.leadId, t.waId, siteOrigin);
         // Los fallos de envío ya quedan en la conversación; el resto de motivos raros también, para verlos en el CRM
         if (!r.replied && r.reason && ['setter apagado', 'fuera de la ventana de 24 h'].includes(r.reason)) {
-          await noteNoReply(supabaseAdmin, t.leadId, r.reason === 'setter apagado' ? 'Tomás está apagado o le falta configuración en Vercel (WhatsApp o clave de Claude).' : r.reason, siteOrigin);
+          await noteNoReply(supabaseAdmin, t.leadId, r.reason === 'setter apagado' ? 'Gisella está apagada o le falta configuración en Vercel (WhatsApp o clave de Claude).' : r.reason, siteOrigin);
         }
       } catch (e) {
         console.error('setter: no se pudo contestar', e);

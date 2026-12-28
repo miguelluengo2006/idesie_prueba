@@ -21,14 +21,14 @@ function endOfTodayMadrid(now = new Date()): number {
   return new Date(`${ymd}T23:59:59Z`).getTime() - 3600000;
 }
 
-/** Conversaciones que Tomás ha pasado al equipo y esperan respuesta: lo primero del día, lo más antiguo arriba. */
+/** Conversaciones que Gisella ha pasado al equipo y esperan respuesta: lo primero del día, lo más antiguo arriba. */
 export function handoffs(leads: Lead[], now = new Date()): Lead[] {
   return leads
     .filter((l) => conversationState(l, now.getTime()) === 'needs_team')
     .sort((a, b) => new Date(a.wa_last!.created_at).getTime() - new Date(b.wa_last!.created_at).getTime());
 }
 
-/** Lo que toca hacer hoy: leads abiertos cuya próxima acción ya ha llegado (los nuevos sin tocar, siempre). Lo que lleva Tomás no entra. */
+/** Lo que toca hacer hoy: leads abiertos cuya próxima acción ya ha llegado (los nuevos sin tocar, siempre). Lo que lleva Gisella no entra. */
 export function dueToday(leads: Lead[], now = new Date()): Lead[] {
   const limit = endOfTodayMadrid(now);
   return leads
@@ -142,7 +142,7 @@ export default function TodayQueue({
           <p className="text-xs font-semibold text-[var(--signal)] flex items-center gap-1.5">
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
             {TOMAS_CHATS
-              ? `Tomás te ha pasado ${passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}`
+              ? `Gisella te ha pasado ${passed.length === 1 ? '1 conversación' : `${passed.length} conversaciones`}`
               : passed.length === 1 ? '1 persona espera tu respuesta en WhatsApp' : `${passed.length} personas esperan tu respuesta en WhatsApp`}
           </p>
           <ul className="mt-1.5 divide-y divide-white/10">
@@ -260,7 +260,7 @@ export default function TodayQueue({
       {(withTomas.active > 0 || withTomas.waiting > 0) && (
         <p className="mt-3 pt-3 border-t border-white/10 text-xs text-white/55 flex items-center gap-1.5 flex-wrap">
           <Bot className="w-3.5 h-3.5 text-[var(--signal)]" aria-hidden="true" />
-          {withTomas.active > 0 && <span>Tomás lleva {withTomas.active} {withTomas.active === 1 ? 'conversación' : 'conversaciones'}</span>}
+          {withTomas.active > 0 && <span>Gisella lleva {withTomas.active} {withTomas.active === 1 ? 'conversación' : 'conversaciones'}</span>}
           {withTomas.active > 0 && withTomas.waiting > 0 && <span aria-hidden="true">·</span>}
           {withTomas.waiting > 0 && <span>{withTomas.waiting} {withTomas.waiting === 1 ? 'lead espera' : 'leads esperan'} su primer mensaje</span>}
           <Link href="/portal/conversaciones" className="text-[var(--signal)] font-medium ml-1">Ver conversaciones</Link>

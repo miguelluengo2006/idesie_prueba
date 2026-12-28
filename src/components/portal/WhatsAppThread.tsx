@@ -16,10 +16,10 @@ interface Msg {
 
 type Mode = 'ai' | 'human' | 'off';
 
-const AUTHOR: Record<Msg['author'], string> = { lead: '', ai: 'Tomás', human: 'Equipo', system: 'Plantilla' };
+const AUTHOR: Record<Msg['author'], string> = { lead: '', ai: 'Gisella', human: 'Equipo', system: 'Plantilla' };
 export const MODES: { id: Mode; label: string; hint: string; icon: typeof Bot }[] = [
-  ...(TOMAS_CHATS ? [{ id: 'ai' as const, label: 'Tomás', hint: 'Tomás contesta solo', icon: Bot }] : []),
-  { id: 'human', label: TOMAS_CHATS ? 'Yo' : 'Activa', hint: TOMAS_CHATS ? 'Contestas tú; Tomás no escribe' : 'Contesta el equipo', icon: UserRound },
+  ...(TOMAS_CHATS ? [{ id: 'ai' as const, label: 'Gisella', hint: 'Gisella contesta sola', icon: Bot }] : []),
+  { id: 'human', label: TOMAS_CHATS ? 'Yo' : 'Activa', hint: TOMAS_CHATS ? 'Contestas tú; Gisella no escribe' : 'Contesta el equipo', icon: UserRound },
   { id: 'off', label: 'Pausa', hint: 'Nadie escribe a esta persona', icon: PauseCircle },
 ];
 
@@ -43,8 +43,8 @@ function splitFailure(m: Msg): { text: string; failed: string | null } {
 }
 
 /**
- * La conversación de WhatsApp de un lead: lo que dice la persona, lo que contesta Tomás y lo que escribe el equipo.
- * Se puede tomar el control (Tomás deja de contestar) y escribir desde aquí, por la API, con el número de admisiones.
+ * La conversación de WhatsApp de un lead: lo que dice la persona, lo que contesta Gisella y lo que escribe el equipo.
+ * Se puede tomar el control (Gisella deja de contestar) y escribir desde aquí, por la API, con el número de admisiones.
  * `fill` la estira a todo el alto disponible (bandeja de conversaciones); sin él, se usa dentro de la ficha del lead.
  */
 export default function WhatsAppThread({
@@ -90,7 +90,7 @@ export default function WhatsAppThread({
     setDraft('');
     setError(null);
     load();
-    // Se refresca sola mientras está abierta: Tomás puede estar contestando
+    // Se refresca sola mientras está abierta: Gisella puede estar contestando
     const t = setInterval(load, 12000);
     return () => clearInterval(t);
   }, [load]);
@@ -175,7 +175,7 @@ export default function WhatsAppThread({
       <ol ref={listRef} className={cn('flex flex-col gap-1.5 overflow-y-auto overscroll-contain', fill ? 'flex-1 min-h-0 px-4 py-4' : 'max-h-[46vh] pr-1')} aria-label="Mensajes" aria-live="polite">
         {messages.length === 0 && (
           <li className="m-auto max-w-xs text-center text-sm text-white/50">
-            {mode === 'ai' ? 'Aún no hay mensajes. Tomás le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
+            {mode === 'ai' ? 'Aún no hay mensajes. Gisella le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
           </li>
         )}
         {messages.map((m, i) => {
@@ -211,7 +211,7 @@ export default function WhatsAppThread({
                 rows={Math.min(5, Math.max(1, draft.split('\n').length))}
                 value={draft}
                 disabled={busy}
-                placeholder={mode === 'ai' ? 'Escribe para tomar el control (Tomás dejará de contestar)…' : 'Escribe un mensaje…'}
+                placeholder={mode === 'ai' ? 'Escribe para tomar el control (Gisella dejará de contestar)…' : 'Escribe un mensaje…'}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

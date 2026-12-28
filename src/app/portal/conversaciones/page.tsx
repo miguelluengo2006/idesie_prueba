@@ -19,7 +19,7 @@ type Filter = 'all' | 'needs_team' | 'tomas' | 'team' | 'awaiting_tomas';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 'needs_team', label: 'Te necesitan' },
-  ...(TOMAS_CHATS ? [{ id: 'tomas' as const, label: 'Tomás' }] : []),
+  ...(TOMAS_CHATS ? [{ id: 'tomas' as const, label: 'Gisella' }] : []),
   { id: 'team', label: 'Equipo' },
   ...(TOMAS_CHATS ? [{ id: 'awaiting_tomas' as const, label: 'Por escribir' }] : []),
 ];
@@ -51,7 +51,7 @@ function StatePill({ state }: { state: ConversationState }) {
 
 /**
  * Bandeja de conversaciones de WhatsApp (como WhatsApp Web): a la izquierda todas las conversaciones, primero las
- * que Tomás ha pasado al equipo; a la derecha el chat con lo que Tomás sabe de la persona. Se escribe por la API.
+ * que Gisella ha pasado al equipo; a la derecha el chat con lo que Gisella sabe de la persona. Se escribe por la API.
  */
 export default function ConversationsPage() {
   const { session } = useAuth();
@@ -103,7 +103,7 @@ export default function ConversationsPage() {
           <div className="min-w-0">
             <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold">Conversaciones</h1>
             <p className="text-sm text-white/55 mt-1">
-              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'}{TOMAS_CHATS && ` · Tomás lleva ${counts.tomas}`}
+              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'}{TOMAS_CHATS && ` · Gisella lleva ${counts.tomas}`}
             </p>
           </div>
           {TOMAS_CHATS && (
@@ -174,7 +174,7 @@ export default function ConversationsPage() {
                           </span>
                           <span className="flex items-center gap-2 mt-0.5">
                             <span className={cn('text-xs truncate flex-1', st === 'needs_team' ? 'text-white/80' : 'text-white/55')}>
-                              {st === 'awaiting_tomas' ? `${leadInterest(l) || 'Máster'} · le escribirá Tomás` : lastPreview(l)}
+                              {st === 'awaiting_tomas' ? `${leadInterest(l) || 'Máster'} · le escribirá Gisella` : lastPreview(l)}
                             </span>
                             <StatePill state={st} />
                           </span>

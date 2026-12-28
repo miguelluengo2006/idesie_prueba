@@ -1,6 +1,5 @@
 import { getClientIp, reportSuspicious } from '@/lib/security';
-import { NextRequest, NextResponse, after } from 'next/server';
-import { runPendingFirstContacts, setterEnabled, startConversation } from '@/lib/setter/engine';
+import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit, isValidEmail, sanitizeString } from '@/lib/validation';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
@@ -9,7 +8,6 @@ import { leadAckEmail, leadEmail } from '@/lib/emailTemplates';
 import { VAT_LABEL, WELCOME_PACK, welcomeSpots } from '@/lib/packs';
 import { sanitizeAnswers } from '@/lib/booking';
 import { programFromInterest, quizSummary, sanitizeQuiz, type Quiz } from '@/lib/enroll';
-import { TOMAS_CHATS } from '@/lib/conversation';
 import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
 import { phoneKey } from '@/lib/leadActions';
@@ -143,7 +141,7 @@ export async function POST(req: NextRequest) {
         landingNeeds = [interest];
         // Preguntas del formulario por pasos: van en el mensaje (CRM, email y Telegram) y guardadas aparte
         const program = programFromInterest(interest);
-        quiz = sanitizeQuiz(program, body.quiz);
+        quiz = sanitizeQuiz(body.quiz);
         const summary = quizSummary(program, quiz);
         if (summary) message = `${message}\n${summary}`;
         if (page) message = `${message}\n\nOrigen: ${page}`;
@@ -335,23 +333,7 @@ export async function POST(req: NextRequest) {
       console.warn('Contact form: no email configured (RESEND_API_KEY) — lead saved, no email sent.');
     }
 
-    // Con Tomás sin conversar no se escribe al momento: la persona está eligiendo hora. Si no reserva, le avisa la tarea de cada hora.
-    // Setter con IA: primer WhatsApp en cuanto entra un lead nuevo con teléfono (si está configurado; si no, no hace nada)
-    // Si viene de reservar la llamada en la web, no se le escribe: si al final no la reserva, le escribe la tarea de la mañana.
-    if (TOMAS_CHATS && lead?.id && !duplicateOf && phone && setterEnabled() && !bookingFollows) {
-      const newLeadId = lead.id;
-      try {
-        after(async () => {
-          const r = await startConversation(supabaseAdmin, newLeadId).catch((e) => ({ sent: false, reason: String(e) }));
-          if (!r.sent && r.reason && !/apagado|no aplica|falta WHATSAPP_TEMPLATE/.test(r.reason)) console.warn('setter: primer mensaje no enviado:', r.reason);
-          // Si este ha salido, también los que esperaban a Tomás (entraron antes de tener plantilla)
-          if (r.sent) await runPendingFirstContacts(supabaseAdmin, owner.id).catch(() => 0);
-        });
-      } catch (e) {
-        console.error('setter: no se pudo programar el primer mensaje', e);
-      }
-    }
-
+    // WhatsApp: no se le escribe al momento, porque está eligiendo la hora. Si no reserva, le escribe la tarea de cada hora (engine.ts).
     return NextResponse.json({ success: true, id: lead?.id, token: lead?.id ? leadToken(lead.id) : undefined });
   } catch (error: any) {
     console.error('Contact form error:', error);

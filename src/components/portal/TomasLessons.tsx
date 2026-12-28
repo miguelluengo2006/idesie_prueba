@@ -5,7 +5,7 @@ import { Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import Modal from '@/components/portal/Modal';
 import type { Lesson } from '@/lib/setter/lessons';
 
-/** Lo que Tomás propone mejorar tras repasar sus conversaciones, lo que ya aplica y un campo para enseñarle algo. */
+/** Lo que Gisella propone mejorar tras repasar sus conversaciones, lo que ya aplica y un campo para enseñarle algo. */
 export default function TomasLessons({ token, onClose }: { token: string; onClose: () => void }) {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [text, setText] = useState('');
@@ -51,7 +51,7 @@ export default function TomasLessons({ token, onClose }: { token: string; onClos
   const iconBtn = 'shrink-0 w-9 h-9 grid place-items-center rounded-full border border-white/15 hover:border-white/40 disabled:opacity-40 cursor-pointer';
 
   return (
-    <Modal title="Lo que aprende Tomás" onClose={onClose} wide>
+    <Modal title="Lo que aprende Gisella" onClose={onClose} wide>
       <p className="text-sm text-white/60">Cada semana repasa sus conversaciones y propone qué mejorar. Solo aplica lo que apruebes aquí.</p>
       <div aria-live="polite">
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

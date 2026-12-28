@@ -108,7 +108,7 @@ export default function AdminDashboard() {
 
   // Lo que hay que hacer ahora, en orden de urgencia
   const todos: { key: string; n: number; title: string; who: string; href: string; cta: string; hot?: boolean }[] = [
-    { key: 'handoff', n: s.passed.length, title: TOMAS_CHATS ? (s.passed.length === 1 ? 'conversación que Tomás te ha pasado' : 'conversaciones que Tomás te ha pasado') : s.passed.length === 1 ? 'persona espera tu respuesta en WhatsApp' : 'personas esperan tu respuesta en WhatsApp', who: firstNames(s.passed), href: s.passed[0] ? `/portal/conversaciones?lead=${s.passed[0].id}` : '/portal/conversaciones', cta: 'Responder', hot: true },
+    { key: 'handoff', n: s.passed.length, title: TOMAS_CHATS ? (s.passed.length === 1 ? 'conversación que Gisella te ha pasado' : 'conversaciones que Gisella te ha pasado') : s.passed.length === 1 ? 'persona espera tu respuesta en WhatsApp' : 'personas esperan tu respuesta en WhatsApp', who: firstNames(s.passed), href: s.passed[0] ? `/portal/conversaciones?lead=${s.passed[0].id}` : '/portal/conversaciones', cta: 'Responder', hot: true },
     { key: 'calls', n: s.todayCalls.length, title: s.todayCalls.length === 1 ? 'llamada hoy' : 'llamadas hoy', who: s.todayCalls.map((l) => `${l.name.split(' ')[0]} ${formatCallTime(l.call_at!)}`).join(' · '), href: '/portal/calls', cta: 'Ver agenda' },
     { key: 'due', n: s.due.length, title: s.due.length === 1 ? 'lead que te toca contactar' : 'leads que te toca contactar', who: firstNames(s.due), href: '/portal/leads?vista=hoy', cta: 'Empezar' },
     { key: 'unmarked', n: s.unmarked.length, title: s.unmarked.length === 1 ? 'llamada pasada sin apuntar cómo fue' : 'llamadas pasadas sin apuntar cómo fueron', who: firstNames(s.unmarked), href: '/portal/calls', cta: 'Apuntar' },
@@ -165,7 +165,7 @@ export default function AdminDashboard() {
         <Panel title="Para hacer ahora" delay={60}>
           {todos.length === 0 ? (
             <div className="flex items-center gap-3 rounded-2xl border border-[var(--portal-line)] px-4 py-4 text-sm text-white/65">
-              <CheckCircle2 className="w-5 h-5 text-[var(--signal)] shrink-0" aria-hidden="true" /> Todo al día.{TOMAS_CHATS && ' Tomás sigue con sus conversaciones.'}
+              <CheckCircle2 className="w-5 h-5 text-[var(--signal)] shrink-0" aria-hidden="true" /> Todo al día.{TOMAS_CHATS && ' Gisella sigue con sus conversaciones.'}
             </div>
           ) : (
             <ul className="space-y-2">
@@ -193,8 +193,8 @@ export default function AdminDashboard() {
           )}
         </Panel>
 
-        {/* Tomás */}
-        <Panel title={TOMAS_CHATS ? 'Tomás por WhatsApp' : 'WhatsApp'} action={{ label: 'Conversaciones', href: '/portal/conversaciones' }} delay={120}>
+        {/* Gisella */}
+        <Panel title={TOMAS_CHATS ? 'Gisella por WhatsApp' : 'WhatsApp'} action={{ label: 'Conversaciones', href: '/portal/conversaciones' }} delay={120}>
           {TOMAS_CHATS && (
           <div className="flex items-baseline gap-2">
             <Bot className="w-5 h-5 text-[var(--signal)] self-center" aria-hidden="true" />

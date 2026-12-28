@@ -233,8 +233,8 @@ describe('POST /api/public/contact — landing lead', () => {
     expect(state.inserted.message).toBe('Inscripción desde la landing: Máster BIM Online.\n\nOrigen: /landing');
   });
 
-  it('formulario por pasos: guarda solo respuestas de la lista y de su modalidad', async () => {
-    await post({ ...lead(), email: 'ana@tienda.es', interest: 'Máster BIM Online', page: '/landing', message: 'Inscripción.', quiz: { timeline: 'Lo antes posible', situation: '<script>', studies: 'Arquitectura o ingeniería' } });
+  it('formulario por pasos: guarda solo respuestas de la lista', async () => {
+    await post({ ...lead(), email: 'ana@tienda.es', interest: 'Máster BIM Online', page: '/landing', message: 'Inscripción.', quiz: { timeline: 'Lo antes posible', goal: '<script>', otra: 'x' } });
     expect(state.inserted.answers.quiz).toEqual({ timeline: 'Lo antes posible' });
     expect(state.inserted.answers.timeline).toBe('Lo antes posible');
     expect(state.inserted.message).toBe('Inscripción.\nEmpezar: Lo antes posible\n\nOrigen: /landing');
