@@ -12,6 +12,7 @@ import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
 import { phoneKey } from '@/lib/leadActions';
 import { manageCallUrl } from '@/lib/bookingServer';
+import { waRecipient } from '@/lib/phone';
 import { CONTACT } from '@/lib/bim';
 
 const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
@@ -85,6 +86,11 @@ export async function POST(req: NextRequest) {
     const emailOptional = source === 'landing' && kind === 'proposal';
     if (email ? !isValidEmail(email) : !emailOptional) {
       return NextResponse.json({ error: 'Introduce un email válido' }, { status: 400 });
+    }
+
+    // Sin prefijo de país no se le puede escribir por WhatsApp ni llamar desde España: los formularios lo piden con una lista
+    if (phone && PHONE_RE.test(phone) && !waRecipient(phone)) {
+      return NextResponse.json({ error: 'Falta el prefijo de tu país en el teléfono (por ejemplo +57 o +52).' }, { status: 400 });
     }
 
     let pack: { id: string; website: string; product: string; runs_ads: string } | null = null;

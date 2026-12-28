@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { ArrowLeft, CalendarCheck, CheckCircle2, Loader2, MessageCircle } from 'lucide-react';
+import PhoneField from '@/components/PhoneField';
 import CallScheduler from '@/components/booking/CallScheduler';
 import { BOOKING_TZ, NEED_OPTIONS, countryFromPhone, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
@@ -11,7 +12,6 @@ import { CONTACT } from '@/lib/bim';
 import Link from 'next/link';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
 
 type Pick = { at: string; tz: string; country: string | null; countryName: string | null };
 
@@ -31,6 +31,7 @@ export default function DirectBooking({ interest, source = 'agendar-llamada' }: 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>('Escribe tu teléfono.');
   const [need, setNeed] = useState(interest || '');
   const [marketing, setMarketing] = useState(false);
   const [honey, setHoney] = useState('');
@@ -55,7 +56,7 @@ export default function DirectBooking({ interest, source = 'agendar-llamada' }: 
     if (!pick) return;
     if (!name.trim()) return setError('Escribe tu nombre.');
     if (!EMAIL_RE.test(email.trim())) return setError('Revisa el email: falta algo (por ejemplo, la @).');
-    if (!PHONE_RE.test(phone.trim()) || phone.replace(/\D/g, '').length < 9) return setError('Escribe un teléfono con el prefijo de tu país (+34, +52, +57…).');
+    if (phoneError) return setError(phoneError);
     setSending(true);
     setError(null);
     try {
@@ -160,7 +161,7 @@ export default function DirectBooking({ interest, source = 'agendar-llamada' }: 
             </div>
             <div>
               <label htmlFor={`${uid}-phone`} className={label}>Teléfono con WhatsApp</label>
-              <input id={`${uid}-phone`} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={field} placeholder="Con prefijo: +34, +52, +57…" />
+              <PhoneField id={`${uid}-phone`} value={phone} onChange={(full, problem) => { setPhone(full); setPhoneError(problem); }} className={field} />
             </div>
             {!interest && (
               <div className="sm:col-span-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import PhoneField from '@/components/PhoneField';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Loader2, Lock, ShoppingBag, Tag, X } from 'lucide-react';
@@ -25,6 +26,7 @@ export default function Checkout() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [terms, setTerms] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [trap, setTrap] = useState('');
@@ -71,6 +73,7 @@ export default function Checkout() {
     e.preventDefault();
     if (paying || !quote?.ok) return;
     setError(null);
+    if (phoneError) return setError(phoneError);
     if (!terms) return setError('Acepta los términos y la política de privacidad para continuar.');
     setPaying(true);
     try {
@@ -90,7 +93,7 @@ export default function Checkout() {
       setError(err instanceof Error ? err.message : 'No se pudo registrar el pedido. Inténtalo de nuevo.');
       setPaying(false);
     }
-  }, [paying, quote, terms, slugs, coupon, firstName, lastName, email, phone, marketing, trap]);
+  }, [paying, quote, terms, phoneError, slugs, coupon, firstName, lastName, email, phone, marketing, trap]);
 
   if (!mounted) return <div className="min-h-[40vh]" aria-busy="true" />;
 
@@ -117,7 +120,7 @@ export default function Checkout() {
             <div><label htmlFor={`${uid}-fn`} className={LBL}>Nombre</label><input id={`${uid}-fn`} className={FIELD} required autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></div>
             <div><label htmlFor={`${uid}-ln`} className={LBL}>Apellidos</label><input id={`${uid}-ln`} className={FIELD} required autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} /></div>
             <div><label htmlFor={`${uid}-em`} className={LBL}>Email</label><input id={`${uid}-em`} className={FIELD} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@email.com" /></div>
-            <div><label htmlFor={`${uid}-ph`} className={LBL}>Teléfono <span className="font-normal text-[#0a1f44]/65">(opcional)</span></label><input id={`${uid}-ph`} className={FIELD} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="600 000 000" /></div>
+            <div><label htmlFor={`${uid}-ph`} className={LBL}>Teléfono <span className="font-normal text-[#0a1f44]/65">(opcional)</span></label><PhoneField id={`${uid}-ph`} value={phone} onChange={(full, problem) => { setPhone(full); setPhoneError(full ? problem : null); }} className={FIELD} /></div>
           </div>
           <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} className="absolute -left-[9999px] w-px h-px opacity-0" name="website" />
         </fieldset>

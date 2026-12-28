@@ -16,5 +16,6 @@ export function waRecipient(phone: string | null | undefined): string | null {
   }
   // Ningún prefijo de país empieza por 0: es un número escrito como se marca dentro de su país (011…)
   if (digits.startsWith('0')) return null;
-  return digits.length >= 10 && digits.length <= 15 ? digits : null;
+  // Con prefijo escrito basta con 9 cifras (Andorra: 376 + 6)
+  return digits.length >= (/^(\+|00)/.test(raw) ? 9 : 10) && digits.length <= 15 ? digits : null;
 }

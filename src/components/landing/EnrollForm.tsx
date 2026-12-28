@@ -7,7 +7,7 @@ import CallScheduler, { type BookedCall } from '@/components/booking/CallSchedul
 import { formatDateIn, formatTimeIn } from '@/lib/booking';
 import { COMPARE, QUESTIONS, guideQuestions, lastQuestion, outcomeFor, recommend, type Quiz, type QuizKey } from '@/lib/enroll';
 import SlabTower, { SlabBullet } from './SlabTower';
-import { waRecipient } from '@/lib/phone';
+import PhoneField from '@/components/PhoneField';
 import { CONTACT } from '@/lib/bim';
 import { metaMatchData, metaTrack, metaTrackCustom } from '@/lib/metaPixel';
 import { readAttribution } from '@/lib/attribution';
@@ -25,7 +25,6 @@ export const PROGRAM_EVENT = 'lx:program';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'] as const;
 const UTM_STORE = 'lx-utm';
 
-const PHONE_RE = /^[+()\d\s.-]{6,25}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Atribución del anuncio: la primera visita manda, y se guarda por si el visitante navega antes de inscribirse. */
@@ -50,13 +49,11 @@ function readUtm(): Record<string, string> | undefined {
 
 type Errors = Partial<Record<'name' | 'email' | 'phone', string>>;
 
-function validate(v: { name: string; email: string; phone: string }): Errors {
+function validate(v: { name: string; email: string }, phoneError: string | null): Errors {
   const e: Errors = {};
   if (!v.name.trim()) e.name = 'Escribe tu nombre.';
   if (!EMAIL_RE.test(v.email.trim())) e.email = 'Revisa el email: falta algo (por ejemplo, la @).';
-  if (!PHONE_RE.test(v.phone.trim()) || v.phone.replace(/\D/g, '').length < 9) e.phone = 'Escribe un teléfono con WhatsApp, con prefijo si no es español.';
-  // Sin prefijo no sabríamos a qué país escribirle por WhatsApp (10 cifras puede ser Colombia o México)
-  else if (!waRecipient(v.phone)) e.phone = 'Añade el prefijo de tu país delante: por ejemplo +57 (Colombia) o +52 (México).';
+  if (phoneError) e.phone = phoneError;
   return e;
 }
 
@@ -99,7 +96,8 @@ export default function EnrollForm() {
   const [talk, setTalk] = useState(false);
   const [booked, setBooked] = useState<BookedCall | null>(null);
 
-  const errors = validate(values);
+  const [phoneError, setPhoneError] = useState<string | null>('Escribe tu teléfono.');
+  const errors = validate(values, phoneError);
   const show = (k: keyof Errors) => (touched[k] ? errors[k] : undefined);
 
   const pathOf = (a: Quiz): Step[] => {
@@ -417,7 +415,6 @@ export default function EnrollForm() {
             [
               { k: 'name', label: 'Nombre y apellidos', type: 'text', auto: 'name', ph: 'Cómo te llamas' },
               { k: 'email', label: 'Email', type: 'email', auto: 'email', ph: 'tu@email.com' },
-              { k: 'phone', label: 'Teléfono con WhatsApp', type: 'tel', auto: 'tel', ph: 'Con el prefijo de tu país: +34, +52, +57…' },
             ] as const
           ).map((f) => {
             const err = show(f.k);
@@ -430,8 +427,7 @@ export default function EnrollForm() {
                   id={`${uid}-${f.k}`}
                   type={f.type}
                   autoComplete={f.auto}
-                  inputMode={f.k === 'phone' ? 'tel' : undefined}
-                  placeholder={f.ph}
+                                    placeholder={f.ph}
                   value={values[f.k]}
                   onChange={set(f.k)}
                   onBlur={blur(f.k)}
@@ -447,6 +443,23 @@ export default function EnrollForm() {
               </div>
             );
           })}
+          <div>
+            <label htmlFor={`${uid}-phone`} className="block text-[15px] font-semibold mb-1.5">Móvil con WhatsApp</label>
+            <PhoneField
+              id={`${uid}-phone`}
+              value={values.phone}
+              onChange={(full, problem) => {
+                setValues((v) => ({ ...v, phone: full }));
+                setPhoneError(problem);
+              }}
+              onBlur={() => values.phone && blur('phone')()}
+              invalid={!!show('phone')}
+              describedBy={show('phone') ? `${uid}-phone-err` : undefined}
+              className="field cut"
+            />
+            {show('phone') && <p id={`${uid}-phone-err`} className="mt-1.5 text-[15px] font-semibold text-[#b42318]">{show('phone')}</p>}
+          </div>
+
           {/* Señuelo para bots: las personas no lo ven */}
           <div className="absolute -left-[9999px]" aria-hidden="true">
             <label>

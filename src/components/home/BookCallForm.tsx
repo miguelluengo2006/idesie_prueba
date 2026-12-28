@@ -5,6 +5,7 @@ import { metaTrack } from '@/lib/metaPixel';
 import Link from 'next/link';
 import { ArrowUpRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { BOOKING_PATH, BUDGET_OPTIONS, NEED_OPTIONS, TIMELINE_OPTIONS } from '@/lib/booking';
+import PhoneField from '@/components/PhoneField';
 import { readAttribution } from '@/lib/attribution';
 
 const inputClass =
@@ -50,6 +51,7 @@ export default function BookCallForm({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>('Escribe tu teléfono.');
   const [company, setCompany] = useState('');
   const [needs, setNeeds] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
@@ -65,6 +67,7 @@ export default function BookCallForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (phoneError) return setError(phoneError);
     setStatus('sending');
     setError(null);
     try {
@@ -124,7 +127,7 @@ export default function BookCallForm({
           </div>
           <div>
             <label htmlFor={`${uid}-phone`} className={labelClass}>Teléfono</label>
-            <input id={`${uid}-phone`} type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} placeholder="+34 600 000 000" />
+            <PhoneField id={`${uid}-phone`} required value={phone} onChange={(full, problem) => { setPhone(full); setPhoneError(problem); }} className={inputClass} />
           </div>
 
           <fieldset className="md:col-span-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import PhoneField from '@/components/PhoneField';
 import { useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
@@ -113,8 +114,8 @@ export default function StudentAccess({ cohorts, initialTab = 'apply' }: { cohor
               <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="nombre@email.com" className={field} />
             </label>
             <label className={labelCls}>
-              Teléfono (con prefijo)
-              <input name="phone" type="tel" required maxLength={40} autoComplete="tel" placeholder="+57 300 000 0000" className={field} />
+              Teléfono
+              <PhoneField name="phone" required className={field} />
             </label>
           </div>
           <label className={labelCls}>

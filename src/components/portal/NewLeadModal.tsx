@@ -1,5 +1,6 @@
 'use client';
 
+import PhoneField from '@/components/PhoneField';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Modal from '@/components/portal/Modal';
@@ -53,7 +54,7 @@ export default function NewLeadModal({
           </div>
           <div>
             <label htmlFor="nl-phone" className={labelClass}>Teléfono</label>
-            <input id="nl-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={fieldClass} placeholder="+34 600 000 000" />
+            <PhoneField id="nl-phone" value={phone} onChange={(full) => setPhone(full)} className={fieldClass} />
           </div>
         </div>
         <div>
