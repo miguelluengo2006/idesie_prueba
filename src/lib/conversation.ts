@@ -40,7 +40,7 @@ const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
  * ¿Escribe Tomás el primero a quien deja sus datos y no nos ha escrito? Con false espera a que escriba la persona;
  * quien no escribe sale en «Hoy toca» para que le contacte el equipo.
  */
-export const TOMAS_STARTS: boolean = false;
+export const TOMAS_STARTS: boolean = true;
 
 export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS): boolean {
   if (!starts) return false;
