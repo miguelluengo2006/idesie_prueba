@@ -25,7 +25,7 @@ export default function PortalSettingsPage() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="max-w-5xl mx-auto px-4 md:px-8 pb-10 pt-2">
+      <div className="px-4 md:px-8 pb-10 pt-2"><div className="mx-auto max-w-[1280px]"><div className="max-w-5xl">
         {activeTab === 'account' && (
           <div className='space-y-8'>
             <section id='account-settings' className='scroll-mt-24'>
@@ -59,7 +59,7 @@ export default function PortalSettingsPage() {
           </>
         )}
 
-      </div>
+      </div></div></div>
     </div>
   );
 }

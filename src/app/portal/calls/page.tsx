@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarX, Check, Mail, Phone, PhoneCall, X, Video } from 'lucide-react';
+import { CalendarX, Mail, Phone, PhoneCall, Video } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { usePortalRoleContext } from '@/app/portal/context';
 import { isPendingCall, useLeadsContext, upcomingCalls } from '@/app/portal/leads/context';
@@ -10,9 +10,9 @@ import type { Lead } from '@/app/portal/leads/context';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import { leadWaContext, statusMeta } from '@/components/portal/leadMeta';
 import WhatsAppMenu from '@/components/portal/WhatsAppMenu';
-import AvailabilityEditor from '@/components/portal/AvailabilityEditor';
-import GoogleMeetCard from '@/components/portal/GoogleMeetCard';
+import CallOutcome from '@/components/portal/CallOutcome';
 import { EmptyState, Page, Skeleton, untilLabel } from '@/components/portal/ui';
+import { callsToLog } from '@/lib/callLog';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { cn } from '@/lib/utils';
 
@@ -20,8 +20,8 @@ type Tab = 'upcoming' | 'unmarked' | 'done' | 'cancelled';
 
 const TABS: { value: Tab; label: string }[] = [
   { value: 'upcoming', label: 'Próximas' },
-  { value: 'unmarked', label: 'Sin marcar' },
-  { value: 'done', label: 'Realizadas' },
+  { value: 'unmarked', label: 'Sin apuntar' },
+  { value: 'done', label: 'Hechas' },
   { value: 'cancelled', label: 'Canceladas' },
 ];
 
@@ -66,12 +66,14 @@ export default function CallsPage() {
     const calls = leads.filter((l) => !!l.call_at);
     const upcoming = upcomingCalls(calls, now);
     const upcomingIds = new Set(upcoming.map((l) => l.id));
+    const unmarked = callsToLog(calls, now);
+    const unmarkedIds = new Set(unmarked.map((l) => l.id));
     const byTime = (asc: boolean) => (a: Lead, b: Lead) =>
       (new Date(a.call_at!).getTime() - new Date(b.call_at!).getTime()) * (asc ? 1 : -1);
     return {
       upcoming,
-      unmarked: calls.filter((l) => isPendingCall(l) && !upcomingIds.has(l.id)).sort(byTime(false)),
-      done: calls.filter((l) => l.status === 'call' || l.status === 'enrolled' || l.status === 'paid').sort(byTime(false)),
+      unmarked,
+      done: calls.filter((l) => l.status !== 'lost' && !upcomingIds.has(l.id) && !unmarkedIds.has(l.id)).sort(byTime(false)),
       cancelled: calls.filter((l) => l.status === 'lost').sort(byTime(false)),
     };
   }, [leads, now]);
@@ -111,6 +113,10 @@ export default function CallsPage() {
     }
   };
 
+  const cancel = (l: Lead) => {
+    if (window.confirm(`¿Cancelar la llamada con ${l.name}? Pasará a Descartados.`)) setStatus(l, 'lost');
+  };
+
   const closeModal = () => {
     setSelectedId(null);
     if (openParam) router.replace('/portal/calls');
@@ -119,7 +125,7 @@ export default function CallsPage() {
   if (role !== 'agency') return null;
   if (loading) {
     return (
-      <Page title="Llamadas" width="max-w-4xl">
+      <Page title="Agenda" width="max-w-4xl">
         <Skeleton className="h-20" />
         <Skeleton className="h-28" />
         <Skeleton className="h-28" />
@@ -132,7 +138,7 @@ export default function CallsPage() {
   const nextId = groups.upcoming[0]?.id;
 
   return (
-    <Page title="Llamadas" subtitle={totalCalls > 0 ? 'Agenda de llamadas reservadas desde la web y la landing' : undefined} width="max-w-4xl">
+    <Page title="Agenda" subtitle={totalCalls > 0 ? 'Reservadas desde la web, la landing o por Gisella' : undefined} width="max-w-4xl">
       {/* Semana */}
       <div className="card-liquid rounded-3xl p-2.5 md:p-3 pn-in">
         <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Filtrar por día">
@@ -148,8 +154,8 @@ export default function CallsPage() {
                   active ? 'bg-[var(--signal)] text-black border-transparent' : 'bg-white/[0.03] border-transparent hover:border-[var(--portal-line-strong)]'
                 )}
               >
-                <span className={cn('text-[10px] uppercase tracking-wider font-mono', active ? 'text-black/70' : 'text-white/45')}>{d.key === today ? 'Hoy' : weekday(d.key)}</span>
-                <span className="font-kinetic text-lg leading-none">{dayNum(d.key)}</span>
+                <span className={cn('text-xs', active ? 'text-black/70' : 'text-white/45')}>{d.key === today ? 'Hoy' : weekday(d.key)}</span>
+                <span className="text-lg font-semibold tabular-nums leading-none">{dayNum(d.key)}</span>
                 <span className={cn('h-1.5 w-1.5 rounded-full mt-0.5', d.count > 0 ? (active ? 'bg-black' : 'bg-[var(--signal)]') : 'bg-transparent')} aria-hidden="true" />
                 {d.count > 0 && <span className="sr-only">{d.count} llamadas</span>}
               </button>
@@ -168,13 +174,13 @@ export default function CallsPage() {
             className="pn-chip"
           >
             {t.label}
-            <span className={cn('tabular-nums', tab === t.value ? 'text-black/60' : t.value === 'unmarked' && groups.unmarked.length > 0 ? 'text-[var(--signal)]' : 'text-white/35')}>{groups[t.value].length}</span>
+            <span className={cn('tabular-nums', tab === t.value ? 'opacity-70' : t.value === 'unmarked' && groups.unmarked.length > 0 ? 'text-[var(--signal)]' : 'text-white/35')}>{groups[t.value].length}</span>
           </button>
         ))}
       </div>
 
       {tab === 'unmarked' && groups.unmarked.length > 0 && (
-        <p className="text-xs text-white/45">Llamadas cuya hora ya pasó y siguen sin marcar como realizadas o canceladas.</p>
+        <p className="text-xs text-white/45">Ya pasaron y nadie ha apuntado cómo fueron. Al elegir, se programa el siguiente contacto.</p>
       )}
 
       {list.length === 0 ? (
@@ -196,19 +202,20 @@ export default function CallsPage() {
             <ul className="space-y-2.5">
               {items.map((l, idx) => {
                 const meta = statusMeta(l.status, 'call');
-                const actionable = isPendingCall(l);
                 const isNext = l.id === nextId;
+                const started = new Date(l.call_at!).getTime() <= now;
+                const askOutcome = tab === 'unmarked' || (tab === 'upcoming' && started);
                 return (
                   <li
                     key={l.id}
                     className={cn('card-liquid rounded-3xl pn-in overflow-hidden', isNext && '!border-[var(--signal)]')}
                     style={{ animationDelay: `${Math.min(idx, 6) * 40}ms` }}
                   >
-                    <div className="flex items-stretch">
+                    <div className="flex flex-col sm:flex-row sm:items-stretch">
                       <button onClick={() => setSelectedId(l.id)} className="flex-1 min-w-0 flex items-center gap-3 md:gap-5 p-4 md:p-5 text-left cursor-pointer">
                         <div className="w-[62px] shrink-0">
-                          <div className="font-kinetic text-xl text-[var(--signal)] leading-none">{formatCallTime(l.call_at!)}</div>
-                          {actionable && tab === 'upcoming' && <div className={cn('text-[11px] mt-1.5', isNext ? 'text-[var(--signal)] font-semibold' : 'text-white/40')}>{untilLabel(l.call_at!, now)}</div>}
+                          <div className="text-lg font-semibold tabular-nums leading-none">{formatCallTime(l.call_at!)}</div>
+                          {tab === 'upcoming' && <div className={cn('text-[11px] mt-1.5', isNext ? 'text-[var(--signal)] font-semibold' : 'text-white/40')}>{untilLabel(l.call_at!, now)}</div>}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm md:text-base font-semibold truncate">
@@ -224,7 +231,7 @@ export default function CallsPage() {
                             </div>
                           ) : null}
                         </div>
-                        {!actionable && (
+                        {tab !== 'upcoming' && !isPendingCall(l) && (
                           <span className={cn('px-2.5 py-0.5 text-xs rounded-full inline-flex items-center gap-1.5 shrink-0', meta.badgeClass)}>
                             <span className={cn('w-1.5 h-1.5 rounded-full', meta.dotColor)} />
                             {meta.label}
@@ -232,8 +239,8 @@ export default function CallsPage() {
                         )}
                       </button>
 
-                      {(l.phone || actionable) && (
-                        <div className="flex flex-col justify-center gap-1.5 p-3 border-l border-white/10 shrink-0">
+                      {(l.phone || tab === 'upcoming') && (
+                        <div className="flex sm:flex-col sm:justify-center gap-1.5 px-4 pb-3 sm:p-3 sm:border-l border-white/10 shrink-0">
                           {l.phone && (
                             <div className="flex gap-1.5">
                               <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} aria-label={`Llamar a ${l.name}`} className="w-10 h-10 rounded-xl border border-white/12 flex items-center justify-center hover:border-[var(--portal-line-strong)] hover:text-[var(--signal)]">
@@ -247,28 +254,18 @@ export default function CallsPage() {
                               )}
                             </div>
                           )}
-                          {actionable && (
-                            <div className="flex gap-1.5">
-                              <button
-                                onClick={() => setStatus(l, 'call')}
-                                disabled={busyId === l.id}
-                                className="flex-1 flex items-center justify-center gap-1 px-3 h-9 rounded-xl text-xs font-semibold portal-cta disabled:opacity-50 cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Realizada</span>
-                              </button>
-                              <button
-                                onClick={() => setStatus(l, 'lost')}
-                                disabled={busyId === l.id}
-                                aria-label="Cancelar llamada"
-                                className="w-9 h-9 rounded-xl border border-white/12 flex items-center justify-center text-white/50 hover:text-red-400 hover:border-red-400/40 disabled:opacity-50 cursor-pointer"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                          {tab === 'upcoming' && !started && (
+                            <button type="button" onClick={() => cancel(l)} disabled={busyId === l.id} className="pn-btn-ghost !h-9">Cancelar</button>
                           )}
                         </div>
                       )}
                     </div>
+                    {askOutcome && (
+                      <div className="px-4 md:px-5 py-3 border-t border-[var(--portal-line)] flex flex-wrap items-center gap-3">
+                        <span className="text-sm text-white/65">¿Cómo fue?</span>
+                        <CallOutcome lead={l} token={session?.access_token} onDone={refetch} />
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -276,9 +273,6 @@ export default function CallsPage() {
           </section>
         ))
       )}
-
-      {session?.access_token && <GoogleMeetCard token={session.access_token} />}
-      {session?.access_token && <AvailabilityEditor token={session.access_token} canEdit />}
 
       <LeadDetailModal lead={selected} onClose={closeModal} accessToken={session?.access_token} onChange={refetch} allLeads={leads} onOpenLead={setSelectedId} />
     </Page>

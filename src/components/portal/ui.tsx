@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** Página del panel: cabecera (título + acciones) fija y contenido con scroll, con el mismo ancho y márgenes en todas. */
+/** Página del panel: cabecera (título + acciones) fija y contenido con scroll, alineadas a la izquierda con las pestañas de la sección. */
 export function Page({
   title,
   subtitle,
@@ -22,16 +22,22 @@ export function Page({
   return (
     <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
       <header className="flex-shrink-0 px-4 md:px-8 pt-5 md:pt-8 pb-4">
-        <div className={cn('mx-auto w-full flex items-end justify-between gap-3', width)}>
+        <div className="mx-auto w-full max-w-[1280px]">
+        <div className={cn('flex items-end justify-between gap-3', width)}>
           <div className="min-w-0">
             <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold truncate">{title}</h1>
             {subtitle && <p className="text-sm md:text-[15px] text-white/50 mt-1 truncate capitalize-first">{subtitle}</p>}
           </div>
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
         </div>
+        </div>
       </header>
       <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={cn('px-4 md:px-8 pb-10 pt-1 mx-auto space-y-5 md:space-y-6', width)}>{children}</div>
+        <div className="px-4 md:px-8 pb-10 pt-1">
+          <div className="mx-auto w-full max-w-[1280px]">
+            <div className={cn('space-y-5 md:space-y-6', width)}>{children}</div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -65,55 +71,6 @@ export function Panel({
       )}
       {children}
     </section>
-  );
-}
-
-/** Número que sube hasta su valor al aparecer (respeta «reducir movimiento»). */
-export function CountUp({ value, format }: { value: number; format?: (n: number) => string }) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(0);
-  useEffect(() => {
-    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(value);
-      return;
-    }
-    const start = performance.now();
-    const origin = from.current;
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 700);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(origin + (value - origin) * eased);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else from.current = value;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  const n = Math.round(shown);
-  return <>{format ? format(n) : n.toLocaleString('es-ES')}</>;
-}
-
-/** Mini gráfica de línea con área; una sola serie. */
-export function Sparkline({ data, className }: { data: number[]; className?: string }) {
-  const w = 120;
-  const h = 36;
-  const max = Math.max(1, ...data);
-  const pts = data.map((v, i) => [(i / Math.max(1, data.length - 1)) * w, h - 3 - (v / max) * (h - 8)] as const);
-  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const area = `${line} L${w} ${h} L0 ${h} Z`;
-  const id = useRef(`sp${Math.random().toString(36).slice(2, 8)}`).current;
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={cn('w-full h-9', className)} preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--signal)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke="var(--signal)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }
 

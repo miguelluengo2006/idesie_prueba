@@ -15,7 +15,6 @@ import {
   Download,
   Inbox,
   KanbanSquare,
-  Orbit,
   List,
   Mail,
   Phone,
@@ -34,17 +33,18 @@ import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import NewLeadModal from '@/components/portal/NewLeadModal';
 import ImportLeadsModal from '@/components/portal/ImportLeadsModal';
 import CohortModal from '@/components/portal/CohortModal';
-import CohortPanel, { COHORT_ALL, COHORT_NONE } from '@/components/portal/CohortPanel';
-import { PIPELINE, nextStatus, type Cohort } from '@/lib/admissions';
+import { PIPELINE, cohortStats, formatStartDate, nextStatus, type Cohort } from '@/lib/admissions';
 import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
 import Link from 'next/link';
 import { STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
-import TodayQueue, { dueToday, handoffs } from '@/components/portal/TodayQueue';
-import LeadConstellation from '@/components/portal/constellation/LeadConstellation';
 import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
 import { phoneFlag } from '@/lib/leadActions';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
+
+/** Valores del selector de convocatoria que no son una convocatoria. */
+const COHORT_ALL = 'all';
+const COHORT_NONE = 'none';
 
 type StatusFilter = 'open' | 'all' | Lead['status'];
 
@@ -54,13 +54,12 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'lost', label: 'Descartados' },
 ];
 
-// Tablero: una columna por etapa y, al final, los descartados. «Pasar a…» lleva a la etapa siguiente.
+// Tablero: una columna por etapa (los descartados se ven en la lista). «Pasar a…» lleva a la etapa siguiente.
 const BOARD: { status: Lead['status']; title: string; next: Lead['status'] | null; nextLabel: string }[] = [
   ...PIPELINE.map((p) => {
     const next = nextStatus(p.status);
     return { status: p.status, title: p.label, next, nextLabel: PIPELINE.find((x) => x.status === next)?.label || '' };
   }),
-  { status: 'lost', title: 'Descartados', next: null, nextLabel: '' },
 ];
 
 /** «Hoy 17:00», «Mañana 10:00» o «mar 14 oct 17:00». */
@@ -101,13 +100,16 @@ export default function LeadsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<StatusFilter>('open');
-  const [mode, setMode] = useState<'list' | 'board' | 'map'>('list');
-  // Pestaña: «Hoy toca» (la cola de trabajo) o «Todos los leads». Se recuerda en ?vista=todos
-  const vista = searchParams?.get('vista');
-  const changeTab = (t: 'today' | 'all') => router.replace(`/portal/leads?vista=${t === 'all' ? 'todos' : 'hoy'}`, { scroll: false });
+  const [mode, setMode] = useState<'list' | 'board'>('list');
+  // «Hoy toca» es ahora la portada: los enlaces antiguos con ?vista=hoy van allí
+  const oldToday = searchParams?.get('vista') === 'hoy' && !searchParams?.get('open');
+  useEffect(() => {
+    if (oldToday) router.replace('/portal');
+  }, [oldToday, router]);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<Lead['status'] | null>(null);
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [cohortSel, setCohortSel] = useState<string>(COHORT_ALL);
@@ -117,10 +119,10 @@ export default function LeadsPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('leads-mode');
-      if (saved === 'board' || saved === 'map') setMode(saved);
+      if (saved === 'board') setMode(saved);
     } catch { /* sin almacenamiento */ }
   }, []);
-  const changeMode = (m: 'list' | 'board' | 'map') => {
+  const changeMode = (m: 'list' | 'board') => {
     setMode(m);
     try { localStorage.setItem('leads-mode', m); } catch { /* ignore */ }
   };
@@ -133,7 +135,7 @@ export default function LeadsPage() {
 
   const closeModal = () => {
     setSelectedId(null);
-    if (openParam) router.replace(vista ? `/portal/leads?vista=${vista}` : '/portal/leads');
+    if (openParam) router.replace('/portal/leads');
   };
 
   const move = async (lead: Lead, next: Lead['status']) => {
@@ -248,7 +250,7 @@ export default function LeadsPage() {
 
   const viewToggle = (
     <div className="pn-seg" role="group" aria-label="Vista">
-      {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero'], ['map', Orbit, 'Constelación']] as const).map(([m, Icon, label]) => (
+      {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero']] as const).map(([m, Icon, label]) => (
         <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={label} title={label} className="pn-seg-btn !px-2.5">
           <Icon className="w-4 h-4" aria-hidden="true" />
           <span className="hidden xl:inline">{label}</span>
@@ -308,7 +310,7 @@ export default function LeadsPage() {
                   {!compact && lead.company && <span className="flex items-center gap-1 truncate"><Building2 className="w-3 h-3 shrink-0" />{lead.company}</span>}
                 </div>
               </div>
-              <span className="text-[11px] text-white/40 shrink-0 pt-0.5">{timeAgo(lead.created_at)}</span>
+              {!compact && <span className="text-xs text-white/55 shrink-0 pt-0.5">{timeAgo(lead.created_at)}</span>}
             </div>
 
             <div className="flex items-center gap-2 mt-2.5 flex-wrap">
@@ -420,9 +422,8 @@ export default function LeadsPage() {
     </div>
   );
 
-  const todayCount = dueToday(leads).length + handoffs(leads).length;
-  // Sin nada pendiente hoy, se abre directamente la lista completa
-  const tab: 'today' | 'all' = vista === 'todos' || (vista !== 'hoy' && todayCount === 0) ? 'all' : 'today';
+  const cohort = cohorts.find((c) => c.id === cohortSel);
+  const inCohort = cohort ? cohortStats(cohort, leads) : null;
   const stageFilters = ([
     { v: 'open', label: 'Abiertos' },
     ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
@@ -431,50 +432,36 @@ export default function LeadsPage() {
   ] as { v: StatusFilter; label: string }[]);
 
   return (
-    <Page title="Leads" subtitle={`${counts.open} abiertos de ${leads.length}${todayCount ? ` · ${todayCount} te ${todayCount === 1 ? 'toca' : 'tocan'} hoy` : ''}`} actions={actions}>
-      <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--portal-line)]">
-      <div className="pn-tabs !border-b-0" role="tablist" aria-label="Qué ver">
-        <button role="tab" aria-selected={tab === 'today'} onClick={() => changeTab('today')} className="pn-tab">
-          Hoy toca <span className={cn('pn-tab-count', todayCount > 0 && 'pn-tab-count-hot')}>{todayCount}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'all'} onClick={() => changeTab('all')} className="pn-tab">
-          Todos los leads <span className="pn-tab-count">{leads.length}</span>
-        </button>
-      </div>
-      {tab === 'all' && (
-        <div className="flex items-center gap-2 pb-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:flex-none">
-              <Search className="w-4 h-4 text-white/35 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden="true" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar nombre, email, teléfono…"
-                aria-label="Buscar leads"
-                className="w-full sm:w-64 h-9 pl-10 pr-3 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none placeholder:text-white/35"
-              />
-            </div>
-            {viewToggle}
-          </div>
-      )}
+    <Page title="Leads" subtitle={`${counts.open} abiertos de ${scoped.length}`} actions={actions}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+          <Search className="w-4 h-4 text-white/50 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Nombre, email o teléfono"
+            aria-label="Buscar leads"
+            className="w-full h-10 pl-10 pr-3 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none"
+          />
+        </div>
+        {viewToggle}
+        {cohorts.length > 0 && (
+          <select value={cohortSel} onChange={(e) => setCohortSel(e.target.value)} aria-label="Convocatoria" className="h-10 w-full sm:w-auto sm:max-w-[16rem] rounded-full border border-[var(--portal-line-strong)] px-3.5 text-sm cursor-pointer">
+            <option value={COHORT_ALL}>Todas las convocatorias</option>
+            {cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value={COHORT_NONE}>Sin convocatoria</option>
+          </select>
+        )}
+        {cohort && inCohort && (
+          <p className="text-sm text-white/65">
+            Empieza el {formatStartDate(cohort.starts_at)} · {inCohort.paid + inCohort.enrolled}{cohort.capacity > 0 ? ` de ${cohort.capacity}` : ''} matriculados
+            <button type="button" onClick={() => setCohortModal({ cohort })} className="ml-3 text-[var(--signal)] font-medium cursor-pointer">Editar</button>
+          </p>
+        )}
       </div>
 
-      {tab === 'today' ? (
-        <TodayQueue leads={leads} cohorts={cohorts} token={session?.access_token} onChange={refetch} onOpen={setSelectedId} />
-      ) : (
-      <>
-      {cohorts.length > 0 && (
-        <CohortPanel
-          cohorts={cohorts}
-          leads={leads}
-          selected={cohortSel}
-          onSelect={setCohortSel}
-          onNew={() => setCohortModal({})}
-          onEdit={(cohort) => setCohortModal({ cohort })}
-        />
-      )}
-
-      {/* Filtro por etapa (la búsqueda y la vista van junto a las pestañas) */}
+      {/* Filtro por etapa */}
       <div>
         {mode === 'list' ? (
           <div className="flex items-center gap-1 overflow-x-auto -mx-1 px-1" role="group" aria-label="Filtrar por etapa">
@@ -488,14 +475,12 @@ export default function LeadsPage() {
           </div>
         ) : (
           <p className="text-sm text-white/55">
-            {mode === 'board' ? 'Mueve cada lead a la siguiente etapa con «Pasar a…».' : 'La búsqueda también filtra la constelación.'}
+            <span className="hidden md:inline">Arrastra cada tarjeta a su etapa, o usa «Pasar a…».</span><span className="md:hidden">Desliza para ver las etapas y usa «Pasar a…».</span>
           </p>
         )}
       </div>
 
-      {mode === 'map' ? (
-        <LeadConstellation leads={scoped} cohorts={cohorts} onOpen={setSelectedId} />
-      ) : mode === 'list' ? (
+      {mode === 'list' ? (
         filtered.length === 0 ? (
           <EmptyState icon={<Search className="w-6 h-6" />} title="Nada coincide" text="Prueba con otros filtros o borra la búsqueda." />
         ) : (
@@ -511,11 +496,22 @@ export default function LeadsPage() {
           </>
         )
       ) : (
-        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-3 -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 md:scroll-px-0 pb-3 -mx-4 px-4 md:mx-0 md:px-0">
           {BOARD.map((col) => {
             const rows = sorted(scoped.filter((l) => l.status === col.status));
             return (
-              <section key={col.status} className="snap-start shrink-0 w-[82%] sm:w-[48%] md:w-64 md:flex-1 min-w-0 flex flex-col gap-2.5">
+              <section
+                key={col.status}
+                onDragOver={(e) => { e.preventDefault(); setDropOn(col.status); }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropOn(null); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropOn(null);
+                  const lead = leads.find((l) => l.id === e.dataTransfer.getData('text/plain'));
+                  if (lead && lead.status !== col.status) move(lead, col.status);
+                }}
+                className={cn(dropOn === col.status && 'rounded-2xl bg-[var(--signal)]/[0.07] outline-2 outline-offset-4 outline-[var(--signal)]/40', 'snap-start shrink-0 w-[82%] sm:w-[48%] md:w-auto md:flex-1 md:min-w-[196px] flex flex-col gap-2.5')}
+              >
                 <h2 className="pn-title flex items-center justify-between px-1">
                   <span className="flex items-center gap-2"><span className={cn('w-1.5 h-1.5 rounded-full', statusMeta(col.status).dotColor)} />{col.title}</span>
                   <span className="tabular-nums text-white/60">{rows.length}</span>
@@ -523,14 +519,16 @@ export default function LeadsPage() {
                 {rows.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-white/12 py-8 text-center text-xs text-white/35">Vacío</div>
                 ) : (
-                  rows.map((lead) => <Card key={lead.id} lead={lead} compact />)
+                  rows.map((lead) => (
+                    <div key={lead.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', lead.id); e.dataTransfer.effectAllowed = 'move'; }} className="md:cursor-grab">
+                      {Card({ lead, compact: true })}
+                    </div>
+                  ))
                 )}
               </section>
             );
           })}
         </div>
-      )}
-      </>
       )}
 
       {newLeadModal}

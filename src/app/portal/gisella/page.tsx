@@ -26,7 +26,6 @@ export default function GisellaPage() {
     <Page
       title="Gisella"
       subtitle={cfg ? (cfg.active ? 'Activa: contesta el WhatsApp de admisiones' : 'Apagada: no contesta a nadie') : undefined}
-      actions={<Link href="/portal/conversaciones" className="min-h-11 px-4 rounded-xl text-sm border border-[var(--portal-line-strong)] text-white/80 hover:text-white hover:bg-white/[0.06] inline-flex items-center">Conversaciones</Link>}
     >
       {error && <p role="alert" className="rounded-xl bg-red-500/15 text-red-300 px-4 py-3 text-sm">{error}</p>}
       {!cfg ? (

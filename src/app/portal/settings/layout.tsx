@@ -65,9 +65,10 @@ function SettingsLayoutInner({ children }: { children: React.ReactNode }) {
   return (
     <SettingsContext.Provider value={{ activeTab, isTeams, loading }}>
       <div className="flex-1 overflow-hidden flex flex-col">
-        <header className="flex-shrink-0 px-4 md:px-8 pt-4 md:pt-6 pb-3">
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight">Ajustes</h1>
-          <p className="text-xs md:text-sm text-white/45 mt-0.5">Tu cuenta, tu equipo, los cobros y los avisos.</p>
+        <header className="flex-shrink-0 px-4 md:px-8 pt-5 md:pt-8 pb-3">
+          <div className="mx-auto w-full max-w-[1280px]">
+          <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold">Ajustes</h1>
+          <p className="text-sm md:text-[15px] text-white/55 mt-1">Tu cuenta, tu equipo y la marca.</p>
           {visibleTabs.length > 1 && (
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide mt-4 -mx-1 px-1" role="tablist">
               {visibleTabs.map((tab) => (
@@ -97,6 +98,7 @@ function SettingsLayoutInner({ children }: { children: React.ReactNode }) {
               ))}
             </div>
           )}
+          </div>
         </header>
 
         {/* Content */}

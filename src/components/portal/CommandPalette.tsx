@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, CalendarClock, CornerDownLeft, Inbox, LayoutDashboard, Megaphone, Package, PhoneCall, Receipt, Route, Search, Settings, ShieldCheck, Tag, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, PhoneCall, Search, UserRound, type LucideIcon } from 'lucide-react';
 import { useLeadsContext } from '@/app/portal/leads/context';
 import type { Lead } from '@/app/portal/leads/context';
 import { statusMeta, timeAgo } from '@/components/portal/leadMeta';
+import { ALL_SECTIONS } from '@/components/portal/nav';
 import { cn } from '@/lib/utils';
 
 export const OPEN_SEARCH_EVENT = 'portal-open-search';
@@ -16,24 +17,12 @@ interface Item {
   hint?: string;
   icon: LucideIcon;
   href: string;
-  group: 'Ir a' | 'Clientes y solicitudes';
+  group: 'Ir a' | 'Personas';
 }
 
-const PAGES: Item[] = [
-  { id: 'p-home', label: 'Resumen', icon: LayoutDashboard, href: '/portal', group: 'Ir a' },
-  { id: 'p-calls', label: 'Llamadas', icon: PhoneCall, href: '/portal/calls', group: 'Ir a' },
-  { id: 'p-leads', label: 'Leads', icon: Inbox, href: '/portal/leads', group: 'Ir a' },
-  { id: 'p-gisella', label: 'Gisella: configuración', icon: Bot, href: '/portal/gisella', group: 'Ir a' },
-  { id: 'p-process', label: 'Proceso de admisión', icon: Route, href: '/portal/timeline', group: 'Ir a' },
-  { id: 'p-contacts', label: 'Contactos', icon: Users, href: '/portal/contacts', group: 'Ir a' },
-  { id: 'p-campaigns', label: 'Campañas', icon: Megaphone, href: '/portal/campaigns', group: 'Ir a' },
-  { id: 'p-orders', label: 'Pedidos', icon: Receipt, href: '/portal/orders', group: 'Ir a' },
-  { id: 'p-cuotas', label: 'Cuotas', icon: CalendarClock, href: '/portal/cuotas', group: 'Ir a' },
-  { id: 'p-coupons', label: 'Cupones', icon: Tag, href: '/portal/coupons', group: 'Ir a' },
-  { id: 'p-products', label: 'Productos', icon: Package, href: '/portal/products', group: 'Ir a' },
-  { id: 'p-sec', label: 'Seguridad', icon: ShieldCheck, href: '/portal/security', group: 'Ir a' },
-  { id: 'p-set', label: 'Ajustes', icon: Settings, href: '/portal/settings', group: 'Ir a' },
-];
+const PAGES: Item[] = ALL_SECTIONS.flatMap((s) =>
+  s.pages.map((p) => ({ id: p.href, label: p.label, hint: s.pages.length > 1 ? s.label : undefined, icon: s.icon, href: p.href, group: 'Ir a' as const })),
+);
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -44,8 +33,8 @@ function leadItem(l: Lead): Item {
     label: l.name,
     hint: [l.company, l.phone || l.email, meta.label, timeAgo(l.created_at)].filter(Boolean).join(' · '),
     icon: l.kind === 'call' ? PhoneCall : UserRound,
-    href: `/portal/${l.kind === 'call' ? 'calls' : 'leads'}?open=${l.id}`,
-    group: 'Clientes y solicitudes',
+    href: `/portal/leads?open=${l.id}`,
+    group: 'Personas',
   };
 }
 
@@ -104,7 +93,7 @@ export default function CommandPalette() {
 
   if (!open) return null;
 
-  const groups = (['Clientes y solicitudes', 'Ir a'] as const).map((g) => ({ g, rows: items.filter((i) => i.group === g) })).filter((x) => x.rows.length);
+  const groups = (['Personas', 'Ir a'] as const).map((g) => ({ g, rows: items.filter((i) => i.group === g) })).filter((x) => x.rows.length);
 
   return (
     <div className="fixed inset-0 z-[120] bg-black/70 flex items-start justify-center p-3 pt-[12vh]" onClick={() => setOpen(false)}>
@@ -126,10 +115,10 @@ export default function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Busca un cliente, teléfono, email o sección…"
+            placeholder="Busca por nombre, teléfono o email"
             aria-label="Buscar"
             className="flex-1 bg-transparent! border-0! py-4 text-base outline-none placeholder:text-white/30"
-            style={{ boxShadow: 'none' }}
+            style={{ boxShadow: 'none', outline: 'none' }}
           />
           <kbd className="hidden sm:block text-[10px] text-white/40 border border-white/15 rounded px-1.5 py-0.5">ESC</kbd>
         </div>

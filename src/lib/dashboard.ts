@@ -1,10 +1,6 @@
-/**
- * Cálculos del Resumen del CRM: cómo va el objetivo, el embudo de la campaña, el trabajo de Gisella y de dónde
- * llegan los leads. Sin red ni React, para poder probarlo.
- */
+/** Cálculos de la portada del CRM: cómo va el objetivo y el embudo de la campaña. Sin red ni React, para poder probarlo. */
 import { ENROLL_GOAL, GOAL_END, GOAL_START } from '@/lib/dailyReport';
 import { reachedStatus, type LeadStatus } from '@/lib/admissions';
-import { conversationState, type ConversationLead } from '@/lib/conversation';
 
 const DAY = 86400000;
 
@@ -52,47 +48,4 @@ export function campaignFunnel(leads: FunnelLead[]): { leads: number; call: numb
 /** Matrículas que cuentan para el objetivo (las mismas que el informe de Telegram). */
 export function enrolledCount(leads: { status: string }[]): number {
   return leads.filter((l) => l.status === 'enrolled' || l.status === 'paid').length;
-}
-
-export interface TomasStats {
-  talking: number;
-  awaiting: number;
-  handedOff: number;
-  /** A cuántos ha escrito alguien por WhatsApp y cuántos han contestado. */
-  written: number;
-  replied: number;
-}
-
-export function tomasStats(leads: (ConversationLead & { wa_last_inbound_at?: string | null })[], now = Date.now()): TomasStats {
-  const out: TomasStats = { talking: 0, awaiting: 0, handedOff: 0, written: 0, replied: 0 };
-  for (const l of leads) {
-    const s = conversationState(l, now);
-    if (s === 'tomas') out.talking += 1;
-    if (s === 'awaiting_tomas') out.awaiting += 1;
-    if (s === 'needs_team') out.handedOff += 1;
-    if ((l.wa_count || 0) > 0) {
-      out.written += 1;
-      if (l.wa_last_inbound_at) out.replied += 1;
-    }
-  }
-  return out;
-}
-
-/** Cuántos leads llegan por cada origen en los últimos `days` días: los 4 primeros y el resto en «Otros». */
-export function originBreakdown<T extends { created_at: string }>(
-  leads: T[],
-  originOf: (l: T) => string,
-  days = 14,
-  now = Date.now(),
-): { label: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const l of leads) {
-    if (now - Date.parse(l.created_at) > days * DAY) continue;
-    const k = originOf(l);
-    counts.set(k, (counts.get(k) || 0) + 1);
-  }
-  const sorted = [...counts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count);
-  if (sorted.length <= 5) return sorted;
-  const rest = sorted.slice(4).reduce((a, r) => a + r.count, 0);
-  return [...sorted.slice(0, 4), { label: 'Otros', count: rest }];
 }

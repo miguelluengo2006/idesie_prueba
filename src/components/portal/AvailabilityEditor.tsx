@@ -25,7 +25,6 @@ function localPreview(time: string, tz: string): string {
 
 /** Horario de llamadas que ofrece la web: franjas por día (hora de Madrid) y días cerrados. */
 export default function AvailabilityEditor({ token, canEdit }: { token: string; canEdit: boolean }) {
-  const [open, setOpen] = useState(false);
   const [avail, setAvail] = useState<Availability | null>(null);
   const [day, setDay] = useState('1');
   const [newDate, setNewDate] = useState('');
@@ -35,12 +34,12 @@ export default function AvailabilityEditor({ token, canEdit }: { token: string; 
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    if (!open || avail) return;
+    if (avail) return;
     fetch('/api/portal/booking-settings', { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setAvail)
       .catch(() => setError('No se pudo cargar el horario.'));
-  }, [open, avail, token]);
+  }, [avail, token]);
 
   const change = (next: Availability) => {
     setAvail(next);
@@ -96,15 +95,10 @@ export default function AvailabilityEditor({ token, canEdit }: { token: string; 
 
   return (
     <section className="card-liquid rounded-3xl p-4 md:p-6 pn-in">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex items-center justify-between gap-3 text-left">
-        <span className="flex items-center gap-2.5">
-          <Clock className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" />
-          <span className="pn-title">Horario de llamadas en la web</span>
-        </span>
-        <span className="text-xs text-white/45">{open ? 'Cerrar' : 'Editar horario y festivos'}</span>
-      </button>
+      <h2 className="flex items-center gap-2.5 pn-title">
+        <Clock className="w-4 h-4 text-[var(--signal)]" aria-hidden="true" /> Horario de llamadas en la web
+      </h2>
 
-      {open && (
         <div className="mt-5 space-y-6">
           {!avail && !error && (
             <p className="flex items-center gap-2 text-sm text-white/50">
@@ -237,7 +231,6 @@ export default function AvailabilityEditor({ token, canEdit }: { token: string; 
             </>
           )}
         </div>
-      )}
     </section>
   );
 }

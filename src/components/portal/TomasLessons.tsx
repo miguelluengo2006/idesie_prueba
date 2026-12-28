@@ -2,18 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
-import Modal from '@/components/portal/Modal';
 import type { Lesson } from '@/lib/setter/lessons';
 
 /** Lo que Gisella propone mejorar tras repasar sus conversaciones, lo que ya aplica y un campo para enseñarle algo. */
-export default function TomasLessons({ token, onClose }: { token: string; onClose: () => void }) {
-  return (
-    <Modal title="Lo que aprende Gisella" onClose={onClose} wide>
-      <LessonsPanel token={token} />
-    </Modal>
-  );
-}
-
 export function LessonsPanel({ token }: { token: string }) {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [text, setText] = useState('');

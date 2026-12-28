@@ -43,7 +43,7 @@ async function run(req: NextRequest) {
     after(async () => {
       const r = await weeklyLearning(supabaseAdmin, owner.id).catch((e) => (console.error('tick: learning', e), null));
       if (r?.ok && r.proposed) {
-        await sendTelegram(`🎓 <b>Gisella ha aprendido algo</b>\nHa repasado ${r.reviewed} conversaciones y propone ${r.proposed} ${r.proposed === 1 ? 'mejora' : 'mejoras'}. No las usa hasta que las apruebes.`, { label: 'Revisar', url: `${siteOrigin.replace(/\/$/, '')}/portal/conversaciones?aprende=1` }).catch(() => false);
+        await sendTelegram(`🎓 <b>Gisella ha aprendido algo</b>\nHa repasado ${r.reviewed} conversaciones y propone ${r.proposed} ${r.proposed === 1 ? 'mejora' : 'mejoras'}. No las usa hasta que las apruebes.`, { label: 'Revisar', url: `${siteOrigin.replace(/\/$/, '')}/portal/gisella` }).catch(() => false);
       }
     });
   }

@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthContext';
 import { BrandedLoadingSpinner } from '@/components/ui/loading-logo';
 import { useAgencyLogo } from '@/hooks/useAgencyLogo';
 import { usePortalRole } from '@/components/portal/usePortalRole';
-import PortalSidebar, { PortalBottomNav } from '@/components/portal/PortalSidebar';
+import { PortalBottomNav, PortalTopBar, SectionTabs } from '@/components/portal/PortalNav';
 import LeadsProvider from '@/components/portal/LeadsProvider';
 import CommandPalette from '@/components/portal/CommandPalette';
 import { PortalRoleContext } from './context';
@@ -20,6 +20,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const { role, passkeyRequired, loading: roleLoading } = usePortalRole();
   const { signOut } = useAuth();
   const [theme, setTheme] = usePortalThemeState();
+  // El primer pintado es igual en servidor y navegador; el papel guardado en la sesión se usa después
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -40,7 +43,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     }
   }, [authLoading, user, router]);
 
-  if (authLoading || !user || roleLoading) {
+  if (!mounted || authLoading || !user || roleLoading) {
     return <BrandedLoadingSpinner logoUrl={logoUrl} />;
   }
 
@@ -91,15 +94,12 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       <PortalThemeProvider value={{ theme, setTheme }}>
       <LeadsProvider enabled={role === 'agency'}>
         <div data-theme={theme} className="portal-ui h-[100dvh] flex flex-col">
-          <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-            <PortalSidebar role={role} />
-            {/* Content area (each page renders its own header) */}
-            <main className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col md:flex-row">
-              {children}
-            </main>
-            <PortalBottomNav role={role} />
-            {role === 'agency' && <CommandPalette />}
-          </div>
+          <PortalTopBar />
+          <Suspense fallback={null}><SectionTabs /></Suspense>
+          {/* Cada página pinta su propia cabecera */}
+          <main className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col md:flex-row">{children}</main>
+          <PortalBottomNav />
+          <CommandPalette />
         </div>
       </LeadsProvider>
       </PortalThemeProvider>
