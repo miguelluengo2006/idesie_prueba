@@ -7,6 +7,14 @@ import type { Lesson } from '@/lib/setter/lessons';
 
 /** Lo que Gisella propone mejorar tras repasar sus conversaciones, lo que ya aplica y un campo para enseñarle algo. */
 export default function TomasLessons({ token, onClose }: { token: string; onClose: () => void }) {
+  return (
+    <Modal title="Lo que aprende Gisella" onClose={onClose} wide>
+      <LessonsPanel token={token} />
+    </Modal>
+  );
+}
+
+export function LessonsPanel({ token }: { token: string }) {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,7 +59,7 @@ export default function TomasLessons({ token, onClose }: { token: string; onClos
   const iconBtn = 'shrink-0 w-9 h-9 grid place-items-center rounded-full border border-white/15 hover:border-white/40 disabled:opacity-40 cursor-pointer';
 
   return (
-    <Modal title="Lo que aprende Gisella" onClose={onClose} wide>
+    <>
       <p className="text-sm text-white/60">Cada semana repasa sus conversaciones y propone qué mejorar. Solo aplica lo que apruebes aquí.</p>
       <div aria-live="polite">
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
@@ -143,6 +151,6 @@ export default function TomasLessons({ token, onClose }: { token: string; onClos
           {busy === 'add' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />} Añadir
         </button>
       </form>
-    </Modal>
+    </>
   );
 }

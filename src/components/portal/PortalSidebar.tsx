@@ -29,7 +29,7 @@ import {
   UserRound,
   Users,
   X,
-  type LucideIcon, GraduationCap, CalendarClock } from 'lucide-react';
+  type LucideIcon, GraduationCap, CalendarClock, Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import { useAuth } from '@/components/AuthContext';
@@ -64,6 +64,7 @@ const AGENCY_GROUPS: NavGroup[] = [
       { label: 'Llamadas', href: '/portal/calls', icon: PhoneCall, badge: 'calls' },
       { label: 'Leads', href: '/portal/leads', icon: Inbox, badge: 'leads' },
       { label: 'Conversaciones', href: '/portal/conversaciones', icon: MessagesSquare, badge: 'chats' },
+      { label: 'Gisella', href: '/portal/gisella', icon: Bot },
       { label: 'Proceso', href: '/portal/timeline', icon: Route },
     ],
   },

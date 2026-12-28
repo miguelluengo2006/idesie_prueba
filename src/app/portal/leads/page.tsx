@@ -46,7 +46,7 @@ import { phoneFlag } from '@/lib/leadActions';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
 
-type StatusFilter = 'all' | Lead['status'];
+type StatusFilter = 'open' | 'all' | Lead['status'];
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
@@ -100,7 +100,7 @@ export default function LeadsPage() {
   const { leads, cohorts, loading, refetch } = useLeadsContext();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [status, setStatus] = useState<StatusFilter>('open');
   const [mode, setMode] = useState<'list' | 'board' | 'map'>('list');
   // Pestaña: «Hoy toca» (la cola de trabajo) o «Todos los leads». Se recuerda en ?vista=todos
   const vista = searchParams?.get('vista');
@@ -179,7 +179,7 @@ export default function LeadsPage() {
   }, [leads, cohortSel, query]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: scoped.length };
+    const c: Record<string, number> = { all: scoped.length, open: scoped.filter((l) => l.status !== 'lost').length };
     for (const l of scoped) c[l.status] = (c[l.status] || 0) + 1;
     return c;
   }, [scoped]);
@@ -195,7 +195,8 @@ export default function LeadsPage() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-  const filtered = sorted(status === 'all' ? scoped : scoped.filter((l) => l.status === status));
+  // «Abiertos» deja fuera los descartados, salvo al buscar: una búsqueda mira en todos
+  const filtered = sorted(status === 'all' || (status === 'open' && query.trim()) ? scoped : scoped.filter((l) => (status === 'open' ? l.status !== 'lost' : l.status === status)));
   const selected = selectedId ? leads.find((l) => l.id === selectedId) || null : null;
 
   const newLeadButton = (
@@ -423,13 +424,14 @@ export default function LeadsPage() {
   // Sin nada pendiente hoy, se abre directamente la lista completa
   const tab: 'today' | 'all' = vista === 'todos' || (vista !== 'hoy' && todayCount === 0) ? 'all' : 'today';
   const stageFilters = ([
-    { v: 'all', label: 'Todos' },
+    { v: 'open', label: 'Abiertos' },
     ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
     { v: 'lost', label: 'Descartados' },
+    { v: 'all', label: 'Todos' },
   ] as { v: StatusFilter; label: string }[]);
 
   return (
-    <Page title="Leads" subtitle={`${leads.length} en total${todayCount ? ` · ${todayCount} te ${todayCount === 1 ? 'toca' : 'tocan'} hoy` : ''}`} actions={actions}>
+    <Page title="Leads" subtitle={`${counts.open} abiertos de ${leads.length}${todayCount ? ` · ${todayCount} te ${todayCount === 1 ? 'toca' : 'tocan'} hoy` : ''}`} actions={actions}>
       <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--portal-line)]">
       <div className="pn-tabs !border-b-0" role="tablist" aria-label="Qué ver">
         <button role="tab" aria-selected={tab === 'today'} onClick={() => changeTab('today')} className="pn-tab">
@@ -478,7 +480,7 @@ export default function LeadsPage() {
           <div className="flex items-center gap-1 overflow-x-auto -mx-1 px-1" role="group" aria-label="Filtrar por etapa">
             {stageFilters.map((k) => (
               <button key={k.v} onClick={() => setStatus(k.v)} aria-pressed={status === k.v} className="pn-filter">
-                {k.v !== 'all' && <span className={cn('w-1.5 h-1.5 rounded-full', statusMeta(k.v).dotColor)} aria-hidden="true" />}
+                {k.v !== 'all' && k.v !== 'open' && <span className={cn('w-1.5 h-1.5 rounded-full', statusMeta(k.v).dotColor)} aria-hidden="true" />}
                 {k.label}
                 <span className="pn-filter-n">{counts[k.v] ?? 0}</span>
               </button>
