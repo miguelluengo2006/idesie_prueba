@@ -94,10 +94,10 @@ const FAQS = [
   },
 ];
 
-/** Cifras del anuncio de Meta (texto de la campaña del Máster BIM). Si cambian allí, se cambian aquí. */
+/** Cifras del anuncio de Meta. El año correcto es 2011; el texto del anuncio aún dice 2012 y se corrige al subir los vídeos nuevos. */
 const HERO_FACTS = [
   { value: '95 %', label: 'de empleo en 6 meses' },
-  { value: '+3.600', label: 'alumnos formados desde 2012' },
+  { value: '+3.600', label: 'alumnos formados desde 2011' },
 ];
 
 /** Lo que pregunta quien viene de fuera de España, antes de dejar sus datos. Todo sale de las condiciones del máster. */

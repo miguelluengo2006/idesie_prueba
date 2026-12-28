@@ -49,7 +49,7 @@ export function organizationJsonLd() {
     image: absoluteUrl('/img/idesie-logo.png'),
     description:
       'Escuela de formación BIM en Madrid: másteres BIM presenciales y online, microcredenciales, simulador profesional y certificación de perfiles BIM con AECOMI, conforme a ISO/IEC 17024.',
-    foundingDate: '2012',
+    foundingDate: '2011',
     email: CONTACT.email,
     telephone: CONTACT.phone,
     address: {
