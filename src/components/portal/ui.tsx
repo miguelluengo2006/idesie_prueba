@@ -26,7 +26,7 @@ export function Page({
         <div className={cn('flex items-end justify-between gap-3', width)}>
           <div className="min-w-0">
             <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold truncate">{title}</h1>
-            {subtitle && <p className="text-sm md:text-[15px] text-white/50 mt-1 truncate capitalize-first">{subtitle}</p>}
+            {subtitle && <p className="text-sm md:text-[15px] text-white/65 mt-1 first-letter:uppercase">{subtitle}</p>}
           </div>
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
         </div>

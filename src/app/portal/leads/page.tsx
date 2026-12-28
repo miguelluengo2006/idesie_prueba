@@ -14,8 +14,6 @@ import {
   CreditCard,
   Download,
   Inbox,
-  KanbanSquare,
-  List,
   Mail,
   Phone,
   PhoneCall,
@@ -34,25 +32,16 @@ import NewLeadModal from '@/components/portal/NewLeadModal';
 import ImportLeadsModal from '@/components/portal/ImportLeadsModal';
 import CohortModal from '@/components/portal/CohortModal';
 import { PIPELINE, cohortStats, formatStartDate, nextStatus, type Cohort } from '@/lib/admissions';
-import { contactKeys, leadChannel, leadInterest, leadNote, leadOrigin, statusMeta, statusOptions, timeAgo } from '@/components/portal/leadMeta';
+import { contactKeys, leadInterest, leadNote, statusMeta, timeAgo } from '@/components/portal/leadMeta';
 import Link from 'next/link';
 import { STATE_LABEL, conversationState, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
 import { EmptyState, MoreMenu, Page, Skeleton } from '@/components/portal/ui';
-import { phoneFlag } from '@/lib/leadActions';
 import { addDays, callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
 import { exportLeadsCsv } from '@/lib/leadsCsv';
 
 /** Valores del selector de convocatoria que no son una convocatoria. */
 const COHORT_ALL = 'all';
 const COHORT_NONE = 'none';
-
-type StatusFilter = 'open' | 'all' | Lead['status'];
-
-const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'Todos' },
-  ...PIPELINE.map((p) => ({ value: p.status as StatusFilter, label: p.label })),
-  { value: 'lost', label: 'Descartados' },
-];
 
 // Tablero: una columna por etapa (los descartados se ven en la lista). «Pasar a…» lleva a la etapa siguiente.
 const BOARD: { status: Lead['status']; title: string; next: Lead['status'] | null; nextLabel: string }[] = [
@@ -99,8 +88,7 @@ export default function LeadsPage() {
   const { leads, cohorts, loading, refetch } = useLeadsContext();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [status, setStatus] = useState<StatusFilter>('open');
-  const [mode, setMode] = useState<'list' | 'board'>('list');
+  const [showLost, setShowLost] = useState(false);
   // «Hoy toca» es ahora la portada: los enlaces antiguos con ?vista=hoy van allí
   const oldToday = searchParams?.get('vista') === 'hoy' && !searchParams?.get('open');
   useEffect(() => {
@@ -114,18 +102,6 @@ export default function LeadsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [cohortSel, setCohortSel] = useState<string>(COHORT_ALL);
   const [cohortModal, setCohortModal] = useState<{ cohort?: Cohort } | null>(null);
-
-  // La vista (lista o tablero) se recuerda en este navegador
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('leads-mode');
-      if (saved === 'board') setMode(saved);
-    } catch { /* sin almacenamiento */ }
-  }, []);
-  const changeMode = (m: 'list' | 'board') => {
-    setMode(m);
-    try { localStorage.setItem('leads-mode', m); } catch { /* ignore */ }
-  };
 
   // /portal/leads?open=<id> — deep link from the dashboard
   const openParam = searchParams?.get('open');
@@ -197,8 +173,7 @@ export default function LeadsPage() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-  // «Abiertos» deja fuera los descartados, salvo al buscar: una búsqueda mira en todos
-  const filtered = sorted(status === 'all' || (status === 'open' && query.trim()) ? scoped : scoped.filter((l) => (status === 'open' ? l.status !== 'lost' : l.status === status)));
+  const lost = scoped.filter((l) => l.status === 'lost');
   const selected = selectedId ? leads.find((l) => l.id === selectedId) || null : null;
 
   const newLeadButton = (
@@ -246,17 +221,6 @@ export default function LeadsPage() {
         ]}
       />
     </>
-  );
-
-  const viewToggle = (
-    <div className="pn-seg" role="group" aria-label="Vista">
-      {([['list', List, 'Lista'], ['board', KanbanSquare, 'Tablero']] as const).map(([m, Icon, label]) => (
-        <button key={m} onClick={() => changeMode(m)} aria-pressed={mode === m} aria-label={label} title={label} className="pn-seg-btn !px-2.5">
-          <Icon className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden xl:inline">{label}</span>
-        </button>
-      ))}
-    </div>
   );
 
   if (loading) {
@@ -358,79 +322,8 @@ export default function LeadsPage() {
     );
   };
 
-  const Table = () => (
-    <div className="hidden md:block card-liquid rounded-2xl overflow-hidden">
-      <table className="pn-table w-full text-sm">
-        <thead>
-          <tr>
-            <th scope="col" className="!pl-5">Persona</th>
-            <th scope="col">Etapa</th>
-            <th scope="col">Conversación</th>
-            <th scope="col" className="hidden lg:table-cell">Interés y origen</th>
-            <th scope="col" className="text-right !pr-5">Entró</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filtered.map((lead) => {
-            const call = callOf(lead);
-            const interest = leadInterest(lead);
-            const origin = leadOrigin(lead) || leadChannel(lead).label;
-            const campaign = leadChannel(lead).campaign;
-            return (
-              <tr key={lead.id} onClick={() => setSelectedId(lead.id)}>
-                <td className="!pl-5 max-w-[240px]">
-                  <button onClick={() => setSelectedId(lead.id)} className="text-left cursor-pointer block w-full min-w-0">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="text-base leading-none shrink-0" aria-hidden="true">{phoneFlag(lead.phone)}</span>
-                      <span className="font-semibold truncate">{lead.name}</span>
-                    </span>
-                    <span className="block text-xs text-white/50 truncate tabular-nums mt-0.5 pl-6">{lead.phone || lead.email || '—'}</span>
-                  </button>
-                </td>
-                <td onClick={(e) => e.stopPropagation()} className="cursor-default">
-                  <span className="relative inline-block">
-                    <span className={cn('pn-stage-dot', statusMeta(lead.status).dotColor)} aria-hidden="true" />
-                    <select
-                      value={lead.status}
-                      disabled={busyId === lead.id}
-                      onChange={(e) => move(lead, e.target.value as Lead['status'])}
-                      aria-label={`Etapa de ${lead.name}`}
-                      className="pn-stage-select disabled:opacity-50"
-                    >
-                      {statusOptions(lead.kind).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    </select>
-                  </span>
-                  {call && (
-                    <span className="flex items-center gap-1 mt-0.5 pl-2 text-xs font-medium text-[var(--signal)] whitespace-nowrap">
-                      <PhoneCall className="w-3 h-3" aria-hidden="true" /> {callWhen(call.call_at!)}
-                    </span>
-                  )}
-                </td>
-                <td className="max-w-[300px]" onClick={(e) => e.stopPropagation()}>
-                  <ConversationCell lead={lead} />
-                </td>
-                <td className="hidden lg:table-cell max-w-[220px]">
-                  <span className="block truncate">{interest || '—'}</span>
-                  <span className="block text-xs text-white/50 truncate" title={campaign ? `Campaña ${campaign}` : undefined}>{origin}</span>
-                </td>
-                <td className="text-right !pr-5 text-xs text-white/50 whitespace-nowrap">{timeAgo(lead.created_at)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-
   const cohort = cohorts.find((c) => c.id === cohortSel);
   const inCohort = cohort ? cohortStats(cohort, leads) : null;
-  const stageFilters = ([
-    { v: 'open', label: 'Abiertos' },
-    ...PIPELINE.map((p) => ({ v: p.status, label: p.label })),
-    { v: 'lost', label: 'Descartados' },
-    { v: 'all', label: 'Todos' },
-  ] as { v: StatusFilter; label: string }[]);
-
   return (
     <Page title="Leads" subtitle={`${counts.open} abiertos de ${scoped.length}`} actions={actions}>
       <div className="flex flex-wrap items-center gap-2">
@@ -445,7 +338,9 @@ export default function LeadsPage() {
             className="w-full h-10 pl-10 pr-3 border border-[var(--portal-line-strong)] rounded-full text-sm outline-none"
           />
         </div>
-        {viewToggle}
+        <button type="button" aria-pressed={showLost} onClick={() => setShowLost((v) => !v)} className={cn('pn-btn-ghost !h-10 !px-4', showLost && '!border-[var(--signal)] !text-[var(--signal)]')}>
+          {showLost ? 'Volver al tablero' : <>Descartados <span className="tabular-nums text-white/65">{lost.length}</span></>}
+        </button>
         {cohorts.length > 0 && (
           <select value={cohortSel} onChange={(e) => setCohortSel(e.target.value)} aria-label="Convocatoria" className="h-10 w-full sm:w-auto sm:max-w-[16rem] rounded-full border border-[var(--portal-line-strong)] px-3.5 text-sm cursor-pointer">
             <option value={COHORT_ALL}>Todas las convocatorias</option>
@@ -461,39 +356,13 @@ export default function LeadsPage() {
         )}
       </div>
 
-      {/* Filtro por etapa */}
-      <div>
-        {mode === 'list' ? (
-          <div className="flex items-center gap-1 overflow-x-auto -mx-1 px-1" role="group" aria-label="Filtrar por etapa">
-            {stageFilters.map((k) => (
-              <button key={k.v} onClick={() => setStatus(k.v)} aria-pressed={status === k.v} className="pn-filter">
-                {k.v !== 'all' && k.v !== 'open' && <span className={cn('w-1.5 h-1.5 rounded-full', statusMeta(k.v).dotColor)} aria-hidden="true" />}
-                {k.label}
-                <span className="pn-filter-n">{counts[k.v] ?? 0}</span>
-              </button>
-            ))}
+      {showLost ? (
+        lost.length === 0 ? (
+          <EmptyState icon={<Search className="w-6 h-6" />} title="Ningún descartado" text={query ? 'Nadie descartado coincide con la búsqueda.' : 'Aquí salen los leads que descartas.'} />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+            {sorted(lost).map((lead) => <div key={lead.id}>{Card({ lead })}</div>)}
           </div>
-        ) : (
-          <p className="text-sm text-white/55">
-            <span className="hidden md:inline">Arrastra cada tarjeta a su etapa, o usa «Pasar a…».</span><span className="md:hidden">Desliza para ver las etapas y usa «Pasar a…».</span>
-          </p>
-        )}
-      </div>
-
-      {mode === 'list' ? (
-        filtered.length === 0 ? (
-          <EmptyState icon={<Search className="w-6 h-6" />} title="Nada coincide" text="Prueba con otros filtros o borra la búsqueda." />
-        ) : (
-          <>
-          {Table()}
-          <ul className="space-y-3 md:hidden">
-            {filtered.map((lead, i) => (
-              <li key={lead.id} className="pn-in" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
-                <Card lead={lead} />
-              </li>
-            ))}
-          </ul>
-          </>
         )
       ) : (
         <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 md:scroll-px-0 pb-3 -mx-4 px-4 md:mx-0 md:px-0">
