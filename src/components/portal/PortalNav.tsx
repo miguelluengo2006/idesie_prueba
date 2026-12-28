@@ -9,6 +9,7 @@ import IdesieLogo from '@/components/home/IdesieLogo';
 import { useAuth } from '@/components/AuthContext';
 import { useLeadsContext, upcomingCalls } from '@/app/portal/leads/context';
 import { OPEN_SEARCH_EVENT } from '@/components/portal/CommandPalette';
+import { GisellaButton } from '@/components/portal/gisella/GisellaPanel';
 import { usePortalTheme } from '@/components/portal/PortalTheme';
 import { MAIN_SECTIONS, MORE_SECTIONS, locate } from '@/components/portal/nav';
 import { conversationState } from '@/lib/conversation';
@@ -59,6 +60,7 @@ export function PortalTopBar() {
             <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">Buscar persona</span>
           </button>
+          <GisellaButton />
           <MoreNav current={current} />
         </div>
       </div>

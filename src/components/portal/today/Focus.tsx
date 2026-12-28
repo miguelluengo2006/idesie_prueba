@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, MessageCircle, Phone, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, MessageCircle, Phone, Sparkles, UserRound } from 'lucide-react';
 import type { Lead } from '@/app/portal/leads/context';
 import Avatar from '@/components/portal/Avatar';
 import CallOutcome from '@/components/portal/CallOutcome';
 import WhatsAppThread from '@/components/portal/WhatsAppThread';
+import { openGisella } from '@/components/portal/gisella/GisellaPanel';
 import { crm } from '@/components/portal/crmApi';
 import { leadInterest, statusMeta, whatsappUrl } from '@/components/portal/leadMeta';
 import { MoreMenu } from '@/components/portal/ui';
@@ -166,6 +167,7 @@ function LeadCard({ kind, lead, heading, token, refetch, hasNext, onNext, onLate
           setWrote(true);
         }} className={kind === 'contactar' ? 'inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer' : 'pn-btn-ghost !h-11 !px-5 !text-[15px]'}><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</button>}
         {lead.phone && <a href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`} onClick={() => setAsking(true)} className="pn-btn-ghost !h-11 !px-5 !text-[15px]"><Phone className="w-4 h-4" aria-hidden="true" /> Llamar</a>}
+        <button type="button" onClick={() => openGisella({ leadId: lead.id, ask: `Prepárame un WhatsApp para ${lead.name}` })} className="pn-btn-ghost !h-11 !px-5 !text-[15px]"><Sparkles className="w-4 h-4" aria-hidden="true" /> Que lo escriba Gisella</button>
         {kind === 'contactar' && (
           <MoreMenu
             className="!h-11"

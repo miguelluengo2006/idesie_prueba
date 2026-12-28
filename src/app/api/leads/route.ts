@@ -5,6 +5,7 @@ import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidEmail, isValidUUID, sanitizeString } from '@/lib/validation';
 import { isLeadStatus } from '@/lib/admissions';
 import { upsertContacts } from '@/lib/crmServer';
+import { loadLeadsWithChat } from '@/lib/leadsServer';
 import { runAutoDiscard } from '@/lib/autoDiscard';
 
 async function authenticate(req: NextRequest) {
@@ -29,36 +30,8 @@ export async function GET(req: NextRequest) {
   // Lo que lleva una semana sin moverse se descarta solo antes de enseñar la lista
   const autoDiscarded = await runAutoDiscard(supabaseAdmin, ownerId);
 
-  const { data, error } = await supabaseAdmin
-    .from('leads')
-    .select('*')
-    .eq('owner_id', ownerId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Leads fetch error:', error);
-    return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
-  }
-
-  // Último mensaje de WhatsApp de cada lead (para ver de un vistazo qué lleva Gisella y quién espera respuesta)
-  const leads: any[] = data || [];
-  const { data: msgs } = await supabaseAdmin
-    .from('wa_messages')
-    .select('lead_id, direction, author, body, status, created_at')
-    .eq('owner_id', ownerId)
-    .order('created_at', { ascending: false })
-    .limit(5000);
-  const last = new Map<string, any>();
-  const count = new Map<string, number>();
-  for (const m of msgs || []) {
-    if (!m.lead_id) continue;
-    if (!last.has(m.lead_id)) last.set(m.lead_id, { direction: m.direction, author: m.author, body: String(m.body || '').slice(0, 240), status: m.status, created_at: m.created_at });
-    count.set(m.lead_id, (count.get(m.lead_id) || 0) + 1);
-  }
-  for (const l of leads) {
-    l.wa_last = last.get(l.id) || null;
-    l.wa_count = count.get(l.id) || 0;
-  }
+  const leads = await loadLeadsWithChat(ownerId).catch((e) => (console.error('Leads fetch error:', e), null));
+  if (!leads) return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
 
   return NextResponse.json({ leads, autoDiscarded });
 }

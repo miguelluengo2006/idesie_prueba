@@ -9,6 +9,7 @@ import { usePortalRole } from '@/components/portal/usePortalRole';
 import { PortalBottomNav, PortalTopBar, SectionTabs } from '@/components/portal/PortalNav';
 import LeadsProvider from '@/components/portal/LeadsProvider';
 import CommandPalette from '@/components/portal/CommandPalette';
+import GisellaPanel from '@/components/portal/gisella/GisellaPanel';
 import { PortalRoleContext } from './context';
 import { PortalThemeProvider, usePortalThemeState } from '@/components/portal/PortalTheme';
 
@@ -100,6 +101,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <main className="flex-1 min-w-0 min-h-0 overflow-hidden flex flex-col md:flex-row">{children}</main>
           <PortalBottomNav />
           <CommandPalette />
+          <Suspense fallback={null}><GisellaPanel /></Suspense>
         </div>
       </LeadsProvider>
       </PortalThemeProvider>
