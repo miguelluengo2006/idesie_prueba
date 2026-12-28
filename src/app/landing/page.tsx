@@ -4,7 +4,7 @@ import Link from 'next/link';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import CookieSettingsLink from '@/components/legal/CookieSettingsLink';
 import SlabTower, { SlabBullet } from '@/components/landing/SlabTower';
-import FloorPicker from '@/components/landing/FloorPicker';
+import Catalog from '@/components/landing/Catalog';
 import DayFade from '@/components/landing/DayFade';
 import EnrollForm from '@/components/landing/EnrollForm';
 import ProgramButton from '@/components/landing/ProgramButton';
@@ -31,7 +31,6 @@ export const metadata: Metadata = {
 };
 
 const M = MASTERS.mbim;
-const FLOORS = M.modules.map((m) => ({ title: m.title, tagline: m.tagline, ai: m.ai, points: m.points }));
 const LOGOS = (M.extras?.legacy?.logos ?? []).filter((l) => ['Ferrovial', 'IDOM', 'Accenture', 'Hill International', 'Estudio Lamela', 'Uponor', 'Lantania', 'Daikin', 'Valladares Ingeniería', 'TROX'].includes(l.name));
 const FACULTY = (M.extras?.faculty?.people ?? []).filter((p) => p.photo);
 
@@ -111,7 +110,7 @@ const LATAM_POINTS = [
 
 const NAV = [
   { href: '#experiencia', label: 'Experiencia' },
-  { href: '#temario', label: 'Temario' },
+  { href: '#temario', label: 'Programa' },
   { href: '#modalidades', label: 'Modalidades' },
   { href: '#preguntas', label: 'Preguntas' },
 ];
@@ -160,6 +159,9 @@ export default function LandingPage() {
                 <ProgramButton place="hero" className="btn-slab min-h-14 px-7 text-[17px]">
                   Quiero inscribirme
                 </ProgramButton>
+                <a href="#temario" className="link text-[17px] font-semibold text-white min-h-11 inline-flex items-center">
+                  Ver el programa
+                </a>
                 <a href="#latam" className="link text-[17px] font-semibold text-white min-h-11 inline-flex items-center">
                   ¿Vienes de Latinoamérica?
                 </a>
@@ -380,9 +382,9 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 8 · El temario como edificio (lo que el visitante puede tocar) */}
+        {/* 8 · El catálogo de cada modalidad, para tocar: módulos, IA, calendario, herramientas y salidas */}
         <section id="temario" aria-labelledby="temario-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-6">
-          <FloorPicker floors={FLOORS} />
+          <Catalog />
         </section>
 
         {/* 9 · Dudas, archivadas como fichas */}

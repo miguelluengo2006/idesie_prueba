@@ -21,16 +21,9 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
   };
 
   return (
-    <div className="grid lg:grid-cols-12 gap-x-8 gap-y-8 lg:items-end">
+    <div className="grid lg:grid-cols-12 gap-x-8 gap-y-8 lg:items-center">
       <div className="lg:col-span-4">
-        <h2 id="temario-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)]">
-          Una planta por módulo
-        </h2>
-        <p className="mt-5 text-[17px] leading-relaxed text-[var(--ink)] max-w-[40ch]">
-          El temario se construye como un modelo: el primer módulo es la planta baja y el último, la cubierta. Elige una planta y mira qué haces en ella.
-        </p>
-
-        <div role="tablist" aria-label="Módulos del máster" className="mt-8 flex flex-wrap lg:flex-col gap-1.5 lg:gap-1">
+        <div role="tablist" aria-label="Módulos del máster" className="flex flex-wrap lg:flex-col gap-1.5 lg:gap-1">
           {floors.map((m, i) => {
             const on = i === active;
             return (
@@ -55,7 +48,7 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
                   on ? 'bg-[var(--blue)] text-[#fff]' : 'bg-[var(--ground-2)] lg:bg-transparent text-[var(--ink)] hover:bg-[var(--ground-3)]'
                 }`}
               >
-                <span className={`hidden lg:inline-block w-2.5 h-2.5 shrink-0 rotate-45 transition-colors duration-200 ${on ? 'bg-white' : 'bg-[var(--blue-lo)]'}`} aria-hidden="true" />
+                <span className={`hidden lg:inline-block w-2.5 h-2.5 shrink-0 rotate-45 transition-colors duration-200 ${on ? 'bg-[#fff]' : 'bg-[var(--blue-lo)]'}`} aria-hidden="true" />
                 <span className="font-semibold text-[15px] lg:text-[17px]">{m.title}</span>
               </button>
             );
@@ -63,7 +56,7 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
         </div>
       </div>
 
-      <div className="lg:col-span-5 order-3 lg:order-none">
+      <div className="lg:col-span-4 order-3 lg:order-none">
         <SlabTower
           floors={floors.length}
           active={active}
@@ -72,12 +65,12 @@ export default function FloorPicker({ floors }: { floors: Floor[] }) {
         />
       </div>
 
-      <div id="floor-panel" role="tabpanel" aria-labelledby={`floor-tab-${active}`} aria-live="polite" className="lg:col-span-3 order-2 lg:order-none bg-[var(--ground-2)] p-6 md:p-7 cut-lg lg:mb-10">
+      <div id="floor-panel" role="tabpanel" aria-labelledby={`floor-tab-${active}`} aria-live="polite" className="lg:col-span-4 order-2 lg:order-none bg-[var(--ground-2)] p-6 md:p-7 cut-lg">
         <p className="display text-[21px] leading-tight">{f.title}</p>
         <p className="mt-3 text-[17px] leading-relaxed text-[var(--ink)]">{f.tagline}</p>
         {f.points && f.points.length > 0 && (
-          <ul className="mt-4 space-y-2 text-[15px] leading-snug text-[var(--ink)]">
-            {f.points.slice(0, 3).map((pt) => (
+          <ul className="mt-4 space-y-2 text-[17px] leading-snug text-[var(--ink)]">
+            {f.points.map((pt) => (
               <li key={pt} className="flex gap-2.5">
                 <span className="w-2 h-2 mt-1.5 shrink-0 rotate-45 bg-[var(--blue-hi)]" aria-hidden="true" />
                 {pt}

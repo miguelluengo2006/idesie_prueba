@@ -283,6 +283,22 @@ html:has(.lx) {
   outline-offset: 2px;
 }
 
+/* El mismo selector sobre fondo claro (catálogo) */
+.lx .seg-light label {
+  background: var(--ground-3);
+  color: var(--ink);
+}
+.lx .seg-light label:hover {
+  background: var(--paper);
+}
+.lx .seg-light label:has(input:checked) {
+  background: var(--navy);
+  color: #fff;
+}
+.lx .seg-light label:has(input:focus-visible) {
+  outline-color: var(--blue);
+}
+
 /* ===== Fichero de preguntas ===== */
 .lx .faq-card {
   clip-path: polygon(0 40px, var(--tab-x) 40px, calc(var(--tab-x) + 14px) 0, calc(var(--tab-x) + var(--tab-w) - 14px) 0, calc(var(--tab-x) + var(--tab-w)) 40px, 100% 40px, 100% 100%, 0 100%);
