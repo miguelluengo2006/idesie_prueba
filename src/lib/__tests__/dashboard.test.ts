@@ -1,3 +1,4 @@
+import { TOMAS_STARTS } from '@/lib/conversation';
 import { describe, expect, it } from 'vitest';
 import { campaignFunnel, goalProgress, originBreakdown, tomasStats } from '@/lib/dashboard';
 
@@ -49,7 +50,7 @@ describe('tomasStats', () => {
       ],
       now,
     );
-    expect(s).toEqual({ talking: 2, awaiting: 1, handedOff: 1, written: 3, replied: 2 });
+    expect(s).toEqual({ talking: 2, awaiting: TOMAS_STARTS ? 1 : 0, handedOff: 1, written: 3, replied: 2 });
   });
 });
 

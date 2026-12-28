@@ -1,6 +1,6 @@
 /**
  * El motor del setter: une WhatsApp, el CRM y la IA.
- *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono.
+ *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono. Solo si TOMAS_STARTS.
  *  - handleInbound: cada mensaje que llega por WhatsApp se guarda en su lead y, si la IA lleva la conversación, contesta.
  *  - runPendingFirstContacts: los leads que entraron sin poder escribirles (sin plantilla aún) reciben su primer mensaje en cuanto se pueda.
  *  - runFollowups: si no responde, hasta 3 recordatorios (al día siguiente, a los 3 días y a los 7) y se para.
@@ -13,6 +13,7 @@ import { notifyHandoff, notifyTomasFailed } from '@/lib/setter/teamRelay';
 import { leadTimeZone } from '@/lib/setter/slots';
 import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { sendTelegram } from '@/lib/telegram';
+import { TOMAS_STARTS } from '@/lib/conversation';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -70,6 +71,7 @@ function contactUpdate(lead: any, now = new Date()) {
 /** Primer mensaje al lead (plantilla aprobada, porque es él quien no ha escrito todavía). */
 export async function startConversation(supabase: SupabaseClient, leadId: string): Promise<{ sent: boolean; reason?: string }> {
   if (!setterEnabled()) return { sent: false, reason: 'setter apagado o sin configurar' };
+  if (!TOMAS_STARTS) return { sent: false, reason: 'no aplica: Tomás espera a que escriba la persona' };
   const template = process.env.WHATSAPP_TEMPLATE_FIRST?.trim();
   if (!template) return { sent: false, reason: 'falta WHATSAPP_TEMPLATE_FIRST' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
@@ -125,6 +127,9 @@ export async function recordInbound(supabase: SupabaseClient, ownerId: string, m
   return { lead, isNew, created };
 }
 
+const FIRST_REPLY_PROMPT =
+  '[Contexto interno, no es un mensaje de la persona] Es la primera vez que esta persona escribe y todavía no le has contestado. Escríbele tu primer mensaje.';
+
 /** La IA contesta, salvo que una persona haya tomado la conversación o haya llegado otro mensaje justo después. */
 export async function replyIfAi(supabase: SupabaseClient, leadId: string, triggeredByWaId: string, siteOrigin: string): Promise<{ replied: boolean; reason?: string }> {
   if (!setterEnabled()) return { replied: false, reason: 'setter apagado' };
@@ -137,7 +142,12 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
   if (!to || !withinServiceWindow(lead.wa_last_inbound_at)) return { replied: false, reason: 'fuera de la ventana de 24 h' };
 
   const past = await history(supabase, leadId);
-  const { reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin);
+  let { reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin);
+  // Quien nos escribe por primera vez siempre recibe respuesta
+  if (!reply && !handoff && !past.some((m) => m.author === 'ai' || m.author === 'human')) {
+    ({ reply, handoff, handoffReason } = await setterTurn(supabase, lead as SetterLead, past, siteOrigin, { nudge: FIRST_REPLY_PROMPT }));
+    if (!reply && !handoff) throw new Error('Tomás no ha dado con una respuesta para su primer mensaje. Contéstale tú.');
+  }
   if (handoff) {
     // Al grupo de Telegram del equipo: desde ahí se le contesta respondiendo al aviso
     const lastFromLead = [...past].reverse().find((m) => m.author === 'lead')?.body || null;
@@ -205,7 +215,9 @@ export const PENDING_MAX_DAYS = 10;
 export function awaitingFirstContact(
   lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null; call_at?: string | null },
   now = Date.now(),
+  starts = TOMAS_STARTS,
 ): boolean {
+  if (!starts) return false;
   if (lead.setter_mode !== 'ai' || lead.status !== 'new' || lead.call_at) return false;
   if ((lead.contact_attempts || 0) > 0 || lead.last_contact_at || lead.wa_last_inbound_at) return false;
   return !lead.created_at || now - new Date(lead.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
@@ -213,7 +225,7 @@ export function awaitingFirstContact(
 
 /** Manda el primer mensaje a todos los que esperan a Tomás (hasta `limit`). Devuelve cuántos se han enviado. */
 export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId: string, limit = 25): Promise<number> {
-  if (!setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
+  if (!TOMAS_STARTS || !setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').eq('status', 'new').order('created_at', { ascending: true });
   let sent = 0;
   for (const lead of (data || []).filter((l: any) => awaitingFirstContact(l)).slice(0, limit)) {
@@ -250,7 +262,7 @@ export function nextNudge(
 }
 
 const NUDGE_PROMPT =
-  '[Contexto interno, no es un mensaje de la persona] La persona no ha contestado a tu último mensaje desde hace unas horas y aún no ha reservado la llamada. Escríbele un único mensaje corto y natural para retomar la conversación donde se quedó (sin repetir lo que ya le dijiste y sin presionar). Si ya le habías propuesto la llamada, pregúntale de forma sencilla si le encaja alguna hora o prefiere otro día (mira ver_huecos si hace falta); si aún no tocaba, sigue la conversación con una pregunta. Si no tiene sentido escribirle (se despidió, dijo que no le interesa o que lo pensaría con calma), responde [SIN_RESPUESTA].';
+  '[Contexto interno, no es un mensaje de la persona] La persona no ha contestado a tu último mensaje desde hace unas horas y aún no ha reservado la llamada. Escríbele un único mensaje corto, cariñoso y natural para retomar la conversación donde se quedó (sin repetir lo que ya le dijiste y sin presionar). Si dejaste algo sin contestar, contéstaselo ahora. Si ya le habías propuesto la llamada, pregúntale de forma sencilla si le encaja alguna hora o prefiere otro día (mira ver_huecos si hace falta); si aún no tocaba, sigue la conversación con una pregunta. Si no tiene sentido escribirle (se despidió, dijo que no le interesa o que lo pensaría con calma), responde [SIN_RESPUESTA].';
 
 /** Hora local de la persona (0-23), para no escribirle de madrugada. */
 export function localHour(tz: string, now = Date.now()): number {

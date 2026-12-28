@@ -1,7 +1,10 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { runCallReminders, runFollowups } from '@/lib/setter/engine';
+import { runCallReminders, runFollowups, setterEnabled } from '@/lib/setter/engine';
+import { weeklyLearning } from '@/lib/setter/lessons';
+import { sendTelegram } from '@/lib/telegram';
+import { after } from 'next/server';
 
 /**
  * Tarea de cada hora: recordatorios de llamada (unas horas antes) y seguimientos de Tomás.
@@ -30,6 +33,15 @@ async function run(req: NextRequest) {
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: followups', e), 0));
+  // Una vez por semana Tomás repasa sus conversaciones y propone qué mejorar; el equipo lo aprueba en el CRM
+  if (setterEnabled()) {
+    after(async () => {
+      const r = await weeklyLearning(supabaseAdmin, owner.id).catch((e) => (console.error('tick: learning', e), null));
+      if (r?.ok && r.proposed) {
+        await sendTelegram(`🎓 <b>Tomás ha aprendido algo</b>\nHa repasado ${r.reviewed} conversaciones y propone ${r.proposed} ${r.proposed === 1 ? 'mejora' : 'mejoras'}. No las usa hasta que las apruebes.`, { label: 'Revisar', url: `${siteOrigin.replace(/\/$/, '')}/portal/conversaciones?aprende=1` }).catch(() => false);
+      }
+    });
+  }
   return NextResponse.json({ reminders, followups });
 }
 

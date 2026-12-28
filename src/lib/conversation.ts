@@ -36,7 +36,14 @@ export type ConversationState = 'needs_team' | 'awaiting_tomas' | 'tomas' | 'tea
 const PENDING_MAX_DAYS = 10;
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
 
-export function awaitingTomas(l: ConversationLead, now = Date.now()): boolean {
+/**
+ * ¿Escribe Tomás el primero a quien deja sus datos y no nos ha escrito? Con false espera a que escriba la persona;
+ * quien no escribe sale en «Hoy toca» para que le contacte el equipo.
+ */
+export const TOMAS_STARTS: boolean = false;
+
+export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS): boolean {
+  if (!starts) return false;
   if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
   if ((l.contact_attempts || 0) > 0 || l.last_contact_at || l.wa_last_inbound_at || (l.wa_count || 0) > 0) return false;
   return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;

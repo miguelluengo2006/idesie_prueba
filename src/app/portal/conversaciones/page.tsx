@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Bot, CalendarCheck, IdCard, MessagesSquare, Phone, Search } from 'lucide-react';
+import { ArrowLeft, Bot, CalendarCheck, GraduationCap, IdCard, MessagesSquare, Phone, Search } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { useLeadsContext, type Lead } from '@/app/portal/leads/context';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import WhatsAppThread from '@/components/portal/WhatsAppThread';
+import TomasLessons from '@/components/portal/TomasLessons';
 import { EmptyState, Skeleton } from '@/components/portal/ui';
 import { leadInterest, statusMeta } from '@/components/portal/leadMeta';
 import { phoneFlag } from '@/lib/leadActions';
@@ -61,6 +62,7 @@ export default function ConversationsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [detailOpen, setDetailOpen] = useState(false);
+  const [lessonsOpen, setLessonsOpen] = useState(params?.get('aprende') === '1');
 
   const rows = useMemo(() => {
     const now = Date.now();
@@ -104,8 +106,17 @@ export default function ConversationsPage() {
               {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'} · Tomás lleva {counts.tomas}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setLessonsOpen(true)}
+            className="shrink-0 inline-flex items-center gap-2 rounded-full border border-white/15 hover:border-white/40 px-4 py-2 text-sm font-medium cursor-pointer"
+          >
+            <GraduationCap className="w-4 h-4" aria-hidden="true" /> Lo que aprende
+          </button>
         </div>
       </header>
+
+      {lessonsOpen && session?.access_token && <TomasLessons token={session.access_token} onClose={() => setLessonsOpen(false)} />}
 
       <div className="flex-1 min-h-0 px-0 md:px-8 pb-0 md:pb-6">
         <div className="mx-auto w-full max-w-[1400px] h-full md:rounded-2xl md:border md:border-[var(--portal-line)] bg-[var(--portal-surface)] overflow-hidden flex">

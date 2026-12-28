@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awaitingTomas, conversationState, inboxOrder, lastPreview, tomasFacts } from '@/lib/conversation';
+import { TOMAS_STARTS, awaitingTomas, conversationState, inboxOrder, lastPreview, tomasFacts } from '@/lib/conversation';
 import { awaitingFirstContact } from '@/lib/setter/engine';
 
 const now = Date.parse('2026-12-19T12:00:00Z');
@@ -8,14 +8,15 @@ const msg = (direction: 'in' | 'out', author: any, at = '2026-12-19T11:00:00Z') 
 
 describe('conversationState', () => {
   it('lead nuevo de Tomás sin mensajes: espera a Tomás', () => {
-    expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe('awaiting_tomas');
-    expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now)).toBe(true);
+    expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe(TOMAS_STARTS ? 'awaiting_tomas' : 'none'); // si Tomás no empieza, le toca al equipo
+    expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
+    expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, false)).toBe(false);
   });
   it('los antiguos (más de 10 días) ya no esperan a Tomás', () => {
     expect(conversationState({ ...base, created_at: '2026-12-01T10:00:00Z', setter_mode: 'ai' }, now)).toBe('none');
   });
   it('si ya se le contactó, no espera a Tomás', () => {
-    expect(awaitingTomas({ ...base, setter_mode: 'ai', contact_attempts: 1 }, now)).toBe(false);
+    expect(awaitingTomas({ ...base, setter_mode: 'ai', contact_attempts: 1 }, now, true)).toBe(false);
   });
   it('traspaso: la lleva el equipo y lo último es del lead', () => {
     expect(conversationState({ ...base, status: 'admission', setter_mode: 'human', wa_count: 3, wa_last: msg('in', 'lead') as any }, now)).toBe('needs_team');
@@ -52,7 +53,7 @@ describe('ayudas de la bandeja', () => {
 
 describe('awaitingFirstContact (motor)', () => {
   it('coincide con la bandeja', () => {
-    expect(awaitingFirstContact({ ...base, setter_mode: 'ai' }, now)).toBe(true);
-    expect(awaitingFirstContact({ ...base, setter_mode: 'human' }, now)).toBe(false);
+    expect(awaitingFirstContact({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
+    expect(awaitingFirstContact({ ...base, setter_mode: 'human' }, now, true)).toBe(false);
   });
 });

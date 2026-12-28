@@ -119,15 +119,24 @@ describe('memoria del CRM', () => {
 });
 
 describe('Tomás', () => {
-  it('se presenta como Tomás, del equipo de admisiones, sin decir que es una persona, y su objetivo es agendar la llamada', () => {
+  it('se presenta como Tomás, del equipo de admisiones, sin decir que es una persona, y acompaña antes de pedir la llamada', () => {
     const p = buildSystemPrompt(setterKnowledge());
     expect(p).toContain('Te llamas Tomás');
     expect(p).toContain('Soy Tomás, del equipo de admisiones de IDESIE');
     expect(p).toContain('nunca afirmes ni des a entender que eres una persona');
-    expect(p).toMatch(/acabe agendando una llamada/);
-    expect(p).toMatch(/NO menciones la llamada ni mandes el enlace/);
-    expect(p).toContain('Para continuar, te recomiendo agendar una llamada con el equipo de admisiones');
+    expect(p).toMatch(/acompañar a cada persona durante todo el proceso/);
+    expect(p).toMatch(/Responde siempre primero a lo que te ha preguntado/);
     expect(p).toMatch(/Nunca hables de precios/);
+  });
+
+  it('con el precio de la tienda solo da el del online; el presencial sigue sin cifra', () => {
+    const p = buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: '2.200 €, IVA incluido', lessons: ['Contesta antes de preguntar.'] });
+    expect(p).toContain('Máster BIM Online: 2.200 €');
+    expect(p).toMatch(/Del presencial no des precio ni reserva/);
+    expect(p).not.toMatch(/15\.000/);
+    expect(p).toMatch(/No des nunca cifras de lo que se cobra/);
+    expect(p).toContain('- Contesta antes de preguntar.');
+    expect(p.indexOf('Reglas que no puedes romper')).toBeLessThan(p.indexOf('Contesta antes de preguntar.'));
   });
 
   it('no conoce ningún precio, reserva ni financiación', () => {
@@ -162,7 +171,8 @@ describe('nextNudge: qué toca a quien no contesta', () => {
   });
   it('el primer mensaje no va a quien ya ha reservado', () => {
     expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5), call_at: '2026-12-22T15:00:00Z' }, now)).toBe(false);
-    expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5) }, now)).toBe(true);
+    expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5) }, now, true)).toBe(true);
+    expect(awaitingFirstContact({ setter_mode: 'ai', status: 'new', created_at: hAgo(5) }, now, false)).toBe(false);
   });
 });
 
