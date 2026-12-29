@@ -13,7 +13,7 @@ import { CONOCE_SECTIONS } from '@/lib/conoce';
 
 /**
  * Menú de la web: exactamente el de la propuesta de la home (`contenido /2026`).
- * Barra superior: Tienda, Alumni, Talento IDESIE, Empresas, Consultoría BIM, Campus Virtual.
+ * Barra superior: Tienda, Alumni, Talento IDESIE, Empresas, Consultoría BIM, Portal del alumno, Campus Virtual.
  * Barra principal: Programas (desplegable) · Microcredenciales · Perfiles Profesionales · Certificación ·
  * Conoce IDESIE (desplegable con sus apartados y Contacto).
  */
@@ -30,6 +30,8 @@ const ACCESOS: NavLink[] = [
   { href: '/empresas', label: 'Talento IDESIE' },
   { href: '/#empresas', label: 'Empresas' },
   { href: '/#empresas', label: 'Consultoría BIM' },
+  // Directo a entrar; si ya tiene la sesión abierta, va a su candidatura
+  { href: '/alumnos?entrar=1', label: 'Portal del alumno' },
   { href: 'https://aula.idesie.com/', label: 'Campus Virtual', external: true },
 ];
 
@@ -259,7 +261,7 @@ export default function SiteHeader({ overlay = false }: { overlay?: boolean }) {
       {/* Barra de accesos */}
       <div className="hidden md:block h-10 text-[13px]" style={{ background: NAVY, color: '#dce8ff' }}>
         <div className="mx-auto max-w-[1320px] px-[clamp(20px,5vw,72px)] h-full flex items-center justify-end">
-          <nav aria-label="Accesos" className="flex items-center gap-6">
+          <nav aria-label="Accesos" className="flex items-center gap-4 lg:gap-6 whitespace-nowrap">
             {ACCESOS.map((l) => (
               <AccessLink key={l.label} link={l} className="hover:text-[#fff] transition-colors" />
             ))}
