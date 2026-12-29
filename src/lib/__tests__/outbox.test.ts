@@ -62,6 +62,13 @@ describe('qué toca', () => {
     expect(dueKind(lead({ call_at: t(-2) }), now)).toBeNull();
     expect(dueKind(lead({ status: 'lost' }), now)).toBeNull();
   });
+  it('quien escribió y se quedó sin respuesta no se pierde', () => {
+    const l = lead({ wa_last_inbound_at: t(-80), last_contact_at: t(-81), next_action_at: t(10) });
+    expect(dueKind(l, now)).toBe('followup');
+    expect(leadItem(l, 'followup', now).why).toContain('sin respuesta');
+    expect(leadItem(l, 'followup', now).text).toContain('Perdona');
+    expect(dueKind({ ...l, setter_followups: 3 }, now)).toBeNull();
+  });
   it('no te propone a quien está hablando con Gisella', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'k');
     applySettings({ chat: true });

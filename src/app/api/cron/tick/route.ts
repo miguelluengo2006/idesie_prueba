@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { runCallReminders, runFollowups, runPendingFirstContacts, setterEnabled } from '@/lib/setter/engine';
+import { runCallReminders, runFollowups, runPendingFirstContacts, runUnanswered, setterEnabled } from '@/lib/setter/engine';
 import { weeklyLearning } from '@/lib/setter/lessons';
 import { sendTelegram } from '@/lib/telegram';
 import { runInstallmentNotices } from '@/lib/installmentsServer';
@@ -35,6 +35,10 @@ async function run(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const cfg = await loadGisella(owner.id);
+  // Cada 5 minutos solo se repasa lo que ha quedado sin contestar; el resto, una vez a la hora
+  if (new URL(req.url).searchParams.get('only') === 'replies') {
+    return NextResponse.json({ replies: await runUnanswered(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: replies', e), 0)) });
+  }
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
   // Un solo aviso a quien dejó sus datos y no ha reservado
   const notices = await runPendingFirstContacts(supabaseAdmin, owner.id).catch((e) => (console.error('tick: notices', e), 0));

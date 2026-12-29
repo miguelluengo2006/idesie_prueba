@@ -36,6 +36,12 @@ const reminderMarks = (l: any, now: number) => {
   return { ...(left > 3 * H ? { call_reminder_day: callIso(l) } : {}), ...(left <= 8 * H ? { call_reminder: callIso(l) } : {}) };
 };
 
+/** Su último mensaje se quedó sin respuesta y WhatsApp ya no deja contestarle con texto libre. */
+const unanswered = (l: any, now: number) => {
+  const at = l.wa_last_inbound_at ? Date.parse(l.wa_last_inbound_at) : 0;
+  return at > (l.last_contact_at ? Date.parse(l.last_contact_at) : 0) && !withinServiceWindow(l.wa_last_inbound_at, now) && now - at <= FOLLOWUP_MAX_DAYS * DAY;
+};
+
 /** Qué mensaje toca enviarle hoy a esta persona, si toca alguno. */
 export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'first' | null {
   if (!OPEN.includes(l.status) || l.setter_mode === 'off') return null;
@@ -54,6 +60,8 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'fi
     const age = now - Date.parse(l.created_at);
     return age >= 20 * 60000 && age <= 10 * DAY && l.answers?.timeline !== EXPLORING ? 'first' : null;
   }
+  // Escribió, nadie le contestó y ya han pasado las 24 horas: solo se le puede escribir a mano
+  if (unanswered(l, now)) return (l.setter_followups || 0) < FOLLOWUP_STEPS.length ? 'followup' : null;
   if (!l.last_contact_at) return null;
   const last = Date.parse(l.last_contact_at);
   // Llamada pasada sin apuntar: primero hay que decir cómo fue
@@ -87,6 +95,11 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
     text = `${hi}, te escribo de admisiones de IDESIE por si te quedó alguna duda sobre ${interest}. Si quieres verlo con nosotros, elige aquí el día y la hora de una llamada de 30 minutos: ${link}`;
     why = days ? `Seguimiento ${Math.min(FOLLOWUP_STEPS.length, (l.setter_followups || 0) + 1)} de ${FOLLOWUP_STEPS.length}. No contesta desde hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Para retomar la conversación';
     template = templateName(cfg.templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP);
+    if (unanswered(l, now)) {
+      why = `Os escribió el ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: BOOKING_TZ }).format(new Date(l.wa_last_inbound_at))} y se quedó sin respuesta. Mira en su ficha qué preguntaba`;
+      subject = 'Sobre tu consulta · IDESIE';
+      text = `${hi}, te escribo de admisiones de IDESIE. Perdona que no te hayamos contestado antes. ¿Te sigue interesando ${interest}? Te resuelvo por aquí lo que necesites o, si lo prefieres, elige el día y la hora de una llamada: ${link}`;
+    }
   } else if (kind === 'first') {
     subject = 'Hemos recibido tu solicitud · IDESIE';
     text = `${hi}, te escribo de admisiones de IDESIE. Nos dejaste tus datos para informarte sobre ${interest}. ¿Qué te gustaría saber? Si prefieres hablarlo, elige aquí el día y la hora de una llamada: ${link}`;

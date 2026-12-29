@@ -18,7 +18,7 @@ import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { isValidEmail } from '@/lib/validation';
 import { esc } from '@/lib/emailTemplates';
 import { WA_API, gisellaChats, gisellaStarts, paidOn } from '@/lib/conversation';
-import { FOLLOWUP_STEPS, dayAllowed, gisella } from '@/lib/gisellaSettings';
+import { FOLLOWUP_STEPS, answersNow, dayAllowed, gisella } from '@/lib/gisellaSettings';
 import { CONTACT } from '@/lib/bim';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
@@ -165,7 +165,11 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
     const lastFromLead = [...past].reverse().find((m) => m.author === 'lead')?.body || null;
     await notifyHandoff(siteOrigin, lead, handoffReason || 'Necesita a una persona', lastFromLead).catch(() => false);
   }
-  if (!reply) return { replied: false, reason: 'no hacía falta contestar' };
+  if (!reply) {
+    // Queda visto: el repaso de mensajes sin contestar no vuelve a preguntar por él
+    await supabase.from('wa_messages').update({ status: 'seen' }).eq('wa_message_id', triggeredByWaId);
+    return { replied: false, reason: 'no hacía falta contestar' };
+  }
   const res = await sendText(to, reply);
   if (!res.ok) {
     // Que se vea en la conversación del CRM: la respuesta que no salió y por qué
@@ -178,6 +182,46 @@ export async function replyIfAi(supabase: SupabaseClient, leadId: string, trigge
   const { data: fresh } = await supabase.from('leads').select('contact_attempts').eq('id', leadId).maybeSingle();
   await supabase.from('leads').update(contactUpdate(fresh || lead)).eq('id', lead.id);
   return { replied: true };
+}
+
+/** Estados de un mensaje recibido mientras se intenta contestar. El cambio de uno a otro reserva el intento. */
+const TRIES = ['received', 'retry1', 'retry2', 'retry3'];
+
+/**
+ * Repaso de cada pocos minutos: contesta lo que se quedó sin respuesta (estaba apagada, falló la IA o se cortó el proceso).
+ * Tras tres intentos fallidos pasa la conversación al equipo. Lo atrasado no se contesta de madrugada en el país de la persona.
+ */
+export async function runUnanswered(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
+  if (!answersNow(gisella(), now) || !setterEnabled()) return 0;
+  const started = Date.now();
+  const { data: leads } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').gte('wa_last_inbound_at', new Date(now - 23.5 * 3600000).toISOString());
+  let sent = 0;
+  for (const lead of (leads || []) as any[]) {
+    if (Date.now() - started > 30000) break; // el resto, en la siguiente pasada
+    const { data: msgs } = await supabase.from('wa_messages').select('id, direction, status, wa_message_id, created_at').eq('lead_id', lead.id).order('created_at', { ascending: false }).limit(20);
+    const last = ((msgs || []) as any[]).find((m) => m.status !== 'failed');
+    if (last?.direction !== 'in' || !last.wa_message_id) continue;
+    const age = now - Date.parse(last.created_at);
+    const at = TRIES.indexOf(last.status);
+    if (at < 0 || at >= TRIES.length - 1 || age < 3 * 60000) continue;
+    if (age > 3600000 && isQuietHour(leadTimeZone(lead).tz, now)) continue;
+    const { data: mine } = await supabase.from('wa_messages').update({ status: TRIES[at + 1] }).eq('id', last.id).eq('status', last.status).select('id');
+    if (!mine?.length) continue;
+    let why = '';
+    try {
+      const r = await replyIfAi(supabase, lead.id, last.wa_message_id, siteOrigin);
+      if (r.replied) sent++;
+      else if (r.reason && !['no hacía falta contestar', 'hay un mensaje más reciente', 'lo lleva una persona'].includes(r.reason)) why = r.reason;
+    } catch (e) {
+      why = e instanceof Error ? e.message : String(e);
+      console.error('setter: repaso sin contestar', e);
+    }
+    if (why && at + 1 === TRIES.length - 1) {
+      await supabase.from('leads').update({ setter_mode: 'human', next_action_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString() }).eq('id', lead.id);
+      await notifyHandoff(siteOrigin, lead, `Gisella no ha podido contestarle: ${why}`, null).catch(() => false);
+    }
+  }
+  return sent;
 }
 
 /** Mensaje escrito por alguien del equipo desde el CRM: se envía por la API y la IA deja de contestar a ese lead. */

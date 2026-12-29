@@ -74,7 +74,8 @@ export function conversationState(l: ConversationLead, now = Date.now(), chats =
   // Si solo contesta cuando el equipo no está, lo que llega en horario le toca al equipo
   const teamTurn = gisella().replyWhen === 'offhours' && l.wa_last?.direction === 'in' && teamOnDuty(now);
   if (chats && l.setter_mode === 'ai' && !teamTurn) return 'tomas';
-  if (api && l.wa_last?.direction === 'in' && OPEN.includes(l.status)) return 'needs_team';
+  // Un «no enviado» de Gisella también es un mensaje sin contestar
+  if (api && (l.wa_last?.direction === 'in' || l.wa_last?.status === 'failed') && OPEN.includes(l.status)) return 'needs_team';
   return 'team';
 }
 
