@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileUp, Loader2, RefreshCw } from 'lucide-react';
 
-export const dateLabel = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+export { dateLabel } from '@/lib/studentDates';
 
 /** Sube el archivo directamente al almacenamiento privado con un permiso de un solo uso. Informa del progreso. */
 async function uploadFile(file: File, kind: 'doc' | 'receipt', onProgress: (pct: number) => void): Promise<string> {

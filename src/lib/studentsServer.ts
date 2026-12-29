@@ -83,7 +83,7 @@ export async function currentStudent(): Promise<Student | null> {
 }
 
 /** Enlace de acceso de un solo uso (30 minutos). null si ya ha pedido 5 en la última hora. */
-export async function createStudentLoginLink(studentId: string, opts: { ip: string; origin: string }): Promise<string | null> {
+export async function createStudentLoginLink(studentId: string, opts: { ip: string; origin: string; /** Para elegir contraseña nada más entrar */ password?: boolean }): Promise<string | null> {
   const since = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await supabaseAdmin.from('student_login_tokens').select('id', { count: 'exact', head: true }).eq('student_id', studentId).gte('created_at', since);
   if ((count ?? 0) >= 5) return null;
@@ -95,10 +95,10 @@ export async function createStudentLoginLink(studentId: string, opts: { ip: stri
     ip: opts.ip,
   });
   if (error) throw new Error(error.message);
-  return `${opts.origin}${STUDENT_ENTER_PATH}#t=${token}`;
+  return `${opts.origin}${STUDENT_ENTER_PATH}#t=${token}${opts.password ? '&p=1' : ''}`;
 }
 
-export async function redeemStudentToken(token: string, meta: { ip: string; userAgent: string | null }): Promise<string | null> {
+export async function redeemStudentToken(token: string, meta: { ip: string; userAgent: string | null }): Promise<{ token: string; studentId: string } | null> {
   if (!isStudentToken(token)) return null;
   const now = new Date().toISOString();
   const { data: used } = await supabaseAdmin
@@ -112,16 +112,22 @@ export async function redeemStudentToken(token: string, meta: { ip: string; user
   if (!used) return null;
   const { data: st } = await supabaseAdmin.from('students').select('id, active').eq('id', used.student_id).maybeSingle();
   if (!st?.active) return null;
+  return { token: await openStudentSession(st.id, 'link', meta), studentId: st.id };
+}
+
+/** Abre una sesión y devuelve el valor de la cookie. Quien la llama ya ha comprobado quién es. */
+export async function openStudentSession(studentId: string, via: 'link' | 'password', meta: { ip: string; userAgent: string | null }): Promise<string> {
   const { token: sessionToken, hash } = newToken();
   const { error } = await supabaseAdmin.from('student_sessions').insert({
-    student_id: st.id,
+    student_id: studentId,
+    via,
     token_hash: hash,
     expires_at: new Date(Date.now() + STUDENT_SESSION_TTL_MS).toISOString(),
     ip: meta.ip,
     user_agent: meta.userAgent?.slice(0, 300) ?? null,
   });
   if (error) throw new Error(error.message);
-  await supabaseAdmin.from('students').update({ last_login_at: now }).eq('id', st.id);
+  await supabaseAdmin.from('students').update({ last_login_at: new Date().toISOString() }).eq('id', studentId);
   return sessionToken;
 }
 
@@ -154,9 +160,17 @@ const hello = (name: string) => (name ? `Hola, ${name.trim().split(/\s+/)[0]}:` 
 export function studentLoginEmail(name: string, link: string, first: boolean, program = 'Máster BIM') {
   const subject = first ? 'Tu espacio de alumno de IDESIE: completa tu solicitud' : 'Tu enlace para entrar en tu espacio de alumno de IDESIE';
   const body = first
-    ? [`Ya tienes tu espacio de alumno para el ${program}. Desde ahí subes la documentación, sigues el estado de tu solicitud y ves tus pagos.`, 'El enlace caduca en 30 minutos y solo sirve una vez. Cuando caduque, pide otro desde idesie.com/alumnos con tu email.']
+    ? [`Ya tienes tu espacio de alumno para el ${program}. Desde ahí subes la documentación, sigues el estado de tu solicitud y ves tus pagos.`, 'El enlace caduca en 30 minutos y solo sirve una vez. Cuando caduque, pide otro desde idesie.com/alumnos con tu email, o entra con la contraseña que elijas.']
     : ['Pulsa el botón para entrar en tu espacio de alumno. El enlace caduca en 30 minutos y solo sirve una vez.'];
   return { subject, ...mailShell('Espacio de alumno', hello(name), body, { label: 'Entrar en mi espacio', url: link }, 'Si no lo has pedido tú, ignora este correo: nadie puede entrar sin él.') };
+}
+
+export function studentPasswordResetEmail(name: string, link: string) {
+  return { subject: 'Elige tu contraseña del espacio de alumno de IDESIE', ...mailShell('Espacio de alumno', hello(name), ['Pulsa el botón para entrar y elegir tu contraseña. El enlace caduca en 30 minutos y solo sirve una vez.'], { label: 'Elegir mi contraseña', url: link }, 'Si no lo has pedido tú, ignora este correo: tu contraseña no cambia.') };
+}
+
+export function studentPasswordChangedEmail(name: string, siteUrl: string) {
+  return { subject: 'Has cambiado tu contraseña de IDESIE', ...mailShell('Espacio de alumno', hello(name), ['La contraseña de tu espacio de alumno se acaba de guardar. Hemos cerrado la sesión en los demás dispositivos.', 'Si no has sido tú, elige otra ahora con «He olvidado mi contraseña» y avísanos respondiendo a este correo.'], { label: 'Ir a mi espacio', url: `${siteUrl.replace(/\/$/, '')}${STUDENT_PATH}?entrar=1` }) };
 }
 
 export function studentUpdateEmail(name: string, kind: 'needs_changes' | 'accepted' | 'rejected' | 'payment_added' | 'payment_paid', detail: string, siteUrl: string) {
@@ -168,7 +182,7 @@ export function studentUpdateEmail(name: string, kind: 'needs_changes' | 'accept
     payment_added: { subject: 'Tienes un pago pendiente en tu espacio de alumno', p: [detail, 'Puedes pagarlo con tarjeta o transferencia internacional (Flywire) o por transferencia bancaria y subir el justificante.'] },
     payment_paid: { subject: 'Hemos recibido tu pago', p: [detail, 'Lo tienes registrado en tu espacio de alumno.'] },
   }[kind];
-  return { subject: map.subject, ...mailShell('Espacio de alumno', hello(name), map.p.filter(Boolean), { label: kind.startsWith('payment') ? 'Ver mis pagos' : 'Ir a mi espacio', url }, 'Para entrar te pedimos tu email y te mandamos un enlace de acceso.') };
+  return { subject: map.subject, ...mailShell('Espacio de alumno', hello(name), map.p.filter(Boolean), { label: kind.startsWith('payment') ? 'Ver mis pagos' : 'Ir a mi espacio', url }, 'Entra con tu contraseña o pide un enlace de acceso a tu email.') };
 }
 
 export async function mailStudent(to: string, mail: { subject: string; html: string; text: string }) {

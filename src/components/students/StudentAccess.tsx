@@ -1,9 +1,10 @@
 'use client';
 
 import PhoneField from '@/components/PhoneField';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import type { ProgramId } from '@/lib/students';
+import { STUDENT_APP_PATH, type ProgramId } from '@/lib/students';
+import { PasswordInput } from './StudentPassword';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 const OPTIONS: [ProgramId, string, string][] = [['mbim', 'Máster BIM', 'Presencial en Madrid'], ['mbbe', 'Máster BIM & Building Engineering', 'Presencial en Madrid'], ['mbim-online', 'Máster BIM', 'Online']];
@@ -50,6 +51,9 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
 
   async function send(url: string, body: Record<string, unknown>) {
     setState('sending');
@@ -64,6 +68,28 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
       setError(err instanceof Error ? err.message : 'No se pudo enviar. Inténtalo de nuevo.');
       setState('idle');
     }
+  }
+
+  /** Enlace al email: para entrar sin contraseña o para elegir otra */
+  function mail(reset: boolean) {
+    // Aquí la contraseña no hace falta: se comprueba solo el email
+    if (!emailRef.current?.reportValidity()) return;
+    send('/api/students/login', { email, reset });
+  }
+
+  async function enter(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const website = new FormData(e.currentTarget).get('website');
+    setState('sending');
+    setError('');
+    try {
+      const res = await fetch('/api/students/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, website }) });
+      if (res.ok) return window.location.replace(STUDENT_APP_PATH);
+      setError((await res.json().catch(() => ({}))).error || 'No hemos podido entrar. Inténtalo de nuevo.');
+    } catch {
+      setError('No hemos podido conectar. Inténtalo de nuevo.');
+    }
+    setState('idle');
   }
 
   const tabBtn = (id: 'apply' | 'login', label: string) => (
@@ -85,7 +111,7 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
   return (
     <div>
       <h1 className="font-kinetic font-bold text-3xl md:text-4xl text-[#0a1f44]">{tab === 'login' ? 'Entra en tu espacio' : 'Solicita tu plaza'}</h1>
-      <p className="text-[#0d1522]/75 mt-3 mb-7">{tab === 'login' ? 'Escribe el email con el que pediste plaza o con el que te invitó admisiones. Te mandamos un enlace para entrar.' : 'Te creamos tu espacio y te llega el acceso al email. Los documentos los subes después, a tu ritmo.'}</p>
+      <p className="text-[#0d1522]/75 mt-3 mb-7">{tab === 'login' ? 'Usa el email con el que pediste plaza o con el que te invitó admisiones.' : 'Te creamos tu espacio y te llega el acceso al email. Los documentos los subes después, a tu ritmo.'}</p>
       <div role="tablist" aria-label="Acceso al espacio de alumnos" className="flex gap-1 rounded-full bg-[#eef3fc] p-1">
         {tabBtn('login', 'Ya tengo mi espacio')}
         {tabBtn('apply', 'Solicitar plaza')}
@@ -175,18 +201,12 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
           <p className="text-xs text-[#0d1522]/60">Te enviamos un enlace a tu email para entrar en tu espacio y subir la documentación.</p>
         </form>
       ) : (
-        <form
-          className="mt-6 flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const d = new FormData(e.currentTarget);
-            send('/api/students/login', { email: d.get('email'), website: d.get('website') });
-          }}
-        >
+        <form className="mt-6 flex flex-col gap-4" onSubmit={enter}>
           <label className={labelCls}>
             Tu email
-            <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="nombre@email.com" className={field} />
+            <input ref={emailRef} name="email" type="email" required maxLength={254} autoComplete="username" placeholder="nombre@email.com" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
           </label>
+          <PasswordInput label="Tu contraseña" name="password" autoComplete="current-password" value={password} onChange={setPassword} />
           <Honeypot />
           {error && (
             <p role="alert" className="text-sm text-[#b42318]">
@@ -194,10 +214,15 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
             </p>
           )}
           <button type="submit" disabled={state === 'sending'} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] mt-1 disabled:opacity-70">
-            {state === 'sending' ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : null}
-            {state === 'sending' ? 'Enviando…' : 'Enviarme el enlace de acceso'}
+            {state === 'sending' && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            Entrar
           </button>
-          <p className="text-xs text-[#0d1522]/60">Sin contraseñas. El enlace caduca en 30 minutos y solo sirve una vez.</p>
+          <button type="button" disabled={state === 'sending'} onClick={() => mail(true)} className="self-start min-h-11 text-sm font-semibold text-[#0052cc] hover:underline cursor-pointer">He olvidado mi contraseña</button>
+          <div className="rounded-2xl bg-[#eef3fc] p-5">
+            <p className="font-semibold text-[#0a1f44]">¿Aún no tienes contraseña?</p>
+            <p className="text-sm text-[#0d1522]/75 mt-1">Escribe tu email arriba y te mandamos un enlace para entrar. Dentro podrás crearla.</p>
+            <button type="button" disabled={state === 'sending'} onClick={() => mail(false)} className="mt-3 rounded-full bg-[#fff] ring-1 ring-[#0a1f44]/20 hover:ring-[#0063e6] px-5 min-h-11 text-sm font-semibold text-[#0a1f44] cursor-pointer">Enviarme un enlace</button>
+          </div>
         </form>
       )}
     </div>

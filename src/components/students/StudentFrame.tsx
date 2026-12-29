@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { KeyRound, LogOut } from 'lucide-react';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import { CONTACT } from '@/lib/bim';
-import { STUDENT_APP_PATH, STUDENT_PATH, STUDENT_PAY_PATH } from '@/lib/students';
+import { STUDENT_APP_PATH, STUDENT_MASTER_PATH, STUDENT_PASSWORD_PATH, STUDENT_PATH, STUDENT_PAY_PATH } from '@/lib/students';
 
 /** Marco del espacio de alumno: marca, saludo, ayuda por WhatsApp y salir. */
 export default function StudentFrame({ name, tabs = false, payDue = false, bleed = false, children }: { name: string; tabs?: boolean; payDue?: boolean; /** La página pone sus propios márgenes y su ayuda (Mi candidatura) */ bleed?: boolean; children: React.ReactNode }) {
@@ -21,6 +21,9 @@ export default function StudentFrame({ name, tabs = false, payDue = false, bleed
           </Link>
           <div className="flex items-center gap-3">
             {first && !bleed && <span className="hidden sm:inline text-sm text-[#c9d9f0]">Hola, {first}</span>}
+            <Link href={STUDENT_PASSWORD_PATH} aria-current={path === STUDENT_PASSWORD_PATH ? 'page' : undefined} className="inline-flex items-center justify-center gap-2 min-h-11 min-w-11 text-sm font-semibold hover:underline">
+              <KeyRound className="w-4 h-4" aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Mi contraseña</span>
+            </Link>
             <button
               type="button"
               onClick={async () => {
@@ -34,11 +37,11 @@ export default function StudentFrame({ name, tabs = false, payDue = false, bleed
           </div>
         </div>
         {tabs && (
-          <nav aria-label="Apartados de tu espacio" className="max-w-5xl mx-auto px-4 md:px-6 flex gap-7">
-            {[{ href: STUDENT_APP_PATH, label: 'Mi candidatura' }, { href: STUDENT_PAY_PATH, label: 'Pagos' }].map((t) => (
+          <nav aria-label="Apartados de tu espacio" className="max-w-5xl mx-auto px-4 md:px-6 flex gap-5 sm:gap-7">
+            {[{ href: STUDENT_APP_PATH, label: 'Mi candidatura' }, { href: STUDENT_MASTER_PATH, label: 'Mi máster' }, { href: STUDENT_PAY_PATH, label: 'Pagos' }].map((t) => (
               <Link key={t.href} href={t.href} aria-current={path === t.href ? 'page' : undefined} className={`inline-flex items-center gap-2 min-h-12 border-b-[3px] font-semibold transition-colors ${path === t.href ? 'border-[#7db4ff] text-[#fff]' : 'border-transparent text-[#c9d9f0] hover:text-[#fff]'}`}>
                 {t.label}
-                {payDue && t.href === STUDENT_PAY_PATH && <span className="rounded-full bg-[#fff] text-[#0a1f44] px-2 py-0.5 text-xs font-semibold">Pendiente</span>}
+                {payDue && t.href === STUDENT_PAY_PATH && <span className="rounded-full bg-[#ffba08] sm:bg-[#fff] text-[#0a1f44] w-2.5 h-2.5 sm:w-auto sm:h-auto sm:px-2 sm:py-0.5 text-xs font-semibold"><span className="sr-only sm:not-sr-only">Pendiente</span></span>}
               </Link>
             ))}
           </nav>

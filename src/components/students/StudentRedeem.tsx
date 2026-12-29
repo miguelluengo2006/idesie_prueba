@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
-import { STUDENT_APP_PATH, STUDENT_PATH } from '@/lib/students';
+import { STUDENT_APP_PATH, STUDENT_PASSWORD_PATH, STUDENT_PATH } from '@/lib/students';
 
 /** Lee el token del fragmento (#t=…), lo borra de la barra de direcciones y lo canjea por una sesión. */
 export default function StudentRedeem() {
@@ -12,7 +12,9 @@ export default function StudentRedeem() {
   useEffect(() => {
     if (done.current) return;
     done.current = true;
-    const token = new URLSearchParams(window.location.hash.slice(1)).get('t') || '';
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const token = hash.get('t') || '';
+    const choose = hash.get('p') === '1';
     window.history.replaceState(null, '', window.location.pathname);
     if (!token) {
       setError('Este enlace no es válido.');
@@ -20,7 +22,8 @@ export default function StudentRedeem() {
     }
     fetch('/api/students/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
       .then(async (res) => {
-        if (res.ok) window.location.replace(STUDENT_APP_PATH);
+        // Sin contraseña todavía (o la ha olvidado): se la ofrecemos ahora, que acaba de demostrar que el email es suyo
+        if (res.ok) window.location.replace(choose || (await res.json().catch(() => ({}))).hasPassword === false ? STUDENT_PASSWORD_PATH : STUDENT_APP_PATH);
         else setError((await res.json().catch(() => ({}))).error || 'El enlace no es válido o ha caducado.');
       })
       .catch(() => setError('No hemos podido conectar. Revisa tu conexión e inténtalo de nuevo.'));

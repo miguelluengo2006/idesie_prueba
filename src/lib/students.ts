@@ -12,6 +12,8 @@ export const STUDENT_ENTER_PATH = `${STUDENT_PATH}/entrar`;
 export const STUDENT_APP_PATH = `${STUDENT_PATH}/mi-solicitud`;
 export const STUDENT_FORM_PATH = `${STUDENT_APP_PATH}/inscripcion`;
 export const STUDENT_PAY_PATH = `${STUDENT_APP_PATH}/pagos`;
+export const STUDENT_MASTER_PATH = `${STUDENT_APP_PATH}/master`;
+export const STUDENT_PASSWORD_PATH = `${STUDENT_APP_PATH}/contrasena`;
 
 export const DEFAULT_PROGRAM = 'Máster BIM Full Time (presencial)';
 export const ONLINE_PROGRAM = 'Máster BIM Online';
