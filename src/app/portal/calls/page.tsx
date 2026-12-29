@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthContext';
 import { usePortalRoleContext } from '@/app/portal/context';
 import { useLeadsContext, type Lead } from '@/app/portal/leads/context';
 import Avatar from '@/components/portal/Avatar';
+import CallNotices from '@/components/portal/CallNotices';
 import CallOutcome from '@/components/portal/CallOutcome';
 import LeadDetailModal from '@/components/portal/LeadDetailModal';
 import Modal from '@/components/portal/Modal';
@@ -131,6 +132,7 @@ export default function CallsPage() {
           token={token}
           onClose={() => setCallId(null)}
           onDetail={() => { setCallId(null); setDetailId(call.id); }}
+          onSaved={refetch}
           onChanged={async () => { await refetch(); setCallId(null); }}
         />
       )}
@@ -178,7 +180,7 @@ function DayColumn({ calls, from, to, now, isToday, onPick, label, className }: 
 }
 
 /** Lo que hace falta de una llamada, sin abrir la ficha entera: hablar, apuntar cómo fue o cancelarla. */
-function CallSheet({ lead: l, now, token, onClose, onDetail, onChanged }: { lead: Lead; now: number; token?: string; onClose: () => void; onDetail: () => void; onChanged: () => Promise<void> }) {
+function CallSheet({ lead: l, now, token, onClose, onDetail, onSaved, onChanged }: { lead: Lead; now: number; token?: string; onClose: () => void; onDetail: () => void; onSaved: () => void | Promise<void>; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const at = Date.parse(l.call_at!);
@@ -216,6 +218,7 @@ function CallSheet({ lead: l, now, token, onClose, onDetail, onChanged }: { lead
           <CallOutcome lead={l} token={token} onDone={onChanged} />
         </div>
       )}
+      {!started && <CallNotices lead={l} token={token} now={now} onSaved={onSaved} />}
       {!started && <button type="button" disabled={busy} onClick={cancel} className="mt-6 min-h-10 text-sm font-medium text-[var(--danger)] cursor-pointer disabled:opacity-50">Cancelar esta llamada</button>}
       {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
     </Modal>

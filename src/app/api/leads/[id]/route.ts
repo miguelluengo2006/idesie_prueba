@@ -4,6 +4,7 @@ import { requireAgencyPrincipal } from '@/lib/agencyAccess';
 import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidUUID, sanitizeString } from '@/lib/validation';
 import { isLeadStatus } from '@/lib/admissions';
+import { parseNotices } from '@/lib/callNotices';
 import { applyLeadAction, isLeadAction } from '@/lib/leadActions';
 
 async function authenticate(req: NextRequest) {
@@ -33,7 +34,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { data: existing } = await supabaseAdmin
     .from('leads')
-    .select('id, owner_id, status, notes, contact_attempts')
+    .select('id, owner_id, status, notes, contact_attempts, answers')
     .eq('id', id)
     .maybeSingle();
 
@@ -92,6 +93,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.setter_mode !== undefined) {
     if (!['ai', 'human', 'off'].includes(body.setter_mode)) return NextResponse.json({ error: 'Modo no válido' }, { status: 400 });
     updates.setter_mode = body.setter_mode;
+  }
+
+  // Avisos de su llamada: los elegidos, o null para volver a los generales
+  if (body.reminders !== undefined) {
+    const reminders = parseNotices(body.reminders);
+    if (body.reminders !== null && !reminders) return NextResponse.json({ error: 'Avisos no válidos' }, { status: 400 });
+    const { reminders: _old, ...answers } = existing.answers || {};
+    updates.answers = reminders ? { ...answers, reminders } : answers;
   }
 
   if (body.notes !== undefined) {

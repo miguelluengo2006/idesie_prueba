@@ -105,6 +105,33 @@ describe('recordatorios de llamada', () => {
     expect(h.updates.at(-1).answers.call_reminder_day).toBe(l.call_at);
     expect(h.updates.at(-1).answers.call_reminder).toBeUndefined();
   });
+  it('con «WhatsApp siempre» sale la plantilla del recordatorio y ninguna otra', async () => {
+    vi.stubEnv('WHATSAPP_TEMPLATE_REMINDER_MEET', 'recordatorio_meet');
+    use({ chat: true, followups: 1, remindBy: 'wa' });
+    h.rows = [lead()];
+    await runCallReminders(db(), 'o', 'https://x.es', now);
+    expect(h.wa[0].template.name).toBe('recordatorio_meet');
+    expect(h.wa[0].template.components[1].parameters[0].text).toBe('abc-defg-hij');
+    expect(h.mails).toHaveLength(0);
+    h.rows = [cold()];
+    await runFollowups(db(), 'o');
+    expect(h.wa).toHaveLength(1);
+  });
+  it('lo elegido en una llamada manda sobre lo general', async () => {
+    const pick = (reminders: object) => { h.rows = [lead({ answers: { ...lead().answers, reminders } })]; };
+    pick({ day: false, hours: false, by: 'auto', meet: true });
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(0);
+    use({ remindHoursBefore: false });
+    pick({ day: false, hours: true, by: 'wa', meet: false });
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(1);
+    expect(h.wa[0].template.name).toBe('recordatorio');
+    pick({ day: false, hours: true, by: 'email', meet: false });
+    await runCallReminders(db(), 'o', 'https://x.es', now);
+    expect(h.mails[0].html).not.toContain('meet.google');
+    expect(h.updates.at(-1).answers.reminders.by).toBe('email');
+    pick({ hours: true, by: 'paloma' });
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(0);
+  });
   it('sin email ni WhatsApp avisa al equipo; apagados, nada', async () => {
     h.rows = [lead({ email: '' })];
     expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(0);

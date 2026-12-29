@@ -7,6 +7,7 @@ import { crm } from '@/components/portal/crmApi';
 import { LessonsPanel } from '@/components/portal/TomasLessons';
 import { Page, Panel, Skeleton } from '@/components/portal/ui';
 import { useLeadsContext } from '@/app/portal/leads/context';
+import { NOTICE_WAYS, usesTemplate } from '@/lib/callNotices';
 import type { ChatTurn } from '@/lib/gisella';
 import { FOLLOWUP_STEPS, NOTES_MAX, type GisellaSettings } from '@/lib/gisellaSettings';
 import { cn } from '@/lib/utils';
@@ -80,8 +81,9 @@ export default function GisellaPage() {
   const set = <K extends keyof GisellaSettings>(k: K, v: GisellaSettings[K]) => { setS({ ...s, [k]: v }); setSaved(false); };
   const flip = (k: Bools) => (v: boolean) => set(k, v);
   const dirty = JSON.stringify(s) !== JSON.stringify(data.settings);
+  const paysNow = (x: GisellaSettings) => x.paid || ((x.remindDayBefore || x.remindHoursBefore) && usesTemplate(x.remindBy));
   const save = async () => {
-    if (s.paid && !data.settings.paid && !window.confirm('Los mensajes de pago los cobra Meta. Además, cada vez que salga uno habrá que esperar 30 días más para poder pasar el 646 79 90 05 a tu móvil. ¿Los activas?')) return;
+    if (paysNow(s) && !paysNow(data.settings) && !window.confirm('Con estos ajustes saldrán plantillas de WhatsApp, que cobra Meta. Además, cada vez que salga uno habrá que esperar 30 días más para poder pasar el 646 79 90 05 a tu móvil. ¿Los activas?')) return;
     setSaving(true);
     try {
       const d = await crm<State>(token, '/api/gisella/settings', { method: 'PUT', body: s });
@@ -127,11 +129,14 @@ export default function GisellaPage() {
           <Panel title="Recordatorios de llamada">
             <div className="divide-y divide-[var(--portal-line)]">
               <Toggle on={s.remindDayBefore} onChange={flip('remindDayBefore')} title="El día antes" text="A una hora normal en el país de cada persona." />
-              <Toggle on={s.remindHoursBefore} onChange={flip('remindHoursBefore')} title="Unas horas antes" text="Entre 3 horas y 45 minutos antes, con el enlace de Meet si lo hay." />
+              <Toggle on={s.remindHoursBefore} onChange={flip('remindHoursBefore')} title="Unas horas antes" text="Entre 3 horas y 45 minutos antes." />
+              {(s.remindDayBefore || s.remindHoursBefore) && <Toggle on={s.remindMeet} onChange={flip('remindMeet')} title="Con el enlace de la videollamada" text="Si la llamada es por Meet, el aviso lleva el enlace para entrar." />}
               {(s.remindDayBefore || s.remindHoursBefore) && (
                 <div className="pt-4 text-sm">
-                  <Pick label="Por dónde" value={s.remindBy} onChange={(v) => set('remindBy', v)} options={[['auto', 'WhatsApp si se puede; si no, email'], ['both', 'WhatsApp y email'], ['email', 'Solo email']]} />
-                  {!s.paid && s.remindBy !== 'email' && <p className="mt-2 text-white/65">Sin mensajes de pago, por WhatsApp solo llega a quien ha escrito en las últimas 24 horas. Al resto, por email.</p>}
+                  <Pick label="Por dónde" value={s.remindBy} onChange={(v) => set('remindBy', v)} options={NOTICE_WAYS} />
+                  {usesTemplate(s.remindBy) ? <p className="mt-2 text-white/65">A quien no os ha escrito en las últimas 24 horas le llega la plantilla aprobada, que es de pago.</p>
+                    : !s.paid && s.remindBy === 'auto' && <p className="mt-2 text-white/65">Por WhatsApp solo llega a quien ha escrito en las últimas 24 horas. Al resto, por email.</p>}
+                  <p className="mt-2 text-white/65">Vale para todas las llamadas. Para cambiar una sola, ábrela en la Agenda y pulsa «Avisos».</p>
                 </div>
               )}
             </div>
@@ -149,9 +154,9 @@ export default function GisellaPage() {
         <div className="space-y-5 min-w-0">
           <Panel title="Mensajes de pago de WhatsApp">
             <div className="divide-y divide-[var(--portal-line)]">
-              <Toggle on={s.paid} onChange={flip('paid')} title="Permitir mensajes de pago" text="Son plantillas aprobadas por Meta. Hacen falta para escribir a quien no os ha escrito en las últimas 24 horas." />
+              <Toggle on={s.paid} onChange={flip('paid')} title="Permitir los demás mensajes de pago" text="Para escribir la primera y para los seguimientos. Los recordatorios se eligen aparte. Son plantillas aprobadas por Meta. Hacen falta para escribir a quien no os ha escrito en las últimas 24 horas." />
               <div className="py-4 text-sm">
-                {s.paid ? <p className="flex gap-2 font-medium"><TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> Mientras salgan, el 646 79 90 05 no se puede pasar a tu móvil.</p>
+                {paysNow(s) ? <p className="flex gap-2 font-medium"><TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> Mientras salgan, el 646 79 90 05 no se puede pasar a tu móvil.</p>
                   : <p className="text-white/65">{freeFrom ? `El último salió el ${day(data.lastPaidAt!)}. Si no sale ninguno más, podrás sacar el número de Meta a partir del ${day(freeFrom)}.` : 'No consta ninguno enviado.'}</p>}
               </div>
               <Toggle on={s.first} onChange={flip('first')} disabled={needPaid || needChat} title="Escribir la primera" text="A quien deja sus datos y no reserva la llamada.">

@@ -5,6 +5,7 @@
  *  - runPendingFirstContacts: los leads que entraron sin poder escribirles (sin plantilla aún) reciben su primer mensaje en cuanto se pueda.
  *  - runFollowups: si no responde, hasta 3 recordatorios (al día siguiente, a los 3 días y a los 7) y se para.
  */
+import { DAY_WINDOW_H, REMINDER_MARK, REMINDER_WINDOW_H, noticesFor, usesTemplate } from '@/lib/callNotices';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { phoneKey } from '@/lib/leadActions';
 import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
@@ -385,11 +386,6 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
  * sigue abierta (24 h) va como mensaje normal con el enlace de Meet; si no, con la plantilla de Utilidad
  * WHATSAPP_TEMPLATE_REMINDER. Si no se puede de ninguna forma, se avisa al equipo para que lo haga a mano.
  */
-export const REMINDER_WINDOW_H = { from: 0.75, to: 3 };
-/** El del día anterior: con margen para esperar a que sea de día en su país. */
-export const DAY_WINDOW_H = { from: 14, to: 28 };
-const REMINDER_MARK = { hours: 'call_reminder', day: 'call_reminder_day' } as const;
-
 export function reminderDue(
   lead: { status?: string | null; call_at?: string | null; answers?: any },
   now = Date.now(),
@@ -411,12 +407,13 @@ export function reminderParams(lead: { name: string; phone: string | null; answe
 }
 
 /** Recordatorio en texto libre (dentro de la ventana de 24 h), con el enlace de Meet si lo hay. */
-export function reminderText(lead: { name: string; phone: string | null; answers: any; call_at: string }, now = Date.now()): string {
+export function reminderText(lead: { name: string; phone: string | null; answers: any; call_at: string }, now = Date.now(), withMeet = true): string {
   const [name, day, time] = reminderParams(lead);
   const { tz } = leadTimeZone(lead);
   const today = formatDateIn(new Date(now), tz).toLowerCase().replace(',', '') === day;
   const when = today ? `hoy a las ${time}` : `el ${day} a las ${time}`;
   const meet = lead.answers?.meet?.url;
+  if (meet && !withMeet) return `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Es por videollamada.`;
   return meet
     ? `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Es por videollamada, entra desde aquí: ${meet}`
     : `Hola ${name}, te recuerdo la llamada con el equipo de admisiones ${when}. Te llamamos a este número.`;
@@ -446,8 +443,6 @@ async function emailLead(supabase: SupabaseClient, ownerId: string, lead: any, s
 /** Recordatorios de llamada: el día antes y unas horas antes, por WhatsApp o email según los ajustes. */
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
   const cfg = gisella();
-  const kinds = [...(cfg.remindDayBefore ? ['day' as const] : []), ...(cfg.remindHoursBefore ? ['hours' as const] : [])];
-  if (!kinds.length) return 0;
   const plainTemplate = templateName(cfg.templateReminder, process.env.WHATSAPP_TEMPLATE_REMINDER);
   const meetTemplate = templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET);
   const { data } = await supabase
@@ -456,25 +451,28 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
     .eq('owner_id', ownerId)
     .not('call_at', 'is', null)
     .gte('call_at', new Date(now).toISOString())
-    .lte('call_at', new Date(now + (cfg.remindDayBefore ? DAY_WINDOW_H : REMINDER_WINDOW_H).to * 3600000).toISOString());
+    .lte('call_at', new Date(now + DAY_WINDOW_H.to * 3600000).toISOString());
   let sent = 0;
   for (const lead of (data || []) as any[]) {
-    const kind = kinds.find((k) => reminderDue(lead, now, k));
+    const n = noticesFor(lead.answers, cfg);
+    const kind = (['day', 'hours'] as const).find((k) => n[k] && reminderDue(lead, now, k));
     if (!kind) continue;
     // El del día antes puede esperar a que sea de día; el de unas horas antes, no
     if (kind === 'day' && isQuietHour(leadTimeZone(lead).tz, now)) continue;
     const at = new Date(lead.call_at).toISOString();
-    const text = reminderText(lead, now);
+    const text = reminderText(lead, now, n.meet);
     const to = WA_API && whatsappConfigured() ? waRecipient(lead.phone) : null;
     const open = withinServiceWindow(lead.wa_last_inbound_at, now);
     // Con videollamada: la plantilla con botón al Meet; si no la hay, la normal (el enlace le llega por email)
-    const code = meetCode(lead.answers?.meet?.url);
+    const link = (n.meet && lead.answers?.meet?.url) || null;
+    const code = meetCode(link);
     const template = code && meetTemplate ? meetTemplate : plainTemplate;
-    const byWa = cfg.remindBy !== 'email' && !!to && (open || (paidOn() && !!template));
-    const wa = byWa ? (open ? await sendText(to!, text) : await sendTemplate(to!, template, reminderParams(lead), template === meetTemplate ? code! : undefined)) : null;
+    const byTemplate = !!template && (paidOn() || usesTemplate(n.by));
+    const byWa = n.by !== 'email' && !!to && (open || byTemplate);
+    const wa = byWa ? (open ? await sendText(to!, text) : await sendTemplate(to!, template, reminderParams(lead), code && template === meetTemplate ? code : undefined, byTemplate)) : null;
     const [, day, time] = reminderParams(lead);
-    const mail = !wa?.ok || cfg.remindBy === 'both'
-      ? await emailLead(supabase, ownerId, lead, `Tu llamada con IDESIE: ${day}, ${time}`, text, lead.answers?.meet?.url || null, 'Si necesitas cambiar la hora, responde a este correo.', `call-reminder-${kind}-${lead.id}-${at}`)
+    const mail = !wa?.ok || n.by === 'both'
+      ? await emailLead(supabase, ownerId, lead, `Tu llamada con IDESIE: ${day}, ${time}`, text, link, 'Si necesitas cambiar la hora, responde a este correo.', `call-reminder-${kind}-${lead.id}-${at}`)
       : null;
     // Se marca como hecho pase lo que pase: así no se repite cada hora
     await supabase.from('leads').update({ answers: { ...(lead.answers || {}), [REMINDER_MARK[kind]]: at }, updated_at: new Date().toISOString() }).eq('id', lead.id);
