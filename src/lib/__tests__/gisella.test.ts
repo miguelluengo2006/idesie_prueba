@@ -31,6 +31,7 @@ vi.mock('@/lib/supabaseAdmin', () => {
 import { changeLabel, cleanTurns } from '@/lib/gisella';
 import { bookCall, cancelCall, undoChanges } from '@/lib/gisellaActions';
 import { askGisella } from '@/lib/gisellaServer';
+import { runOutbox } from '@/lib/outboxServer';
 
 describe('historial que llega del navegador', () => {
   it('solo texto, acaba en una pregunta del equipo y no admite otros papeles', () => {
@@ -113,27 +114,27 @@ describe('Gisella', () => {
     await ask('hola', { canWrite: false });
     expect(calls[0].tools.map((t: any) => t.name)).toEqual(['resumen_del_dia', 'buscar_personas', 'ver_persona', 'ver_alumnos', 'ver_plantillas']);
   });
-  it('manda la plantilla que le dicen, una sola vez', async () => {
-    const x = await does(tool('enviar_plantilla', { id: 'a1', plantilla: 'Seguimiento' }));
-    expect(h.wa).toHaveLength(1);
-    expect([h.wa[0][0], h.wa[0][1].name, h.wa[0][2]]).toEqual(['34600000000', 'seguimiento_admisiones', ['Ana']]);
-    expect(x.cards).toEqual([{ kind: 'done', title: 'Enviada a Ana Ruiz', lines: ['Hola Ana, ¿alguna duda?'] }]);
-    expect(h.leads[0].setter_followups).toBe(1);
-    const again = await does(tool('enviar_plantilla', { id: 'a1', plantilla: 'seguimiento_admisiones' }));
-    expect(again.results[0].is_error).toBe(true);
-    expect(h.wa).toHaveLength(1);
+  it('deja la plantilla que le dicen elegida y rellena, sin enviarla', async () => {
+    const x = await does(tool('preparar_plantilla', { id: 'a1', plantilla: 'Seguimiento' }));
+    expect(h.wa).toHaveLength(0);
+    expect(x.cards).toMatchObject([{ kind: 'send', templates: [{ name: 'seguimiento_admisiones' }, {}], item: { kind: 'followup', name: 'Ana Ruiz', warn: null, template: { suggested: 'seguimiento_admisiones', values: ['Ana'] } } }]);
+    expect((x.cards[0] as any).item.channels[0].id).toBe('template');
+    // Al pulsar el botón sí sale, con lo de la tarjeta
+    const { item, templates } = x.cards[0] as any;
+    const go = { id: item.id, rev: item.rev, channel: 'template' as const, template: { name: templates[0].name, language: 'es', values: item.template.values, link: '' } };
+    expect(await runOutbox('o', go, 'https://x.es')).toEqual({ ok: true });
+    expect([h.wa[0][0], h.wa[0][2]]).toEqual(['34600000000', ['Ana']]);
+    expect(await runOutbox('o', go, 'https://x.es')).toMatchObject({ ok: false });
+    expect((await does(tool('preparar_plantilla', { id: 'a1', plantilla: 'seguimiento' }))).cards).toMatchObject([{ item: { warn: expect.stringContaining('últimas 24 horas') } }]);
   });
-  it('pide los datos que faltan y dice por qué no ha salido', async () => {
-    const one = async (o: object) => { const x = await does(tool('enviar_plantilla', { id: 'a1', ...o })); return JSON.stringify(x.results[0]); };
+  it('avisa de los huecos vacíos, de plantillas que no existen y de quien no tiene teléfono', async () => {
+    const one = async (o: object) => { const x = await does(tool('preparar_plantilla', { id: 'a1', ...o })); return JSON.stringify(x.results[0]); };
     expect(await one({ plantilla: 'oferta enero' })).toContain('{{2}}');
+    expect(await one({ plantilla: 'oferta enero', datos: ['', '15 de enero'] })).toContain('Hola Ana, hasta el 15 de enero.');
     expect(await one({ plantilla: 'no existe' })).toContain('oferta_enero');
-    h.waOk = false;
-    expect(await one({ plantilla: 'oferta enero', datos: ['', '15 de enero'] })).toContain('número no válido');
-    h.waOk = true;
-    await one({ plantilla: 'oferta enero', datos: ['', '15 de enero'] });
-    expect(h.wa.at(-1)[2]).toEqual(['Ana', '15 de enero']);
     h.leads[0].phone = '';
     expect(await one({ plantilla: 'seguimiento' })).toContain('no tenemos su teléfono');
+    expect(h.wa).toHaveLength(0);
   });
   it('si se corta a medias, enseña lo que ya ha hecho', async () => {
     queue = [reply([tool('cambiar_leads', { ids: ['a1'], nota: 'x' })], 'tool_use'), new Response('{"error":{"message":"no"}}', { status: 400 })];
