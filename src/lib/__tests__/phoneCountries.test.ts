@@ -38,3 +38,21 @@ describe('teléfono con país de la lista', () => {
     expect(phoneProblem(OTHER_COUNTRY, '+81 90 5555 6666')).toBeNull();
   });
 });
+
+import { addPrefix, lacksPrefix } from '../phoneCountries';
+describe('prefijo que falta', () => {
+  it('lo pone cuando no hay duda', () => {
+    expect(addPrefix('600 000 000')).toEqual({ phone: '+34 600000000' });
+    expect(addPrefix('573000000000')).toEqual({ phone: '+57 3000000000' });
+    expect(addPrefix('0052 5500000000')).toEqual({ phone: '+52 5500000000' });
+    expect(addPrefix('5500000000', 'MX')).toEqual({ phone: '+52 5500000000' });
+    expect(addPrefix('1150000000', 'AR')).toEqual({ phone: '+54 91150000000' });
+  });
+  it('con diez cifras no adivina el país, y no fuerza uno que no encaja', () => {
+    expect(addPrefix('3000000000')).toMatchObject({ maybe: expect.arrayContaining(['México', 'Colombia']) });
+    expect(addPrefix('3000000000', 'ES')).toEqual({ problem: 'length' });
+    expect(addPrefix('+34 600000000')).toEqual({ problem: 'done' });
+    expect(addPrefix('  ')).toEqual({ problem: 'empty' });
+    expect([lacksPrefix('600000000'), lacksPrefix('+34600000000'), lacksPrefix(''), lacksPrefix('0034600')]).toEqual([true, false, false, false]);
+  });
+});

@@ -6,9 +6,9 @@ import type { LeadChange } from '@/lib/gisella';
 import { applyLeadAction } from '@/lib/leadActions';
 import { leadTimeZone } from '@/lib/setter/slots';
 
-const FIELDS = 'id, name, status, notes, next_action_at, last_contact_at, contact_attempts, setter_mode, updated_at';
+const FIELDS = 'id, name, phone, status, notes, next_action_at, last_contact_at, contact_attempts, setter_mode, updated_at';
 /** Lo que se puede devolver a como estaba. */
-const UNDO = ['status', 'notes', 'next_action_at', 'last_contact_at', 'contact_attempts', 'setter_mode'] as const;
+const UNDO = ['status', 'notes', 'next_action_at', 'last_contact_at', 'contact_attempts', 'setter_mode', 'phone'] as const;
 export type UndoState = { id: string; at: string; prev: Record<string, unknown> };
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -29,6 +29,7 @@ export async function changeLead(ownerId: string, id: string, c: LeadChange, now
   }
   if (c.nota && !c.accion) u.notes = `${notes ? `${notes}\n` : ''}[${stampNow()}] ${c.nota}`;
   if (c.quien) u.setter_mode = c.quien === 'gisella' ? 'ai' : c.quien === 'equipo' ? 'human' : 'off';
+  if (c.telefono) u.phone = c.telefono;
   if (!Object.keys(u).length) throw new Error('No has dicho qué cambiar.');
   const at = now.toISOString();
   const { data: done } = await supabaseAdmin.from('leads').update({ ...u, updated_at: at }).eq('id', id).eq('owner_id', ownerId).eq('updated_at', l.updated_at).select('id');
@@ -42,7 +43,8 @@ export async function undoChanges(ownerId: string, list: unknown): Promise<Resul
   let back = 0;
   for (const s of list as UndoState[]) {
     if (typeof s?.id !== 'string' || typeof s.at !== 'string' || !isLeadStatus(s.prev?.status)) continue;
-    const prev = Object.fromEntries(UNDO.map((k) => [k, s.prev[k] ?? null]));
+    // Solo lo que venía guardado: una tarjeta antigua sin teléfono no lo borra
+    const prev = Object.fromEntries(UNDO.filter((k) => k in s.prev).map((k) => [k, s.prev[k] ?? null]));
     const { data } = await supabaseAdmin.from('leads').update({ ...prev, updated_at: new Date().toISOString() }).eq('id', s.id).eq('owner_id', ownerId).eq('updated_at', s.at).select('id');
     back += data?.length || 0;
   }

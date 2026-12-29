@@ -136,6 +136,33 @@ describe('Gisella', () => {
     expect(await one({ plantilla: 'seguimiento' })).toContain('no tenemos su teléfono');
     expect(h.wa).toHaveLength(0);
   });
+  it('pone el prefijo a quien le falta, pregunta si no está claro el país y se deshace', async () => {
+    h.leads[0].phone = '600000001';
+    h.leads[1].phone = '3000000000';
+    const x = await does(tool('corregir_telefono', { ids: ['a1', 'b2', 'z9'] }));
+    expect(x.cards).toMatchObject([{ kind: 'done', title: 'Teléfono corregido', lines: ['Ana Ruiz: 600000001 → +34 600000001'] }]);
+    expect(JSON.stringify(x.results[0])).toContain('no está claro el país');
+    expect(h.leads.map((l) => l.phone)).toEqual(['+34 600000001', '3000000000', '+34600000000']);
+    expect(await undoChanges('o', (x.cards[0] as any).undo)).toEqual({ ok: true, message: 'Deshecho.' });
+    expect(h.leads[0].phone).toBe('600000001');
+    await does(tool('corregir_telefono', { ids: ['b2'], pais: 'colombia' }));
+    expect(h.leads[1].phone).toBe('+57 3000000000');
+  });
+  it('usa el país que consta en la ficha y no acepta números a medias', async () => {
+    Object.assign(h.leads[1], { phone: '5500000000', answers: { booking: { tz: 'America/Mexico_City', country: 'MX' } } });
+    await does(tool('corregir_telefono', { ids: ['b2'] }));
+    expect(h.leads[1].phone).toBe('+52 5500000000');
+    expect((await does(tool('corregir_telefono', { ids: ['a1'], telefono: '612' }))).results[0].is_error).toBe(true);
+    expect((await does(tool('corregir_telefono', { ids: ['a1', 'b2'], telefono: '+34611111111' }))).results[0].is_error).toBe(true);
+    await does(tool('corregir_telefono', { ids: ['a1'], telefono: '+34 611111111' }));
+    expect(h.leads[0].phone).toBe('+34 611111111');
+  });
+  it('deshacer una tarjeta antigua no borra el teléfono', async () => {
+    const { undo } = (await does(tool('cambiar_leads', { ids: ['a1'], nota: 'x' }))).cards[0] as any;
+    delete undo[0].prev.phone;
+    await undoChanges('o', undo);
+    expect(h.leads[0].phone).toBe('+34600000000');
+  });
   it('si se corta a medias, enseña lo que ya ha hecho', async () => {
     queue = [reply([tool('cambiar_leads', { ids: ['a1'], nota: 'x' })], 'tool_use'), new Response('{"error":{"message":"no"}}', { status: 400 })];
     const x = await ask();

@@ -21,6 +21,7 @@ export interface LeadChange {
   dias?: number;
   nota?: string;
   quien?: 'gisella' | 'equipo' | 'nadie';
+  telefono?: string;
 }
 export type GisellaCard =
   /** Hecho ya. `undo` es lo que hay que mandar para volver atrás */
@@ -54,6 +55,7 @@ export function changeLabel(c: LeadChange, stage: (s: LeadStatus) => string): st
     c.accion && what[c.accion],
     c.etapa && `Pasa a ${stage(c.etapa)}`,
     c.quien && (c.quien === 'gisella' ? 'Contesta Gisella' : c.quien === 'equipo' ? 'Contesta el equipo' : 'Nadie le escribe'),
+    c.telefono && 'Teléfono corregido',
     c.nota && (c.accion ? c.nota : `Nota: ${c.nota}`),
   ].filter(Boolean).join('. ');
 }
@@ -71,9 +73,10 @@ Cómo trabajas:
 - Si algo no lo puedes hacer con tus herramientas, dilo en una frase y di en qué sitio del CRM se hace.
 
 Qué pasa con cada cosa:
-- cambiar_leads y elegir_documentos se guardan al momento. El equipo tiene un botón para deshacer los cambios de los leads.
+- cambiar_leads, corregir_telefono y elegir_documentos se guardan al momento. El equipo tiene un botón para deshacer los cambios de los leads.
 - preparar_plantilla, preparar_envio, reservar_llamada, cancelar_llamada, invitar_alumno y crear_lead dejan una tarjeta con un botón: salen cuando el equipo lo pulsa. Di que está listo para enviar o confirmar, nunca que ya está enviado. Aunque te digan «manda» o «envía», lo dejas listo y ellos pulsan.
 - Descartar a varias personas a la vez: solo si lo piden con claridad.
+- Teléfonos sin prefijo: a quien le falta no se le puede escribir por WhatsApp. Arréglalo con corregir_telefono; para verlos todos, buscar_personas con sin_prefijo. Si la herramienta dice que no está claro de qué país es, mira su ficha y su conversación con ver_persona. Si ahí lo dice esa persona, pon ese país; si no, pregunta al equipo de qué país es cada uno. Nunca lo supongas por el nombre ni por las cifras.
 
 Cómo respondes:
 - En español de España, directa y breve: de una a tres frases. Sin tecnicismos.

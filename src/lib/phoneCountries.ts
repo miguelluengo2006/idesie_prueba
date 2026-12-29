@@ -65,3 +65,42 @@ export function phoneProblem(code: string, typed: string): string | null {
   if (country.len.includes(nationalDigits(country, typed).length)) return null;
   return `Un móvil de ${country.name} tiene ${country.len.join(country.len.includes(11) ? ' u ' : ' o ')} cifras. Revísalo.`;
 }
+
+const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+/** País de la lista por su nombre, sin mirar tildes ni mayúsculas. */
+export const phoneCountryByName = (name: string) => PHONE_COUNTRIES.find((x) => flat(x.name) === flat(name));
+
+const pretty = (country: PhoneCountry, digits: string) => (country.len.includes(nationalDigits(country, digits).length) ? fullPhone(country.code, digits) : null);
+
+/**
+ * Pone el prefijo a un teléfono guardado sin él. `code` es el país, si se sabe. Sin país solo lo pone cuando no hay duda:
+ * el número ya lo lleva sin el «+» o es un móvil español. Si no, devuelve de qué países podría ser, para preguntar.
+ */
+export function addPrefix(raw: string, code?: string): { phone: string } | { problem: 'empty' | 'done' | 'length' } | { maybe: string[] } {
+  const typed = raw.trim();
+  const d = typed.replace(/\D/g, '');
+  if (!d) return { problem: 'empty' };
+  if (typed.startsWith('+')) return { problem: 'done' };
+  if (d.startsWith('00')) {
+    const s = splitPhone(typed);
+    const c0 = s && phoneCountry(s.code);
+    return { phone: (c0 && pretty(c0, s.national)) || `+${d.slice(2)}` };
+  }
+  const country = code ? phoneCountry(code) : undefined;
+  if (country) {
+    const phone = pretty(country, d);
+    return phone ? { phone } : { problem: 'length' };
+  }
+  // 11 cifras o más que empiezan por un prefijo: solo le falta el «+». El más largo manda (593 antes que 59…)
+  if (d.length >= 11) {
+    const hits = PHONE_COUNTRIES.filter((x) => d.startsWith(x.dial)).sort((a, b) => b.dial.length - a.dial.length).map((x) => pretty(x, d.slice(x.dial.length))).filter((x): x is string => !!x);
+    const only = [...new Set(hits)];
+    if (only.length === 1) return { phone: only[0] };
+  }
+  if (/^[67]\d{8}$/.test(d)) return { phone: fullPhone('ES', d) };
+  const maybe = PHONE_COUNTRIES.filter((x) => x.len.includes(d.replace(/^0+/, '').length)).map((x) => x.name);
+  return maybe.length ? { maybe } : { problem: 'length' };
+}
+
+/** ¿Le falta el prefijo? Así no se le puede escribir por WhatsApp. */
+export const lacksPrefix = (phone: string | null | undefined) => /\d/.test(phone || '') && !/^\s*(\+|00)/.test(phone || '');

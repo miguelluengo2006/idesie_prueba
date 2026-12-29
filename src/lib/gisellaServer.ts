@@ -17,7 +17,8 @@ import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize } from 
 import { approvedLessons } from '@/lib/setter/lessons';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCards';
-import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
+import { addPrefix, lacksPrefix, phoneCountryByName, phoneProblem, splitPhone } from '@/lib/phoneCountries';
+import { countryFromText, leadTimeZone, slotMenu } from '@/lib/setter/slots';
 import { PROGRAMS, cleanDocChoices, reqsFor, validateApplicationForm } from '@/lib/students';
 import { loadAllRequirements, setDocsForApplication } from '@/lib/studentsServer';
 import { KIND_LABEL, type LeadKind, type OutboxItem } from '@/lib/outbox';
@@ -97,13 +98,13 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       description: 'Busca leads por nombre, teléfono, email, interés o texto de sus notas, y por etapa. Devuelve el total y hasta 15 personas con su id, las más recientes primero.',
       inputSchema: {
         type: 'object',
-        properties: { texto: { type: 'string', description: 'Lo que se busca; vacío para no filtrar por texto' }, etapa: { type: 'string', enum: [...PIPELINE.map((p) => p.status), 'lost'], description: 'new nuevo, contacted contactado, call llamada, admission admisión, followup lo está pensando, enrolled matriculado, paid pagado, lost descartado' } },
+        properties: { texto: { type: 'string', description: 'Lo que se busca; vacío para no filtrar por texto' }, etapa: { type: 'string', enum: [...PIPELINE.map((p) => p.status), 'lost'], description: 'new nuevo, contacted contactado, call llamada, admission admisión, followup lo está pensando, enrolled matriculado, paid pagado, lost descartado' }, sin_prefijo: { type: 'boolean', description: 'true: solo quien tiene el teléfono sin prefijo de país (hasta 30)' } },
         additionalProperties: false,
       } as const,
       run: async (input) => {
         const q = norm(input.texto).trim();
-        const hits = (await leads()).filter((l) => (!input.etapa || l.status === (input.etapa as LeadStatus)) && (!q || [l.name, l.email, l.phone, l.notes, l.message, interest(l)].some((v) => norm(v).includes(q))));
-        return out({ total: hits.length, personas: hits.slice(0, 15).map(brief) });
+        const hits = (await leads()).filter((l) => (!input.sin_prefijo || lacksPrefix(l.phone)) && (!input.etapa || l.status === (input.etapa as LeadStatus)) && (!q || [l.name, l.email, l.phone, l.notes, l.message, interest(l)].some((v) => norm(v).includes(q))));
+        return out({ total: hits.length, personas: hits.slice(0, input.sin_prefijo ? 30 : 15).map((l) => (input.sin_prefijo ? { ...brief(l), telefono: l.phone } : brief(l))) });
       },
     }),
     betaTool({
@@ -186,6 +187,53 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
         if (names.length) cards.push({ kind: 'done', title: changeLabel(c, (x) => STAGE[x] || x), lines: names, undo });
         if (!names.length) throw new Error(failed[0] || 'No se ha cambiado nada.');
         return `Guardado en ${names.length}: ${names.join(', ')}.${failed.length ? ` Sin cambiar ${failed.length}: ${failed.join(' ')}` : ''}`;
+      },
+    }),
+    betaTool({
+      name: 'corregir_telefono',
+      description: 'Pone el prefijo de país a los teléfonos que no lo tienen y lo guarda al momento. Sin «pais», solo lo pone cuando no hay duda (el país consta en la ficha, el número ya lo lleva sin el «+» o es un móvil español) y dice cuáles no están claros. «pais» es para todos los ids: solo si lo ha dicho el equipo o la propia persona. «telefono» sustituye el número entero de una sola persona por el que ha dicho el equipo.',
+      inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 30 }, pais: { type: 'string', description: 'Nombre del país en español, por ejemplo México' }, telefono: { type: 'string', description: 'Número completo con prefijo, por ejemplo +52 5512345678' } }, required: ['ids'], additionalProperties: false } as const,
+      run: async (input) => {
+        const ids = [...new Set(input.ids as readonly string[])].slice(0, 30);
+        const said = String(input.pais || '').trim();
+        const code = (x: string | undefined) => (x === 'IC' ? 'ES' : x);
+        const asked = said ? phoneCountryByName(said)?.code ?? code(countryFromText(said)?.code) : undefined;
+        if (said && !asked) throw new Error(`«${said}» no está en la lista de países. Pide al equipo el número completo con su prefijo y pásalo en «telefono».`);
+        const whole = String(input.telefono || '').trim();
+        if (whole) {
+          if (ids.length !== 1) throw new Error('El número completo es para una sola persona.');
+          const digits = whole.replace(/\D/g, '');
+          const s = splitPhone(whole);
+          const bad = !/^(\+|00)[\d\s().-]+$/.test(whole) || digits.length < 9 || digits.length > 15 ? 'Tiene que empezar por + y el prefijo del país.' : s && phoneProblem(s.code, s.national);
+          if (bad) throw new Error(`Ese número no es válido. ${bad}`);
+        }
+        const names: string[] = [];
+        const undo: unknown[] = [];
+        const left: string[] = [];
+        for (const id of ids) {
+          try {
+            const l = await find(id);
+            const was = String(l.phone || '');
+            let phone = whole.replace(/^00/, '+');
+            if (!phone) {
+              // El país que consta: el que dijo o el de su zona horaria al reservar
+              const { country, known } = leadTimeZone(l);
+              const saved = known ? code(country?.code) : undefined;
+              let r = addPrefix(was, asked);
+              if (!asked && 'maybe' in r && saved) { const again = addPrefix(was, saved); if ('phone' in again) r = again; }
+              if ('maybe' in r) { left.push(`${l.name} (${was}): no está claro el país, podría ser ${r.maybe.join(', ')}`); continue; }
+              if ('problem' in r) { left.push(`${l.name}: ${r.problem === 'done' ? 'ya tiene prefijo' : r.problem === 'empty' ? 'no tiene teléfono' : `${was} no tiene las cifras de un móvil${asked ? ` de ${said}` : ''}`}`); continue; }
+              phone = r.phone;
+            }
+            const done = await changeLead(ownerId, l.id, { telefono: phone }, new Date(opts.now ?? Date.now()));
+            names.push(`${done.name}: ${was || 'sin teléfono'} → ${phone}`);
+            undo.push(done.undo);
+          } catch (e) { left.push(e instanceof Error ? e.message : 'No se pudo guardar'); }
+        }
+        cache = null;
+        if (names.length) cards.push({ kind: 'done', title: changeLabel({ telefono: 'x' }, (x) => x), lines: names, undo });
+        if (!names.length) throw new Error(`No se ha cambiado ninguno. ${left.join('. ')}`);
+        return `Guardado en ${names.length}: ${names.join('; ')}.${left.length ? ` Sin cambiar ${left.length}: ${left.join('. ')}.` : ''}`;
       },
     }),
     betaTool({
