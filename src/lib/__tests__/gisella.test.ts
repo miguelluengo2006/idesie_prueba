@@ -73,3 +73,8 @@ describe('Gisella', () => {
     await expect(ask()).rejects.toThrow('Falta la clave');
   });
 });
+
+import { gisellaPrompt as promptOf } from '../gisella';
+describe('lo que sabe de la web', () => {
+  it('conoce el enlace para reservar llamadas', () => expect(promptOf('', null)).toContain('https://www.idesie.com/agendar-llamada'));
+});
