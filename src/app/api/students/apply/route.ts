@@ -31,14 +31,13 @@ export async function POST(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
 
   const cohorts = await openCohorts(owner.id);
-  const online = v.values.modality === 'online';
-  const cohortId = online ? null : v.values.cohortId && cohorts.some((c) => c.id === v.values.cohortId) ? v.values.cohortId : cohorts[0]?.id || null;
+  const cohortId = v.values.program !== 'mbim' ? null : v.values.cohortId && cohorts.some((c) => c.id === v.values.cohortId) ? v.values.cohortId : cohorts[0]?.id || null;
   const origin = linkOrigin(req);
   const site = siteOf(req);
   after(async () => {
     try {
       const student = await upsertStudent(owner.id, v.values);
-      const { app, created } = await createApplication(owner.id, student, { cohortId, country: v.values.country, source: 'web', modality: v.values.modality });
+      const { app, created } = await createApplication(owner.id, student, { cohortId, country: v.values.country, source: 'web', program: v.values.program });
       const link = await createStudentLoginLink(student.id, { ip, origin });
       if (link) await mailStudent(student.email, studentLoginEmail(student.name, link, created, app.program));
       if (created) {

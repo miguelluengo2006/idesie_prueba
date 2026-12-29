@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   productionBrowserSourceMaps: false,
   output: 'standalone',
+  // Las plantillas en blanco de la solicitud de inscripción, para la función que genera el PDF
+  outputFileTracingIncludes: { '/api/students/form': ['./assets/inscripcion/*.pdf'] },
   ...(process.env.NODE_ENV === 'production' && {
     compiler: {
       removeConsole: {

@@ -3,7 +3,10 @@
 import PhoneField from '@/components/PhoneField';
 import { useState } from 'react';
 import Link from 'next/link';
+import type { ProgramId } from '@/lib/students';
 import { CheckCircle2, Loader2 } from 'lucide-react';
+
+const OPTIONS: [ProgramId, string, string][] = [['mbim', 'Máster BIM', 'Presencial en Madrid'], ['mbbe', 'Máster BIM & Building Engineering', 'Presencial en Madrid'], ['mbim-online', 'Máster BIM', 'Online']];
 
 type Cohort = { id: string; name: string; starts_at: string };
 
@@ -43,7 +46,7 @@ function Sent({ message, onBack }: { message: string; onBack: () => void }) {
 /** Puerta del espacio de alumnos: solicitar plaza (crea el espacio) o entrar con el email si ya lo tiene. */
 export default function StudentAccess({ cohorts, initialTab = 'apply', initialModality = 'presencial' }: { cohorts: Cohort[]; initialTab?: 'apply' | 'login'; initialModality?: 'presencial' | 'online' }) {
   const [tab, setTab] = useState<'apply' | 'login'>(initialTab);
-  const [modality, setModality] = useState(initialModality);
+  const [program, setProgram] = useState<ProgramId>(initialModality === 'online' ? 'mbim-online' : 'mbim');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -99,7 +102,7 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
               email: d.get('email'),
               phone: d.get('phone'),
               country: d.get('country'),
-              modality,
+              program,
               cohortId: d.get('cohortId') || null,
               privacy: d.get('privacy') === 'on',
               website: d.get('website'),
@@ -107,12 +110,12 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
           }}
         >
           <fieldset>
-            <legend className="text-sm font-semibold text-[#0a1f44] mb-2">Modalidad</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {(['presencial', 'online'] as const).map((m) => (
-                <label key={m} className={`min-h-12 rounded-xl px-4 grid place-items-center text-sm font-semibold cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#0063e6] ${modality === m ? 'bg-[#0a1f44] text-[#fff]' : 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/20'}`}>
-                  <input type="radio" name="modality" value={m} checked={modality === m} onChange={() => setModality(m)} className="sr-only" />
-                  {m === 'presencial' ? 'Presencial en Madrid' : 'Online'}
+            <legend className="text-sm font-semibold text-[#0a1f44] mb-2">Máster</legend>
+            <div className="grid gap-2">
+              {OPTIONS.map(([m, title, where]) => (
+                <label key={m} className={`min-h-12 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-3 text-sm font-semibold cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#0063e6] ${program === m ? 'bg-[#0a1f44] text-[#fff]' : 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/20'}`}>
+                  <input type="radio" name="program" value={m} checked={program === m} onChange={() => setProgram(m)} className="sr-only" />
+                  <span>{title}</span><span className="font-normal">{where}</span>
                 </label>
               ))}
             </div>
@@ -135,7 +138,7 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
             País de residencia
             <input name="country" maxLength={80} autoComplete="country-name" className={field} />
           </label>
-          {modality === 'presencial' && cohorts.length > 0 && (
+          {program === 'mbim' && cohorts.length > 0 && (
             <label className={labelCls}>
               Convocatoria
               <select name="cohortId" defaultValue={cohorts[0].id} className={`${field} cursor-pointer`}>

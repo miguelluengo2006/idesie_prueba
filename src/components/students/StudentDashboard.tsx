@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Check, Clock, Eye, Loader2, Send } from 'lucide-react';
+import { AlertCircle, Check, Clock, Eye, Loader2, PenLine, Send } from 'lucide-react';
 import {
   DOC_STATUS_LABEL,
+  STUDENT_FORM_PATH,
   STUDENT_PAY_PATH,
   applicationSteps,
   canEditDocs,
@@ -64,7 +65,7 @@ export default function StudentDashboard(p: DashboardProps) {
     withdrawn: 'Has retirado tu solicitud',
   };
   const sub: Record<ApplicationStatus, string> = {
-    draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los subas todos, envía la solicitud a revisión.',
+    draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los tengas todos, envía la solicitud a revisión.',
     needs_changes: 'Mira las notas en rojo, sube el documento corregido y vuelve a enviarla.',
     submitted: 'Te escribimos en cuanto la revisemos. Si hace falta cambiar algo, lo verás aquí.',
     accepted: p.access === 'open' ? 'Ya tienes acceso al curso.' : p.payment === 'pending' ? 'Para reservar tu plaza queda el pago. Lo tienes en el apartado Pagos.' : 'Admisiones te indicará los siguientes pasos.',
@@ -75,7 +76,7 @@ export default function StudentDashboard(p: DashboardProps) {
   // Una sola cosa que hacer ahora: lo que le toca al alumno, no al equipo
   const todo =
     p.status === 'draft' || p.status === 'needs_changes'
-      ? ready ? { label: 'Enviar mi solicitud', href: '#enviar' } : prog.required ? { label: prog.missing.length === 1 ? 'Subir el documento que falta' : 'Subir mis documentos', href: '#docs' } : null
+      ? ready ? { label: 'Enviar mi solicitud', href: '#enviar' } : prog.required ? { label: prog.missing.length === 1 ? 'Completar el documento que falta' : 'Completar mi documentación', href: '#docs' } : null
       : p.status === 'accepted' && p.mustPay ? { label: 'Ir a mi pago pendiente', href: STUDENT_PAY_PATH } : null;
 
   return (
@@ -174,7 +175,12 @@ export default function StudentDashboard(p: DashboardProps) {
                       </p>
                     )}
                   </div>
-                  {editable && d?.status !== 'approved' && (
+                  {editable && d?.status !== 'approved' && r.kind === 'form' && (
+                    <Link href={STUDENT_FORM_PATH} className={`inline-flex items-center justify-center gap-2 rounded-full min-h-11 px-4 text-sm font-semibold transition-colors ${d && d.status !== 'rejected' ? 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/15 hover:ring-[#0063e6]/50' : 'bg-[#0063e6] text-[#fff] hover:bg-[#0052cc]'}`}>
+                      <PenLine className="w-4 h-4" aria-hidden="true" /> {d ? 'Cambiar' : 'Rellenar'}
+                    </Link>
+                  )}
+                  {editable && d?.status !== 'approved' && r.kind !== 'form' && (
                     <FilePicker
                       label={d ? 'Cambiar' : 'Subir'}
                       variant={d && d.status !== 'rejected' ? 'ghost' : 'primary'}

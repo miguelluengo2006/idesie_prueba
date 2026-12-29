@@ -10,6 +10,7 @@ export const STUDENT_SESSION_TTL_MS = 30 * 24 * 3600_000;
 export const STUDENT_PATH = '/alumnos';
 export const STUDENT_ENTER_PATH = `${STUDENT_PATH}/entrar`;
 export const STUDENT_APP_PATH = `${STUDENT_PATH}/mi-solicitud`;
+export const STUDENT_FORM_PATH = `${STUDENT_APP_PATH}/inscripcion`;
 export const STUDENT_PAY_PATH = `${STUDENT_APP_PATH}/pagos`;
 
 export const DEFAULT_PROGRAM = 'Máster BIM Full Time (presencial)';
@@ -17,6 +18,15 @@ export const ONLINE_PROGRAM = 'Máster BIM Online';
 export const CAMPUS_URL = 'https://aula.idesie.com/';
 export type Modality = 'presencial' | 'online';
 export const modalityOf = (program: string): Modality => (/online/i.test(program) ? 'online' : 'presencial');
+export type ProgramId = 'mbim' | 'mbbe' | 'mbim-online';
+/** Los másteres para los que se puede pedir plaza. El texto es el que se guarda en la solicitud. */
+export const PROGRAMS: Record<ProgramId, { program: string; short: string }> = {
+  mbim: { program: DEFAULT_PROGRAM, short: 'MBIM presencial' },
+  mbbe: { program: 'Máster BIM & Building Engineering (presencial)', short: 'MBBE presencial' },
+  'mbim-online': { program: ONLINE_PROGRAM, short: 'MBIM online' },
+};
+export const isProgramId = (v: unknown): v is ProgramId => typeof v === 'string' && Object.hasOwn(PROGRAMS, v);
+export const programIdOf = (program: string): ProgramId => (modalityOf(program) === 'online' ? 'mbim-online' : /building engineering|mbbe/i.test(program) ? 'mbbe' : 'mbim');
 export const programOf = (m: Modality) => (m === 'online' ? ONLINE_PROGRAM : DEFAULT_PROGRAM);
 /**
  * Los documentos que se piden en esa solicitud. Si el equipo los ha elegido para esa persona (doc_ids), exactamente esos
@@ -100,6 +110,8 @@ export interface DocRequirement {
   active: boolean;
   /** A quién se le pide: a todos o solo a una modalidad */
   modality?: 'all' | Modality;
+  /** «form»: no se sube, se rellena en la web (la solicitud de inscripción) */
+  kind?: 'file' | 'form';
   /** Solo de esa persona (no sale en la lista general) */
   application_id?: string | null;
 }
@@ -262,18 +274,19 @@ export function validateUpload(file: { size: number; type: string; name: string 
 }
 
 /** Validación del formulario «Solicitar plaza». */
-export function validateApplicationForm(b: any): { values: { name: string; email: string; phone: string; country: string; cohortId: string | null; modality: Modality } } | { error: string } {
+export function validateApplicationForm(b: any): { values: { name: string; email: string; phone: string; country: string; cohortId: string | null; modality: Modality; program: ProgramId } } | { error: string } {
   const name = String(b?.name ?? '').trim().slice(0, 160);
   const email = String(b?.email ?? '').trim().toLowerCase();
   const phone = String(b?.phone ?? '').trim().slice(0, 40);
   const country = String(b?.country ?? '').trim().slice(0, 80);
-  const modality: Modality = b?.modality === 'online' ? 'online' : 'presencial';
-  // El online no tiene convocatorias
-  const cohortId = modality === 'presencial' && isUuid(b?.cohortId) ? b.cohortId : null;
+  const program: ProgramId = isProgramId(b?.program) ? b.program : b?.modality === 'online' ? 'mbim-online' : 'mbim';
+  const modality = modalityOf(PROGRAMS[program].program);
+  // Las convocatorias son del MBIM presencial
+  const cohortId = program === 'mbim' && isUuid(b?.cohortId) ? b.cohortId : null;
   if (name.length < 3) return { error: 'Escribe tu nombre y apellidos.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return { error: 'Escribe un email válido.' };
   if (phone.replace(/\D/g, '').length < 7) return { error: 'Escribe tu teléfono con el prefijo de tu país.' };
-  return { values: { name, email, phone, country, cohortId, modality } };
+  return { values: { name, email, phone, country, cohortId, modality, program } };
 }
 
 /** Etapa del lead en el CRM según la solicitud y los pagos (nunca baja de etapa: lo decide quien llama). */

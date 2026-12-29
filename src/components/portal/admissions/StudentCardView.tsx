@@ -21,7 +21,7 @@ export default function StudentCardView({ card: c, cohort }: { card: StudentCard
         <span className={cn('pn-avatar shrink-0', mine && 'pn-avatar-alert')} aria-hidden="true">{initials(c.name)}</span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold leading-snug break-words">{c.name}</h2>
-          <p className="text-sm text-white/65">{c.modality === 'online' ? 'Online' : `Presencial${cohort ? `, ${cohort}` : ''}`}</p>
+          <p className="text-sm text-white/65">{c.modality === 'online' ? 'Online' : `${c.app?.program === 'mbbe' ? 'MBBE presencial' : 'Presencial'}${cohort ? `, ${cohort}` : ''}`}</p>
         </div>
         {c.app?.leadId && c.phone ? (
           <WaButton leadId={c.app.leadId} phone={c.phone} name={c.name} className="pn-btn-ghost !h-10 !min-w-10 !px-0 shrink-0"><MessageCircle className="w-4 h-4" aria-hidden="true" /></WaButton>

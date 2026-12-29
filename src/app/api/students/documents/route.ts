@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
   if (!isOwnUploadPath(path, app.id, 'doc')) return NextResponse.json({ error: 'Archivo no válido.' }, { status: 400 });
   const req0 = (await requirementsOf(app)).find((r) => r.id === requirementId);
   if (!req0) return NextResponse.json({ error: 'Ese documento ya no se pide.' }, { status: 400 });
+  if (req0.kind === 'form') return NextResponse.json({ error: 'Este documento se rellena en la web, no hace falta subirlo.' }, { status: 400 });
   const info = await storedFileInfo(path);
   if (!info) return NextResponse.json({ error: 'No encontramos el archivo. Vuelve a subirlo.' }, { status: 400 });
   const bad = validateUpload({ size: info.size, type: info.mime, name: String(body?.fileName || '') });

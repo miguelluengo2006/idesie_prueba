@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { agencyUser } from '@/lib/routeAuth';
-import { isApplicationStatus, isUuid, programOf, reqsFor } from '@/lib/students';
+import { PROGRAMS, isApplicationStatus, isProgramId, isUuid, reqsFor } from '@/lib/students';
 import { loadBundle, loadAllRequirements, mailStudent, signedFileUrl, studentUpdateEmail, syncLeadFromApplication } from '@/lib/studentsServer';
 
 const siteOf = (req: NextRequest) => (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
@@ -42,9 +42,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body?.teamNotes === 'string') patch.team_notes = body.teamNotes.slice(0, 4000);
   if (body?.cohortId !== undefined) patch.cohort_id = isUuid(body.cohortId) ? body.cohortId : null;
-  if (body?.modality === 'online' || body?.modality === 'presencial') {
-    patch.program = programOf(body.modality);
-    if (body.modality === 'online') patch.cohort_id = null;
+  if (isProgramId(body?.program)) {
+    patch.program = PROGRAMS[body.program].program;
+    if (body.program !== 'mbim') patch.cohort_id = null;
   }
   let newStatus: string | null = null;
   if (body?.status !== undefined) {

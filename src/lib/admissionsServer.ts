@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { docsProgress, modalityOf, reqsFor, paymentsSummary, type StudentDocument, type StudentPayment } from '@/lib/students';
+import { docsProgress, modalityOf, programIdOf, reqsFor, paymentsSummary, type StudentDocument, type StudentPayment } from '@/lib/students';
 import { loadAllRequirements } from '@/lib/studentsServer';
 
 /** Solicitudes de plaza con su avance de documentos y pagos (la usan Alumnos y Gisella). */
@@ -30,6 +30,7 @@ export async function listAdmissions(ownerId: string) {
       status: a.status,
       source: a.source,
       modality: modalityOf(a.program),
+      program: programIdOf(a.program),
       cohortId: a.cohort_id,
       leadId: a.lead_id,
       country: a.country,

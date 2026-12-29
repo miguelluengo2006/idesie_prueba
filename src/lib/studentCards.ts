@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@/lib/students';
+import type { ApplicationStatus, ProgramId } from '@/lib/students';
 
 /**
  * Una tarjeta por alumno: junta su solicitud y su plan de cuotas (por email) y dice en qué punto está y qué toca.
@@ -9,6 +9,7 @@ export interface AdmissionRow {
   status: ApplicationStatus;
   source: 'web' | 'invite';
   modality: 'presencial' | 'online';
+  program?: ProgramId;
   cohortId: string | null;
   leadId: string | null;
   updatedAt: string;

@@ -121,7 +121,7 @@ describe('subidas', () => {
 describe('formulario', () => {
   it('normaliza y valida', () => {
     const ok = validateApplicationForm({ name: ' Ana Gómez ', email: 'Ana@Mail.com ', phone: '+57 300 123 4567', cohortId: 'x' });
-    expect(ok).toEqual({ values: { name: 'Ana Gómez', email: 'ana@mail.com', phone: '+57 300 123 4567', country: '', cohortId: null, modality: 'presencial' } });
+    expect(ok).toEqual({ values: { name: 'Ana Gómez', email: 'ana@mail.com', phone: '+57 300 123 4567', country: '', cohortId: null, modality: 'presencial', program: 'mbim' } });
     expect(validateApplicationForm({ name: 'Ana', email: 'no', phone: '123456789' })).toEqual({ error: 'Escribe un email válido.' });
     expect(validateApplicationForm({ name: 'Ana', email: 'a@b.co', phone: '12' })).toHaveProperty('error');
   });

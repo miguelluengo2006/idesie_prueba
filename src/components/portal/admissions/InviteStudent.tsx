@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Modal from '@/components/portal/Modal';
 import { crm } from '@/components/portal/crmApi';
+import { PROGRAMS, modalityOf, type ProgramId } from '@/lib/students';
 import DocPicker, { type DocChoice } from './DocPicker';
 import { inputCls, lblCls, primaryBtn } from './shared';
 
@@ -23,7 +24,7 @@ export default function InviteStudent({
   onClose: () => void;
   onDone: (applicationId: string) => void;
 }) {
-  const [f, setF] = useState({ name: lead?.name || '', email: lead?.email || '', phone: lead?.phone || '', cohortId: lead?.cohortId || cohorts[0]?.id || '', modality: lead?.online ? 'online' : 'presencial' });
+  const [f, setF] = useState({ name: lead?.name || '', email: lead?.email || '', phone: lead?.phone || '', cohortId: lead?.cohortId || cohorts[0]?.id || '', program: (lead?.online ? 'mbim-online' : 'mbim') as ProgramId });
   const [catalog, setCatalog] = useState<DocChoice[] | null>(null);
   const [docs, setDocs] = useState<DocChoice[]>([]);
   const [busy, setBusy] = useState(false);
@@ -32,10 +33,10 @@ export default function InviteStudent({
   useEffect(() => {
     crm<{ requirements: DocChoice[] }>(token, '/api/admissions/settings').then((r) => setCatalog(r.requirements)).catch(() => setError('No se ha podido cargar la lista de documentos. Cierra y vuelve a abrir.'));
   }, [token]);
-  // Al cambiar de modalidad se marcan los suyos; lo escrito a mano se conserva
+  // Al cambiar de máster se marcan los suyos; lo escrito a mano se conserva
   useEffect(() => {
-    if (catalog) setDocs((cur) => [...catalog.filter((d) => !d.modality || d.modality === 'all' || d.modality === f.modality), ...cur.filter((d) => !d.id)]);
-  }, [catalog, f.modality]);
+    if (catalog) setDocs((cur) => [...catalog.filter((d) => !d.modality || d.modality === 'all' || d.modality === modalityOf(PROGRAMS[f.program].program)), ...cur.filter((d) => !d.id)]);
+  }, [catalog, f.program]);
   return (
     <Modal title="Invitar al espacio de alumno" onClose={onClose} wide>
       <form
@@ -70,13 +71,12 @@ export default function InviteStudent({
           </div>
         </div>
         <div>
-          <label className={lblCls} htmlFor="inv-mod">Modalidad</label>
-          <select id="inv-mod" className={inputCls} value={f.modality} onChange={set('modality')}>
-            <option value="presencial">Presencial</option>
-            <option value="online">Online</option>
+          <label className={lblCls} htmlFor="inv-mod">Máster</label>
+          <select id="inv-mod" className={inputCls} value={f.program} onChange={set('program')}>
+            {Object.entries(PROGRAMS).map(([k, x]) => <option key={k} value={k}>{x.short}</option>)}
           </select>
         </div>
-        {f.modality === 'presencial' && cohorts.length > 0 && (
+        {f.program === 'mbim' && cohorts.length > 0 && (
           <div>
             <label className={lblCls} htmlFor="inv-cohort">Convocatoria</label>
             <select id="inv-cohort" className={inputCls} value={f.cohortId} onChange={set('cohortId')}>

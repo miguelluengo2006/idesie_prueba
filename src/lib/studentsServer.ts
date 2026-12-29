@@ -17,7 +17,7 @@ import {
   STUDENT_LOGIN_TTL_MS,
   STUDENT_SESSION_COOKIE,
   STUDENT_SESSION_TTL_MS,
-  programOf,
+  PROGRAMS,
   reqsFor,
   formatEurCents,
   isStudentToken,
@@ -25,7 +25,7 @@ import {
   paymentsSummary,
   type ApplicationStatus,
   type DocRequirement,
-  type Modality,
+  type ProgramId,
   type StudentDocument,
   type StudentPayment,
 } from '@/lib/students';
@@ -207,23 +207,23 @@ export async function findLeadFor(ownerId: string, email: string, phone: string)
 export async function createApplication(
   ownerId: string,
   student: Student,
-  v: { cohortId: string | null; country?: string; source: 'web' | 'invite'; leadId?: string | null; modality: Modality }
+  v: { cohortId: string | null; country?: string; source: 'web' | 'invite'; leadId?: string | null; program: ProgramId }
 ): Promise<{ app: ApplicationRow; created: boolean }> {
-  let q = supabaseAdmin.from('student_applications').select(APP_FIELDS).eq('student_id', student.id).eq('program', programOf(v.modality)).not('status', 'in', '(rejected,withdrawn)');
+  let q = supabaseAdmin.from('student_applications').select(APP_FIELDS).eq('student_id', student.id).eq('program', PROGRAMS[v.program].program).not('status', 'in', '(rejected,withdrawn)');
   q = v.cohortId ? q.eq('cohort_id', v.cohortId) : q.is('cohort_id', null);
   const { data: open } = await q.order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (open) return { app: open as ApplicationRow, created: false };
   const leadId = v.leadId ?? (await findLeadFor(ownerId, student.email, student.phone))?.id ?? null;
   const { data, error } = await supabaseAdmin
     .from('student_applications')
-    .insert({ owner_id: ownerId, student_id: student.id, cohort_id: v.cohortId, country: v.country || '', source: v.source, lead_id: leadId, program: programOf(v.modality) })
+    .insert({ owner_id: ownerId, student_id: student.id, cohort_id: v.cohortId, country: v.country || '', source: v.source, lead_id: leadId, program: PROGRAMS[v.program].program })
     .select(APP_FIELDS)
     .single();
   if (error) throw new Error(error.message);
   return { app: data as ApplicationRow, created: true };
 }
 
-const REQ_FIELDS = 'id, label, help, required, position, active, modality, application_id';
+const REQ_FIELDS = 'id, label, help, required, position, active, modality, application_id, kind';
 
 /** La lista general (la que se edita en «Documentos y transferencia»). */
 export async function loadRequirements(ownerId: string, activeOnly = true): Promise<DocRequirement[]> {

@@ -7,7 +7,7 @@ import { crm } from '@/components/portal/crmApi';
 import { Skeleton } from '@/components/portal/ui';
 import { areaCls, inputCls, lblCls, primaryBtn } from './shared';
 
-type Req = { id?: string; label: string; help: string; required: boolean; modality: 'all' | 'presencial' | 'online' };
+type Req = { id?: string; label: string; help: string; required: boolean; modality: 'all' | 'presencial' | 'online'; kind?: 'file' | 'form' };
 
 /** Lista de documentos que se piden (en orden) y los datos para pagar por transferencia. */
 export default function AdmissionSettings({ token, onClose }: { token?: string; onClose: () => void }) {
@@ -20,7 +20,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
   useEffect(() => {
     crm<{ requirements: Req[]; transferDetails: string }>(token, '/api/admissions/settings')
       .then((d) => {
-        setReqs(d.requirements.map((r) => ({ id: r.id, label: r.label, help: r.help || '', required: r.required, modality: r.modality || 'all' })));
+        setReqs(d.requirements.map((r) => ({ id: r.id, label: r.label, help: r.help || '', required: r.required, modality: r.modality || 'all', kind: r.kind })));
         setTransfer(d.transferDetails || '');
       })
       .catch((e) => setError(e.message));
@@ -50,7 +50,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
             setSaved(false);
             try {
               const r = await crm<{ requirements: Req[] }>(token, '/api/admissions/settings', { method: 'POST', body: { requirements: reqs, transferDetails: transfer } });
-              setReqs(r.requirements.map((x) => ({ id: x.id, label: x.label, help: x.help || '', required: x.required, modality: x.modality || 'all' })));
+              setReqs(r.requirements.map((x) => ({ id: x.id, label: x.label, help: x.help || '', required: x.required, modality: x.modality || 'all', kind: x.kind })));
               setSaved(true);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'No se pudo guardar');
@@ -73,6 +73,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
                     <div className="flex-1 grid gap-2">
                       <input aria-label={`Nombre del documento ${i + 1}`} className={inputCls} value={r.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="DNI o pasaporte" required minLength={2} maxLength={120} />
                       <input aria-label={`Ayuda del documento ${i + 1}`} className={inputCls} value={r.help} onChange={(e) => update(i, { help: e.target.value })} placeholder="Ayuda para el alumno (opcional): por las dos caras, en vigor…" maxLength={600} />
+                      {r.kind === 'form' && <p className="text-xs text-white/65">No se sube: el alumno la rellena y la firma en su espacio, y se guarda en PDF.</p>}
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                       <select aria-label={`A quién se pide el documento ${i + 1}`} className={`${inputCls} !w-auto`} value={r.modality} onChange={(e) => update(i, { modality: e.target.value as Req['modality'] })}>
                         <option value="all">A todos</option>

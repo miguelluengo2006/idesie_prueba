@@ -17,7 +17,7 @@ import {
   type ApplicationStatus,
   type DocRequirement,
   type StudentDocument,
-  type StudentPayment, modalityOf } from '@/lib/students';
+  type StudentPayment, PROGRAMS, modalityOf, programIdOf } from '@/lib/students';
 import { cn } from '@/lib/utils';
 import DocPicker, { type DocChoice } from './DocPicker';
 import { areaCls, inputCls, lblCls, primaryBtn } from './shared';
@@ -111,13 +111,12 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
             </div>
             <div className="grid sm:grid-cols-2 gap-4 max-w-xl">
               <div>
-                <label className={lblCls} htmlFor="adm-mod">Modalidad</label>
-                <select id="adm-mod" className={inputCls} value={modalityOf(d.app.program)} onChange={(e) => act('modality', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { modality: e.target.value } }))}>
-                  <option value="presencial">Presencial</option>
-                  <option value="online">Online</option>
+                <label className={lblCls} htmlFor="adm-mod">Máster</label>
+                <select id="adm-mod" className={inputCls} value={programIdOf(d.app.program)} onChange={(e) => act('program', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { program: e.target.value } }))}>
+                  {Object.entries(PROGRAMS).map(([k, x]) => <option key={k} value={k}>{x.short}</option>)}
                 </select>
               </div>
-            {modalityOf(d.app.program) === 'presencial' && <div>
+            {programIdOf(d.app.program) === 'mbim' && <div>
               <label className={lblCls} htmlFor="adm-cohort">Convocatoria</label>
               <select id="adm-cohort" className={inputCls} value={d.app.cohort_id || ''} onChange={(e) => act('cohort', () => crm(token, `/api/admissions/${id}`, { method: 'PATCH', body: { cohortId: e.target.value || null } }))}>
                 <option value="">Sin convocatoria</option>
@@ -166,7 +165,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
                           {d.docUrls[doc.id] ? <a href={d.docUrls[doc.id]!} target="_blank" rel="noreferrer" className="text-[var(--signal)] hover:underline">{doc.file_name}</a> : doc.file_name}
                         </p>
                       ) : (
-                        <p className="text-xs text-white/40 mt-0.5">{r?.required ? 'Falta' : 'No subido'}</p>
+                        <p className="text-xs text-white/40 mt-0.5">{r?.kind === 'form' ? 'La rellena y la firma en su espacio' : r?.required ? 'Falta' : 'No subido'}</p>
                       )}
                       {doc?.status === 'rejected' && doc.review_note && <p className="text-xs text-[#dc4b34] mt-1">Nota al alumno: {doc.review_note}</p>}
                     </div>
