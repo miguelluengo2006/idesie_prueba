@@ -3,9 +3,11 @@ import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { listAdmissions } from '@/lib/admissionsServer';
 import { PIPELINE, type LeadStatus } from '@/lib/admissions';
-import { callDayKey, formatCallDate, formatCallTime, todayInBookingTz } from '@/lib/booking';
+import { BOOKING_TZ, callDayKey, countryShortName, formatCallDate, formatCallTime, formatTimeIn, todayInBookingTz } from '@/lib/booking';
+import { currentFreeSlots } from '@/lib/bookingServer';
 import { callsToLog } from '@/lib/callLog';
-import { PROPOSED_ACTIONS, actionLabel, gisellaPrompt, type ChatTurn, type GisellaCard, type ProposedAction } from '@/lib/gisella';
+import { LEAD_CHANGES, changeLabel, gisellaPrompt, type ChatTurn, type GisellaCard, type LeadChange } from '@/lib/gisella';
+import { changeLead } from '@/lib/gisellaActions';
 import { listPlans } from '@/lib/installmentsServer';
 import { phoneCountry } from '@/lib/leadActions';
 import { loadLeadsWithChat } from '@/lib/leadsServer';
@@ -15,8 +17,15 @@ import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize } from 
 import { approvedLessons } from '@/lib/setter/lessons';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCards';
+import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
+import { PROGRAMS, cleanDocChoices, reqsFor, validateApplicationForm } from '@/lib/students';
+import { loadAllRequirements, setDocsForApplication } from '@/lib/studentsServer';
+import { KIND_LABEL, type LeadKind } from '@/lib/outbox';
+import { leadMessages, listOutbox } from '@/lib/outboxServer';
+import { loadTemplates } from '@/lib/waTemplatesServer';
 import { dueToday, handoffs } from '@/lib/todayWork';
 
+const SEND: Record<string, LeadKind> = { recordatorio: 'reminder', seguimiento: 'followup', primer_mensaje: 'first', no_contesto: 'missed', libre: 'free' };
 const MODEL = () => process.env.GISELLA_MODEL?.trim() || 'claude-opus-5-6';
 const STAGE: Record<string, string> = { ...Object.fromEntries(PIPELINE.map((p) => [p.status, p.label])), lost: 'Descartado' };
 const when = (iso: string | null | undefined) => (iso ? `${formatCallDate(iso)}, ${formatCallTime(iso)}` : null);
@@ -31,8 +40,11 @@ const brief = (l: any) => ({
 
 export class GisellaError extends Error {}
 
-/** Una respuesta de Gisella: texto y tarjetas para confirmar. Las herramientas solo leen, y solo datos de esta cuenta. */
-export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { site: string; focusId?: string | null; now?: number }): Promise<{ text: string; cards: GisellaCard[] }> {
+/**
+ * Una respuesta de Gisella: texto y tarjetas. Solo con datos de esta cuenta. Lo que se puede deshacer lo guarda al momento;
+ * lo que sale hacia fuera (mensajes, reservas, invitaciones) lo confirma una persona en su tarjeta.
+ */
+export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { site: string; focusId?: string | null; now?: number; canWrite?: boolean }): Promise<{ text: string; cards: GisellaCard[] }> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new GisellaError('Falta la clave de la IA en Vercel (ANTHROPIC_API_KEY).');
   await loadGisella(ownerId);
   const now = opts.now ?? Date.now();
@@ -49,16 +61,18 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
   const tools = [
     betaTool({
       name: 'resumen_del_dia',
-      description: 'Qué hay que hacer hoy: quién espera respuesta por WhatsApp, llamadas de hoy, llamadas pasadas sin apuntar cómo fueron y leads por contactar, ordenados por urgencia. Úsala para «¿por dónde empiezo?» o «resúmeme el día».',
+      description: 'Qué hay que hacer hoy: quién espera respuesta por WhatsApp, llamadas de hoy, llamadas pasadas sin apuntar cómo fueron, mensajes preparados por enviar y leads por contactar, ordenados por urgencia. Úsala para «¿por dónde empiezo?» o «resúmeme el día».',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false } as const,
       run: async () => {
         const all = await leads();
         const today = todayInBookingTz(new Date(now));
         const due = dueToday(all, new Date(now));
+        const box = await listOutbox(ownerId, opts.site, now).then((o) => o.items, () => []);
         return out({
           esperan_respuesta: handoffs(all, new Date(now)).slice(0, 15).map(brief),
           llamadas_de_hoy: all.filter((l) => l.call_at && l.status !== 'lost' && callDayKey(l.call_at) === today).map(brief),
           llamadas_sin_apuntar: callsToLog(all, now).slice(0, 15).map(brief),
+          mensajes_por_enviar: { total: box.length, primeros: box.slice(0, 15).map((i) => ({ id_lead: i.leadId, nombre: i.name, tipo: KIND_LABEL[i.kind], motivo: i.why })) },
           por_contactar: { total: due.length, primeros: due.slice(0, 15).map(brief) },
         });
       },
@@ -93,36 +107,133 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       description: 'Alumnos en admisión o ya admitidos: en qué paso están (documentos, admisión, pago, campus), qué falta y de quién es el turno.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false } as const,
       run: async () => {
-        const [a, p] = await Promise.all([listAdmissions(ownerId), listPlans(ownerId, opts.site)]);
+        const [a, p, reqs, { data: chosen }] = await Promise.all([listAdmissions(ownerId), listPlans(ownerId, opts.site), loadAllRequirements(ownerId), supabaseAdmin.from('student_applications').select('id, program, doc_ids, required_ids').eq('owner_id', ownerId).limit(500)]);
+        const docsOf = (id?: string) => { const x = (chosen || []).find((y: any) => y.id === id); return x ? reqsFor(reqs, x as any).map((d) => `${d.label} (${d.required ? 'obligatorio' : 'opcional'})`) : []; };
         const list = studentCards(a.applications as AdmissionRow[], p.plans as unknown as PlanLite[]);
-        return out({ total: list.length, alumnos: list.slice(0, 40).map((c) => ({ nombre: c.name, modalidad: c.modality, pasos: c.steps.map((s) => `${s.label}: ${s.state === 'done' ? 'hecho' : s.state === 'now' ? 'en curso' : 'pendiente'}`), ahora: c.next, turno: c.turn === 'team' ? 'del equipo' : c.turn === 'student' ? 'del alumno' : 'nadie' })) });
+        return out({ total: list.length, alumnos: list.slice(0, 40).map((c) => ({ solicitud: c.app?.id ?? null, nombre: c.name, documentos: docsOf(c.app?.id), modalidad: c.modality, pasos: c.steps.map((s) => `${s.label}: ${s.state === 'done' ? 'hecho' : s.state === 'now' ? 'en curso' : 'pendiente'}`), ahora: c.next, turno: c.turn === 'team' ? 'del equipo' : c.turn === 'student' ? 'del alumno' : 'nadie' })) });
+      },
+    }),
+    ...(opts.canWrite === false ? [] : [
+    betaTool({
+      name: 'cambiar_leads',
+      description: 'Cambia la ficha de uno o varios leads y lo guarda al momento. accion apunta lo que ha pasado y deja puestos la etapa y el próximo contacto: interested (interesado, pasa a admisión), no_answer (no contesta), whatsapp, call o email (ya se le ha contactado), snooze (volver a contactar en «dias»), not_fit (descartar, con el motivo en «nota»). etapa mueve directamente. nota se añade a sus notas. quien dice quién contesta su WhatsApp.',
+      inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 30 }, accion: { type: 'string', enum: [...LEAD_CHANGES] }, etapa: { type: 'string', enum: [...PIPELINE.map((p) => p.status), 'lost'] }, dias: { type: 'integer', description: 'Solo con snooze: de 1 a 60' }, nota: { type: 'string' }, quien: { type: 'string', enum: ['gisella', 'equipo', 'nadie'] } }, required: ['ids'], additionalProperties: false } as const,
+      run: async (input) => {
+        const c: LeadChange = {};
+        if (input.accion && (LEAD_CHANGES as readonly string[]).includes(input.accion)) c.accion = input.accion as LeadChange['accion'];
+        if (input.etapa && input.etapa in STAGE) c.etapa = input.etapa as LeadStatus;
+        if (input.quien && ['gisella', 'equipo', 'nadie'].includes(input.quien)) c.quien = input.quien as LeadChange['quien'];
+        if (c.accion === 'snooze') c.dias = Math.min(60, Math.max(1, Math.round(Number(input.dias) || 3)));
+        const nota = String(input.nota || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+        if (nota) c.nota = nota;
+        const names: string[] = [];
+        const undo: unknown[] = [];
+        const failed: string[] = [];
+        for (const id of [...new Set(input.ids as readonly string[])].slice(0, 30)) {
+          try {
+            const r = await changeLead(ownerId, (await find(id)).id, c, new Date(opts.now ?? Date.now()));
+            names.push(r.name);
+            undo.push(r.undo);
+          } catch (e) { failed.push(e instanceof Error ? e.message : 'No se pudo guardar'); }
+        }
+        cache = null; // lo que se lea después ya lleva el cambio
+        if (names.length) cards.push({ kind: 'done', title: changeLabel(c, (x) => STAGE[x] || x), lines: names, undo });
+        if (!names.length) throw new Error(failed[0] || 'No se ha cambiado nada.');
+        return `Guardado en ${names.length}: ${names.join(', ')}.${failed.length ? ` Sin cambiar ${failed.length}: ${failed.join(' ')}` : ''}`;
       },
     }),
     betaTool({
-      name: 'preparar_mensaje',
-      description: 'Deja escrito un WhatsApp para una persona. El equipo lo ve en una tarjeta, lo puede cambiar y lo envía. No se envía solo.',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' }, texto: { type: 'string', description: 'El mensaje completo, listo para enviar' } }, required: ['id', 'texto'], additionalProperties: false } as const,
+      name: 'preparar_envio',
+      description: 'Deja un mensaje listo para una persona, con el botón de enviar. tipo: recordatorio (de su llamada), seguimiento, primer_mensaje, no_contesto (a la llamada) o libre. texto sustituye al de serie; es obligatorio en «libre». Sale por WhatsApp si la conversación está abierta y, si no, por plantilla de Meta, email o el WhatsApp de quien lo envía. Para varias personas, úsala una vez por cada una (hasta 10).',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: Object.keys(SEND) }, texto: { type: 'string' } }, required: ['id', 'tipo'], additionalProperties: false } as const,
       run: async (input) => {
         const l = await find(input.id);
-        const text = String(input.texto || '').trim().slice(0, 1500);
-        if (!text) throw new Error('Falta el texto del mensaje.');
-        cards.push({ kind: 'message', leadId: l.id, name: l.name, phone: l.phone, text });
-        return l.phone ? 'Tarjeta preparada. El equipo la verá debajo de tu respuesta.' : 'Tarjeta preparada, pero esta persona no tiene teléfono: díselo al equipo.';
+        if (cards.filter((c) => c.kind === 'send').length >= 10) throw new Error('Ya hay 10 mensajes preparados. Que el equipo envíe estos y siga después; el resto está en «Mensajes por enviar».');
+        const kind = SEND[input.tipo as keyof typeof SEND] ?? 'free';
+        const texto = String(input.texto || '').trim().slice(0, 1500);
+        if (kind === 'free' && !texto) throw new Error('Falta el texto del mensaje.');
+        const [items, meta] = await Promise.all([leadMessages(ownerId, l.id, now), loadTemplates()]);
+        const item = items?.find((i) => i.kind === kind);
+        if (!item) throw new Error(kind === 'reminder' ? 'No tiene ninguna llamada próxima que recordar.' : 'No se puede preparar ese mensaje.');
+        if (!item.channels.length) throw new Error(`${l.name} no tiene un teléfono con prefijo ni un email válido.`);
+        cards.push({ kind: 'send', item: texto ? { ...item, text: texto } : item, templates: item.template ? meta.templates : [] });
+        return `Listo para enviar a ${l.name} por: ${item.channels.map((c) => c.label).join(', ')}. Falta que el equipo pulse «Enviar».${item.warn ? ` Aviso: ${item.warn}` : ''}`;
       },
     }),
     betaTool({
-      name: 'proponer_cambio',
-      description: 'Propone un cambio en la ficha de un lead para que el equipo lo confirme: interested (pasa a admisión), no_answer (no contesta), whatsapp (ya se le ha escrito), snooze (volver a contactar en N días), not_fit (descartar). Úsala solo cuando el equipo pida o cuente algo que lo justifique.',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' }, accion: { type: 'string', enum: [...PROPOSED_ACTIONS] }, dias: { type: 'integer', description: 'Solo para snooze: de 1 a 60' }, detalle: { type: 'string', description: 'Motivo o nota breve, si lo hay' } }, required: ['id', 'accion'], additionalProperties: false } as const,
+      name: 'ver_huecos',
+      description: 'Horas libres para la llamada de 30 minutos con admisiones, en la hora de la persona y en la de Madrid. Úsala antes de reservar_llamada.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, dia: { type: 'string', description: 'Un día concreto, AAAA-MM-DD' } }, required: ['id'], additionalProperties: false } as const,
       run: async (input) => {
         const l = await find(input.id);
-        const action = input.accion as ProposedAction;
-        if (!PROPOSED_ACTIONS.includes(action)) throw new Error('Ese cambio no existe.');
-        const days = action === 'snooze' ? Math.min(60, Math.max(1, Math.round(Number(input.dias) || 3))) : undefined;
-        cards.push({ kind: 'action', leadId: l.id, name: l.name, action, label: actionLabel(action, days), days, detail: input.detalle ? String(input.detalle).slice(0, 300) : undefined });
-        return 'Propuesta mostrada, pendiente de que el equipo la confirme.';
+        const { tz, country } = leadTimeZone(l);
+        return slotMenu(await currentFreeSlots(ownerId, l.id), tz, { day: /^\d{4}-\d{2}-\d{2}$/.test(String(input.dia || '')) ? input.dia : undefined, placeName: countryShortName(country) });
       },
     }),
+    betaTool({
+      name: 'reservar_llamada',
+      description: 'Prepara la reserva de la llamada de una persona (o el cambio, si ya tenía una) en un hueco de ver_huecos. Al confirmarla el equipo, le llega el email con la invitación.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, inicio: { type: 'string', description: 'El valor «inicio» exacto que dio ver_huecos' } }, required: ['id', 'inicio'], additionalProperties: false } as const,
+      run: async (input) => {
+        const l = await find(input.id);
+        const at = new Date(String(input.inicio));
+        if (Number.isNaN(at.getTime()) || !(await currentFreeSlots(ownerId, l.id)).includes(at.toISOString())) throw new Error('Esa hora no está libre. Mira ver_huecos y usa el «inicio» tal cual.');
+        if (l.status === 'lost') throw new Error('Está descartado: cámbialo antes de etapa con cambiar_leads.');
+        const { tz, country } = leadTimeZone(l);
+        cards.push({ kind: 'confirm', title: `${l.call_at && Date.parse(l.call_at) > now ? 'Cambiar' : 'Reservar'} llamada con ${l.name}`, lines: [`${when(at.toISOString())}, hora de Madrid`, ...(tz !== BOOKING_TZ ? [`${formatTimeIn(at, tz)} en ${countryShortName(country) || tz}`] : []), l.email ? 'Le llega la confirmación por email' : 'No tenemos su email: tendrás que avisarle tú'], cta: 'Reservar', done: 'Reservada', call: { path: '/api/gisella/do', body: { kind: 'book', leadId: l.id, inicio: at.toISOString() } } });
+        return 'Tarjeta lista. Falta que el equipo pulse «Reservar».';
+      },
+    }),
+    betaTool({
+      name: 'cancelar_llamada',
+      description: 'Prepara la cancelación de la llamada de una persona, sin descartarla. Al confirmarla el equipo, se le avisa por email.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } as const,
+      run: async (input) => {
+        const l = await find(input.id);
+        if (!l.call_at || Date.parse(l.call_at) < now) throw new Error('No tiene ninguna llamada próxima.');
+        cards.push({ kind: 'confirm', title: `Cancelar la llamada con ${l.name}`, lines: [`${when(l.call_at)}, hora de Madrid`, l.email ? 'Se le avisa por email' : 'No tenemos su email: tendrás que avisarle tú'], cta: 'Cancelar la llamada', done: 'Cancelada', call: { path: '/api/gisella/do', body: { kind: 'cancel', leadId: l.id } } });
+        return 'Tarjeta lista. Falta que el equipo la confirme.';
+      },
+    }),
+    betaTool({
+      name: 'invitar_alumno',
+      description: 'Prepara la invitación de un lead al espacio de alumno, donde rellena su solicitud de inscripción y sube documentos. Al confirmarla el equipo, le llega el acceso por email.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, master: { type: 'string', enum: Object.keys(PROGRAMS), description: 'mbim: Máster BIM presencial; mbbe: BIM & Building Engineering presencial; mbim-online: Máster BIM online' } }, required: ['id', 'master'], additionalProperties: false } as const,
+      run: async (input) => {
+        const l = await find(input.id);
+        const body = { leadId: l.id, name: l.name, email: l.email || '', phone: l.phone || '', program: input.master, cohortId: l.cohort_id ?? null };
+        const v = validateApplicationForm(body);
+        if ('error' in v) throw new Error(`Falta un dato de ${l.name} para invitarle: ${v.error}`);
+        cards.push({ kind: 'confirm', title: `Invitar a ${l.name} al espacio de alumno`, lines: [PROGRAMS[v.values.program].short, `Le llega el acceso a ${l.email}`], cta: 'Enviar invitación', done: 'Invitado', call: { path: '/api/admissions/invite', body } });
+        return 'Tarjeta lista. Falta que el equipo pulse «Enviar invitación».';
+      },
+    }),
+    betaTool({
+      name: 'crear_lead',
+      description: 'Prepara el alta de una persona nueva en el CRM. Hace falta su nombre y un teléfono o un email. Comprueba antes con buscar_personas que no esté ya.',
+      inputSchema: { type: 'object', properties: { nombre: { type: 'string' }, telefono: { type: 'string', description: 'Con prefijo, por ejemplo +34600000000' }, email: { type: 'string' }, nota: { type: 'string', description: 'Qué le interesa o de dónde viene' } }, required: ['nombre'], additionalProperties: false } as const,
+      run: async (input) => {
+        const [name, phone, email, message] = [input.nombre, input.telefono, input.email, input.nota].map((x) => String(x || '').trim());
+        if (!name || (!phone && !email)) throw new Error('Hace falta el nombre y un teléfono o un email.');
+        cards.push({ kind: 'confirm', title: `Añadir a ${name}`, lines: [phone, email, message].filter(Boolean), cta: 'Añadir', done: 'Añadido a Leads', call: { path: '/api/leads', body: { name, phone, email, message } } });
+        return 'Tarjeta lista. Falta que el equipo pulse «Añadir».';
+      },
+    }),
+    betaTool({
+      name: 'elegir_documentos',
+      description: 'Decide qué documentos se piden a un alumno y cuáles son obligatorios. Se guarda al momento y sustituye a su lista: incluye todos los que deba tener. Su «solicitud» sale en ver_alumnos, con los documentos que tiene ahora.',
+      inputSchema: { type: 'object', properties: { solicitud: { type: 'string' }, documentos: { type: 'array', maxItems: 20, items: { type: 'object', properties: { nombre: { type: 'string' }, obligatorio: { type: 'boolean' } }, required: ['nombre', 'obligatorio'], additionalProperties: false } } }, required: ['solicitud', 'documentos'], additionalProperties: false } as const,
+      run: async (input) => {
+        const app = (await listAdmissions(ownerId)).applications.find((a) => a.id === input.solicitud);
+        if (!app) throw new Error('No hay ningún alumno con esa solicitud. Mira ver_alumnos.');
+        const all = (await loadAllRequirements(ownerId)).filter((r) => (r.active && !r.application_id) || r.application_id === app.id);
+        const docs = cleanDocChoices((input.documentos as readonly { nombre: string; obligatorio: boolean }[]).map((d) => { const r = all.find((x) => norm(x.label) === norm(d.nombre)); return { id: r?.id, label: r?.label ?? d.nombre, required: d.obligatorio }; }));
+        if (!docs || !(await setDocsForApplication(ownerId, app.id, docs))) throw new Error('No se han podido guardar los documentos.');
+        cards.push({ kind: 'done', title: `Documentos de ${app.name}`, lines: docs.length ? docs.map((d) => `${d.label}: ${d.required ? 'obligatorio' : 'opcional'}`) : ['No se le pide ninguno'] });
+        return 'Guardado. Ya lo ve en su espacio.';
+      },
+    }),
+    ]),
   ];
 
   const [price, focus] = await Promise.all([currentOnlinePrice(supabaseAdmin), opts.focusId ? leads().then((all) => all.find((l) => l.id === opts.focusId) ?? null) : null]);
@@ -137,23 +248,25 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
     const final = await client.beta.messages.toolRunner({
       model: MODEL(),
       max_tokens: 8000,
-      max_iterations: 7,
-      output_config: { effort: 'low' },
+      max_iterations: 12,
+      output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: [{ type: 'text', text: gisellaPrompt(setterKnowledge(), price), cache_control: { type: 'ephemeral' } }],
       tools,
       messages,
-    });
+    }, { signal: AbortSignal.timeout(54_000) });
     if (final.stop_reason === 'refusal') throw new GisellaError('No puedo ayudarte con eso. Prueba a pedirlo de otra forma.');
     const text = final.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
     if (!text && !cards.length) throw new GisellaError('No me ha dado tiempo a terminarlo. Pídemelo por partes.');
     return { text, cards };
   } catch (e) {
+    // Lo que ya está hecho o preparado se enseña aunque se corte a medias: que nadie lo repita sin saberlo
+    if (cards.length) return { text: 'No me ha dado tiempo a terminar. Esto es lo que ha quedado; pídeme lo que falte.', cards };
     if (e instanceof GisellaError) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new GisellaError('La clave de la IA no es válida. Hay que revisarla en Vercel (ANTHROPIC_API_KEY).');
     if (e instanceof Anthropic.RateLimitError) throw new GisellaError('Hay muchas consultas a la vez. Espera un minuto.');
-    if (e instanceof Anthropic.APIConnectionError) throw new GisellaError('He tardado demasiado. Prueba otra vez.');
+    if (e instanceof Anthropic.APIConnectionError || e instanceof Anthropic.APIUserAbortError) throw new GisellaError('He tardado demasiado. Prueba otra vez.');
     if (e instanceof Anthropic.APIError) console.error('Gisella:', e.status, e.message);
     throw e;
   }

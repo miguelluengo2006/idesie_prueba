@@ -161,7 +161,7 @@ describe('enviar', () => {
     h.leads = [lead({ call_at: t(60) })];
     expect((await leadMessages('o', ID, now))!.map((i) => i.kind)[0]).toBe('reminder');
     h.leads = [lead({ last_contact_at: null })];
-    expect((await leadMessages('o', ID, now))!.map((i) => i.kind)).toEqual(['first', 'followup', 'missed']);
+    expect((await leadMessages('o', ID, now))!.map((i) => i.kind)).toEqual(['first', 'followup', 'missed', 'free']);
   });
   it('toHtml no deja pasar etiquetas', () => expect(toHtml('<script>')).toBe('<p>&lt;script&gt;</p>'));
 });

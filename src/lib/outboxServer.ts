@@ -106,6 +106,9 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
     why = 'Dejó sus datos en la web';
     params = [name || 'qué tal', interest];
     template = templateName(cfg.templateFirst, process.env.WHATSAPP_TEMPLATE_FIRST);
+  } else if (kind === 'free') {
+    subject = 'Admisiones de IDESIE';
+    why = 'Mensaje tuyo';
   } else {
     subject = 'Te hemos llamado · IDESIE';
     text = `${hi}, te hemos llamado de admisiones de IDESIE y no hemos podido hablar contigo. ¿Cuándo te viene bien? También puedes elegir tú otra hora aquí: ${link}`;

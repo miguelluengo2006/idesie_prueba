@@ -1,5 +1,5 @@
 /** «Por enviar»: mensajes que prepara el CRM y que solo salen cuando alguien del equipo pulsa «Enviar». */
-export type LeadKind = 'reminder' | 'followup' | 'first' | 'missed';
+export type LeadKind = 'reminder' | 'followup' | 'first' | 'missed' | 'free';
 export type OutboxKind = LeadKind | 'docs' | 'quota';
 export type ChannelId = 'wa' | 'email' | 'phone' | 'template';
 
@@ -36,7 +36,8 @@ export const KIND_LABEL: Record<OutboxKind, string> = {
   followup: 'Seguimiento',
   first: 'Primer mensaje',
   missed: 'No contestó a la llamada',
+  free: 'Mensaje libre',
   docs: 'Documentos que faltan',
   quota: 'Aviso de cuota',
 };
-export const LEAD_KINDS: LeadKind[] = ['reminder', 'followup', 'first', 'missed'];
+export const LEAD_KINDS: LeadKind[] = ['reminder', 'followup', 'first', 'missed', 'free'];

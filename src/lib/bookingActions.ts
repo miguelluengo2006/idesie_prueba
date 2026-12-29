@@ -30,8 +30,8 @@ export type BookingLead = {
 
 export const BOOKING_LEAD_FIELDS = 'id, owner_id, name, email, phone, company, message, status, notes, call_at, answers, source, kind';
 
-/** Quién hace el cambio: la persona desde la web o Gisella por WhatsApp. Sale en la nota y en el aviso. */
-export type BookingActor = 'web' | 'tomas';
+/** Quién hace el cambio: la persona desde la web, Gisella por WhatsApp o el equipo desde el CRM. Sale en la nota y en el aviso. */
+export type BookingActor = 'web' | 'tomas' | 'team';
 
 const plain = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
 export const stampNow = () => new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' });
@@ -64,9 +64,9 @@ export async function saveBooking(
   const { tz, country, actor } = opts;
   const prevAt = l.call_at;
   const mode: 'booked' | 'moved' = prevAt ? 'moved' : 'booked';
-  const where = actor === 'tomas' ? 'con Gisella por WhatsApp' : 'desde la web';
+  const where = actor === 'tomas' ? 'con Gisella por WhatsApp' : actor === 'team' ? 'el equipo desde el CRM' : 'desde la web';
   const local = tz !== BOOKING_TZ ? `, ${formatTimeIn(at, tz)} en ${countryShortName(country) || tz}` : '';
-  const note = prevAt
+  const note = actor === 'team' ? `[${stampNow()}] El equipo ha ${prevAt ? `cambiado la llamada de ${madridLabel(prevAt)} a` : 'reservado la llamada:'} ${madridLabel(at)} (hora de Madrid)${local}.` : prevAt
     ? `[${stampNow()}] Ha cambiado su llamada ${where} de ${madridLabel(prevAt)} a ${madridLabel(at)} (hora de Madrid)${local}.`
     : `[${stampNow()}] Ha reservado su llamada ${where}: ${madridLabel(at)} (hora de Madrid)${local}.`;
 
@@ -129,7 +129,7 @@ export async function notifyBooking(
   const interest = interestOf(l);
   const meetUrl = mode !== 'cancelled' && isMeetInfo(l.answers?.meet) ? l.answers.meet.url : null;
 
-  const by = actor === 'tomas' ? ' por Gisella' : '';
+  const by = actor === 'tomas' ? ' por Gisella' : actor === 'team' ? ' desde el CRM' : '';
   const head = mode === 'cancelled' ? '❌ <b>Llamada cancelada</b>' : mode === 'moved' ? `🔁 <b>Llamada cambiada${by}</b>` : `📅 <b>Llamada reservada${by}</b>`;
   const localTime = at && tz !== BOOKING_TZ ? ` (en ${plain(countryName || tz)}: ${formatTimeIn(at, tz)})` : '';
   await sendTelegram(
