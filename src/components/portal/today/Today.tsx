@@ -89,7 +89,7 @@ export default function Today() {
   if (kind && (kind !== 'alumnos' || students.ready) && (kind !== 'enviar' || outbox.ready)) {
     return (
       <Page title={FOCUS_TITLE[kind]} width="max-w-5xl">
-        <Focus key={kind} kind={kind} items={s.items[kind]} leads={leads} token={token} refetch={kind === 'enviar' ? async () => { await Promise.all([refetch(), outbox.reload()]); } : refetch} onOpen={setSelectedId} onExit={() => router.push('/portal')} />
+        <Focus key={kind} kind={kind} items={s.items[kind]} templates={outbox.templates} leads={leads} token={token} refetch={kind === 'enviar' ? async () => { await Promise.all([refetch(), outbox.reload()]); } : refetch} onOpen={setSelectedId} onExit={() => router.push('/portal')} />
         {modal}
       </Page>
     );

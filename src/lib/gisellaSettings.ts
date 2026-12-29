@@ -44,6 +44,9 @@ export interface GisellaSettings {
   templateFollowup: string;
   templateReminder: string;
   templateReminderMeet: string;
+  templateMissed: string;
+  /** Cuenta de WhatsApp Business en Meta, para leer sus plantillas. Vacío: se averigua sola. */
+  wabaId: string;
 }
 
 export const DEFAULT_SETTINGS: GisellaSettings = {
@@ -52,7 +55,7 @@ export const DEFAULT_SETTINGS: GisellaSettings = {
   remindDayBefore: false, remindHoursBefore: true, remindBy: 'auto',
   docs: false, docsEveryDays: 3, docsMax: 3,
   quietFrom: 21, quietTo: 9, weekends: true, givePrice: true, notes: '', avoid: '',
-  templateFirst: '', templateFollowup: '', templateReminder: '', templateReminderMeet: '',
+  templateFirst: '', templateFollowup: '', templateReminder: '', templateReminderMeet: '', templateMissed: '', wabaId: '',
 };
 
 export const FOLLOWUP_STEPS = [1, 3, 7];
@@ -78,6 +81,7 @@ export function cleanSettings(input: unknown, base: GisellaSettings = DEFAULT_SE
     } else if (typeof v === 'string') {
       // Los nombres de plantilla de Meta solo llevan minúsculas, números y guion bajo
       if (k.startsWith('template')) out[k] = /^[a-z0-9_]{0,120}$/.test(v.trim()) ? v.trim() : base[k as 'templateFirst'];
+      else if (k === 'wabaId') out[k] = /^\d{0,30}$/.test(v.trim()) ? v.trim() : base.wabaId;
       else out[k] = v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, NOTES_MAX);
     }
   }

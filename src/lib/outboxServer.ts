@@ -8,12 +8,15 @@ import { esc } from '@/lib/emailTemplates';
 import { FOLLOWUP_STEPS, gisella } from '@/lib/gisellaSettings';
 import { dueNotices, resolveNotice } from '@/lib/installmentsServer';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
-import { KIND_LABEL, LEAD_KINDS, isTemplate, type ChannelId, type LeadKind, type OutboxChannel, type OutboxItem } from '@/lib/outbox';
+import { KIND_LABEL, LEAD_KINDS, type ChannelId, type LeadKind, type OutboxChannel, type OutboxItem } from '@/lib/outbox';
 import { waRecipient } from '@/lib/phone';
 import { firstName, followupDue, inConversation, isQuietHour, localHour, meetCode, reminderParams, reminderText, templateName } from '@/lib/setter/engine';
 import { leadTimeZone } from '@/lib/setter/slots';
+import { EXPLORING } from '@/lib/enroll';
 import { isValidEmail, isValidUUID } from '@/lib/validation';
-import { sendTemplate, sendText, whatsappConfigured, withinServiceWindow } from '@/lib/whatsappCloud';
+import { cleanValue, fillTemplate } from '@/lib/waTemplates';
+import { loadTemplates, sendChosenTemplate } from '@/lib/waTemplatesServer';
+import { sendText, whatsappConfigured, withinServiceWindow } from '@/lib/whatsappCloud';
 
 const H = 3600000;
 const DAY = 24 * H;
@@ -34,7 +37,7 @@ const reminderMarks = (l: any, now: number) => {
 };
 
 /** Qué mensaje toca enviarle hoy a esta persona, si toca alguno. */
-export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | null {
+export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'first' | null {
   if (!OPEN.includes(l.status) || l.setter_mode === 'off') return null;
   if (upcoming(l, now)) {
     const left = Date.parse(l.call_at) - now;
@@ -45,7 +48,13 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | nul
     return left <= 30 * H && !sent('call_reminder_day') && !sent('call_reminder') ? 'reminder' : null;
   }
   if (inConversation(l, now)) return null;
-  if (!['new', 'contacted', 'followup'].includes(l.status) || !l.last_contact_at) return null;
+  if (!['new', 'contacted', 'followup'].includes(l.status)) return null;
+  // Lead nuevo sin contactar: se le dejan 20 minutos por si reserva solo. Quien dijo que solo mira no entra aquí
+  if (l.status === 'new' && !l.last_contact_at && !l.call_at && !l.wa_last_inbound_at) {
+    const age = now - Date.parse(l.created_at);
+    return age >= 20 * 60000 && age <= 10 * DAY && l.answers?.timeline !== EXPLORING ? 'first' : null;
+  }
+  if (!l.last_contact_at) return null;
   const last = Date.parse(l.last_contact_at);
   // Llamada pasada sin apuntar: primero hay que decir cómo fue
   if (l.call_at && last < Date.parse(l.call_at)) return null;
@@ -76,7 +85,7 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
     const days = l.last_contact_at ? Math.max(1, Math.round((now - Date.parse(l.last_contact_at)) / DAY)) : 0;
     subject = '¿Te quedó alguna duda? · IDESIE';
     text = `${hi}, te escribo de admisiones de IDESIE por si te quedó alguna duda sobre ${interest}. Si quieres verlo con nosotros, elige aquí el día y la hora de una llamada de 30 minutos: ${link}`;
-    why = days ? `No contesta desde hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Para retomar la conversación';
+    why = days ? `Seguimiento ${Math.min(FOLLOWUP_STEPS.length, (l.setter_followups || 0) + 1)} de ${FOLLOWUP_STEPS.length}. No contesta desde hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Para retomar la conversación';
     template = templateName(cfg.templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP);
   } else if (kind === 'first') {
     subject = 'Hemos recibido tu solicitud · IDESIE';
@@ -88,6 +97,7 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
     subject = 'Te hemos llamado · IDESIE';
     text = `${hi}, te hemos llamado de admisiones de IDESIE y no hemos podido hablar contigo. ¿Cuándo te viene bien? También puedes elegir tú otra hora aquí: ${link}`;
     why = 'Le habéis llamado y no contestó';
+    template = cfg.templateMissed;
   }
 
   const to = waRecipient(l.phone);
@@ -95,37 +105,37 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   const open = withinServiceWindow(l.wa_last_inbound_at, now);
   const code = kind === 'reminder' ? meetCode(l.answers?.meet?.url) : null;
   const meetTemplate = templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET);
-  const paid = (n: string) => `Sale la plantilla «${n}» con estos datos: ${params.join(', ')}. La cobra Meta y retrasa 30 días poder pasar el 646 79 90 05 a tu móvil.`;
   const channels = [
     api && open && { id: 'wa', label: 'WhatsApp de admisiones', note: 'Gratis: os ha escrito en las últimas 24 horas.' },
+    api && !open && { id: 'template', label: 'Plantilla de Meta', note: 'Sale desde el WhatsApp de admisiones. La cobra Meta.' },
     isValidEmail(l.email || '') && { id: 'email', label: 'Email', note: `Le llega a ${l.email}.` },
     to && { id: 'phone', label: 'Mi WhatsApp', note: 'Gratis: se abre tu WhatsApp con el texto puesto y lo envías desde tu número. Aquí queda apuntado.' },
-    api && !open && code && meetTemplate && { id: 'template_meet', label: 'Plantilla con botón a la videollamada (de pago)', note: paid(meetTemplate) },
-    api && !open && template && { id: 'template', label: 'Plantilla de WhatsApp (de pago)', note: paid(template) },
   ].filter(Boolean) as OutboxChannel[];
 
   const tz = leadTimeZone(l).tz;
   return {
     id: `${kind}:${l.id}`, kind, name: l.name || l.phone || 'Sin nombre', leadId: l.id, why, subject, text, channels,
     warn: inConversation(l, now) ? 'Gisella está hablando con esta persona. No hace falta que le escribas.' : isQuietHour(tz, now) ? `En su país son las ${localHour(tz, now)} h. Mejor por email o más tarde.` : null,
+    template: api && !open ? { suggested: (code && meetTemplate) || template || null, values: params, meetCode: code } : null,
     waUrl: to ? `https://wa.me/${to}` : null,
     rev: [l.last_contact_at, l.wa_last_inbound_at, l.call_at, l.answers?.call_reminder_day, l.answers?.call_reminder].map((x) => x || '').join('|'),
   };
 }
 
 const studentItem = (o: Pick<OutboxItem, 'id' | 'kind' | 'name' | 'leadId' | 'why' | 'rev'>, email: string, mail: { subject: string; text: string }): OutboxItem => ({
-  ...o, subject: mail.subject, text: mail.text, warn: null, waUrl: null, channels: [{ id: 'email', label: 'Email', note: `Le llega a ${email}.` }],
+  ...o, subject: mail.subject, text: mail.text, warn: null, template: null, waUrl: null, channels: [{ id: 'email', label: 'Email', note: `Le llega a ${email}.` }],
 });
 
 /** Todo lo que toca enviar ahora, lo más urgente primero. `failed` si alguna parte no se ha podido mirar. */
 export async function listOutbox(ownerId: string, site: string, now = Date.now()): Promise<{ items: OutboxItem[]; failed: boolean }> {
+  const rank = (k: string) => ['reminder', 'first', 'followup'].indexOf(k);
   const leads = async () => {
     const { data, error } = await supabaseAdmin.from('leads').select(FIELDS).eq('owner_id', ownerId).in('status', OPEN);
     if (error) throw new Error(error.message);
     return (data || [])
       .map((l: any) => ({ l, kind: dueKind(l, now) }))
       .filter((x) => x.kind)
-      .sort((a, b) => (a.kind === b.kind ? (a.kind === 'reminder' ? Date.parse(a.l.call_at) - Date.parse(b.l.call_at) : Date.parse(b.l.last_contact_at) - Date.parse(a.l.last_contact_at)) : a.kind === 'reminder' ? -1 : 1))
+      .sort((a, b) => (a.kind === b.kind ? (a.kind === 'reminder' ? Date.parse(a.l.call_at) - Date.parse(b.l.call_at) : Date.parse(b.l.last_contact_at || b.l.created_at) - Date.parse(a.l.last_contact_at || a.l.created_at)) : rank(a.kind!) - rank(b.kind!)))
       .map(({ l, kind }) => leadItem(l, kind!, now))
       .filter((i) => i.channels.length > 0);
   };
@@ -152,7 +162,7 @@ export async function leadMessages(ownerId: string, id: string, now = Date.now()
 export const toHtml = (text: string) =>
   text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/https?:\/\/[^\s<]+[^\s<.,;:)]/g, (u) => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>')}</p>`).join('');
 
-export interface OutboxAction { id: string; rev: string; skip?: boolean; channel?: ChannelId; subject?: string; text?: string }
+export interface OutboxAction { id: string; rev: string; skip?: boolean; channel?: ChannelId; subject?: string; text?: string; template?: { name: string; language: string; values: string[]; link: string } }
 
 /** Envía (o descarta) un mensaje. Se apunta antes de enviar y se deshace si falla: nunca sale dos veces. */
 export async function runOutbox(ownerId: string, a: OutboxAction, site: string, now = Date.now()): Promise<Result> {
@@ -160,7 +170,7 @@ export async function runOutbox(ownerId: string, a: OutboxAction, site: string, 
   if (!isValidUUID(id || '')) return no('Mensaje no válido', 400);
   const text = (a.text || '').trim().slice(0, 4000);
   const subject = (a.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
-  if (!a.skip && !isTemplate(a.channel!) && !text) return no('Escribe el mensaje.', 400);
+  if (!a.skip && a.channel !== 'template' && !text) return no('Escribe el mensaje.', 400);
   if (!a.skip && a.channel === 'email' && !subject) return no('Escribe el asunto.', 400);
 
   if (kind === 'quota' || kind === 'docs') {
@@ -178,6 +188,16 @@ export async function runOutbox(ownerId: string, a: OutboxAction, site: string, 
   if (item.rev !== a.rev) return no(CHANGED);
   const channel = item.channels.find((c) => c.id === a.channel);
   if (!a.skip && !channel) return no('Ya no se le puede escribir por ahí. Recarga y elige otra forma.');
+
+  // La plantilla se comprueba con Meta antes de apuntar nada
+  const tpl = !a.skip && a.channel === 'template' ? (await loadTemplates()).templates.find((t) => t.name === a.template?.name && t.language === a.template?.language) : undefined;
+  const values = (a.template?.values || []).map(cleanValue);
+  const link = cleanValue(a.template?.link || '');
+  if (!a.skip && a.channel === 'template') {
+    if (!tpl) return no('Esa plantilla ya no está aprobada en Meta. Elige otra.');
+    if (values.length !== tpl.vars.length || values.some((v) => !v)) return no('Rellena todos los huecos de la plantilla.', 400);
+    if (tpl.link && !link) return no('Esta plantilla lleva un enlace y falta por poner.', 400);
+  }
 
   const iso = new Date(now).toISOString();
   const n = l.setter_followups || 0;
@@ -217,16 +237,9 @@ export async function runOutbox(ownerId: string, a: OutboxAction, site: string, 
   let res: { ok: boolean; id?: string; error?: string };
   if (a.channel === 'wa') res = await sendText(to, text);
   else {
-    const cfg = gisella();
-    const meet = a.channel === 'template_meet';
-    const name = meet ? templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET)
-      : kind === 'reminder' ? templateName(cfg.templateReminder, process.env.WHATSAPP_TEMPLATE_REMINDER)
-      : kind === 'first' ? templateName(cfg.templateFirst, process.env.WHATSAPP_TEMPLATE_FIRST)
-      : templateName(cfg.templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP);
-    const params = kind === 'reminder' ? reminderParams(l) : [firstName(l.name) || 'qué tal', ...(kind === 'first' ? [l.answers?.needs?.[0] || 'Máster BIM'] : [])];
-    body = `${KIND_LABEL[item.kind]} (plantilla «${name}»): ${params.join(', ')}`;
-    // La ha elegido una persona para este envío: no depende del interruptor de los automáticos
-    res = await sendTemplate(to, name, params, meet ? meetCode(l.answers?.meet?.url)! : undefined, true);
+    const sent = fillTemplate(tpl!, values) || `${KIND_LABEL[item.kind]}: ${values.join(', ')}`;
+    body = `${sent}${tpl!.link ? `\n${tpl!.link.url.replace(/\{\{\s*\w+\s*\}\}/, link)}` : ''}\n\n(plantilla «${tpl!.name}»)`;
+    res = await sendChosenTemplate(to, tpl!, values, link);
   }
   if (!res.ok) return undo(res.error || 'WhatsApp no lo ha aceptado');
   await supabaseAdmin.from('wa_messages').insert({ owner_id: ownerId, lead_id: l.id, direction: 'out', author: 'human', body, wa_message_id: res.id, status: 'sent' });

@@ -1,7 +1,7 @@
 /** «Por enviar»: mensajes que prepara el CRM y que solo salen cuando alguien del equipo pulsa «Enviar». */
 export type LeadKind = 'reminder' | 'followup' | 'first' | 'missed';
 export type OutboxKind = LeadKind | 'docs' | 'quota';
-export type ChannelId = 'wa' | 'email' | 'phone' | 'template' | 'template_meet';
+export type ChannelId = 'wa' | 'email' | 'phone' | 'template';
 
 export interface OutboxChannel {
   id: ChannelId;
@@ -21,8 +21,10 @@ export interface OutboxItem {
   warn: string | null;
   subject: string;
   text: string;
-  /** Las gratis primero: la primera es la que sale elegida. Vacío si no hay forma de escribirle. */
+  /** La primera es la que sale elegida. Vacío si no hay forma de escribirle. */
   channels: OutboxChannel[];
+  /** Plantilla de Meta propuesta y con qué rellenar sus huecos */
+  template: { suggested: string | null; values: string[]; meetCode: string | null } | null;
   /** Enlace para abrirlo en el WhatsApp de quien envía (sin el texto) */
   waUrl: string | null;
   /** Cambia si ya se le ha enviado o ha escrito mientras tanto: evita mandar dos veces lo mismo */
@@ -38,5 +40,3 @@ export const KIND_LABEL: Record<OutboxKind, string> = {
   quota: 'Aviso de cuota',
 };
 export const LEAD_KINDS: LeadKind[] = ['reminder', 'followup', 'first', 'missed'];
-/** Las plantillas las cobra Meta y su texto no se puede cambiar. */
-export const isTemplate = (c: ChannelId) => c === 'template' || c === 'template_meet';

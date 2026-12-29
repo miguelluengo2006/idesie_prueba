@@ -3,18 +3,34 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { ArrowUpRight, Send } from 'lucide-react';
 import { crm } from '@/components/portal/crmApi';
-import { KIND_LABEL, isTemplate, type ChannelId, type OutboxItem } from '@/lib/outbox';
+import { KIND_LABEL, type ChannelId, type OutboxItem } from '@/lib/outbox';
 import { cn } from '@/lib/utils';
+import { fillTemplate, type WaTemplate } from '@/lib/waTemplates';
 
 /** Un mensaje preparado: se elige por dónde, se retoca el texto y sale al pulsar «Enviar». */
-export function OutboxComposer({ item, token, onSent, onSkip, children }: { item: OutboxItem; token?: string; onSent: () => void | Promise<void>; onSkip?: () => void | Promise<void>; children?: React.ReactNode }) {
+export function OutboxComposer({ item, templates, token, onSent, onSkip, children }: { item: OutboxItem; templates: WaTemplate[]; token?: string; onSent: () => void | Promise<void>; onSkip?: () => void | Promise<void>; children?: React.ReactNode }) {
   const id = useId();
-  const [channel, setChannel] = useState<ChannelId | undefined>(item.channels[0]?.id);
+  // Un botón de videollamada solo sirve si la llamada tiene enlace
+  const usable = item.template ? templates.filter((t) => !t.link?.url.includes('meet.google.com') || item.template!.meetCode) : [];
+  const channels = item.channels.filter((c) => c.id !== 'template' || usable.length > 0);
+  // Sin plantilla propuesta para este caso, mejor empezar por lo que ya está listo
+  const ready = usable.some((t) => t.name === item.template?.suggested);
+  const [channel, setChannel] = useState<ChannelId | undefined>((ready ? channels[0] : channels.find((c) => c.id !== 'template') ?? channels[0])?.id);
+  const keyOf = (t: WaTemplate) => `${t.name}|${t.language}`;
+  const pickValues = (t?: WaTemplate) => (t?.vars || []).map((_, i) => item.template?.values[i] || '');
+  const linkFor = (t?: WaTemplate) => (t?.link?.url.includes('meet.google.com') && item.template?.meetCode) || '';
+  const first = usable.find((t) => t.name === item.template?.suggested) ?? usable[0];
+  const [tplKey, setTplKey] = useState(first ? keyOf(first) : '');
+  const tpl = usable.find((t) => keyOf(t) === tplKey);
+  const [values, setValues] = useState(() => pickValues(first));
+  const [link, setLink] = useState(() => linkFor(first));
   const [subject, setSubject] = useState(item.subject);
   const [text, setText] = useState(item.text);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ch = item.channels.find((c) => c.id === channel);
+  const ch = channels.find((c) => c.id === channel);
+  const byTemplate = ch?.id === 'template';
+  const complete = byTemplate ? !!tpl && values.every((v) => v.trim()) && (!tpl.link || !!link.trim()) : !!text.trim();
 
   const post = async (body: Record<string, unknown>, then: () => void | Promise<void>) => {
     setBusy(true);
@@ -29,7 +45,7 @@ export function OutboxComposer({ item, token, onSent, onSkip, children }: { item
     if (!ch) return;
     // La ventana se abre en el propio clic: después el navegador la bloquea
     if (ch.id === 'phone') window.open(`${item.waUrl}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-    post({ channel: ch.id, ...(isTemplate(ch.id) ? {} : { text }), ...(ch.id === 'email' ? { subject } : {}) }, onSent);
+    post({ channel: ch.id, ...(byTemplate ? { template: { name: tpl!.name, language: tpl!.language, values, link } } : { text }), ...(ch.id === 'email' ? { subject } : {}) }, onSent);
   };
 
   if (!ch) return <p className="text-sm text-white/65">No tenemos un teléfono con prefijo ni un email válido para escribirle.</p>;
@@ -37,16 +53,40 @@ export function OutboxComposer({ item, token, onSent, onSkip, children }: { item
     <div className="grid gap-4 text-sm">
       {item.warn && <p className="font-medium text-[var(--danger)]">{item.warn}</p>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Por dónde">
-        {item.channels.map((c) => (
+        {channels.map((c) => (
           <button key={c.id} type="button" aria-pressed={c.id === channel} disabled={busy} onClick={() => setChannel(c.id)} className={cn('min-h-10 px-4 py-2 rounded-full border text-left font-medium cursor-pointer', c.id === channel ? 'bg-[var(--signal)] border-transparent text-[var(--signal-ink)]' : 'border-[var(--portal-line-strong)]')}>{c.label}</button>
         ))}
       </div>
       <p className="text-white/65">{ch.note}</p>
       {ch.id === 'email' && <label className="grid gap-1.5"><span className="font-semibold">Asunto</span><input value={subject} maxLength={200} disabled={busy} onChange={(e) => setSubject(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>}
-      {!isTemplate(ch.id) && <label htmlFor={id} className="grid gap-1.5"><span className="font-semibold">Mensaje</span><textarea id={id} rows={item.kind === 'quota' || item.kind === 'docs' ? 10 : 5} maxLength={4000} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-[var(--portal-line-strong)] px-3.5 py-3 text-[15px] leading-relaxed resize-y" /></label>}
+      {byTemplate && (
+        <>
+          <label className="grid gap-1.5"><span className="font-semibold">Plantilla</span>
+            <select value={tplKey} disabled={busy} onChange={(e) => { const t = usable.find((x) => keyOf(x) === e.target.value); setTplKey(e.target.value); setValues(pickValues(t)); setLink(linkFor(t)); }} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3">
+              {usable.map((t) => <option key={keyOf(t)} value={keyOf(t)}>{t.name}{usable.some((o) => o !== t && o.name === t.name) ? ` (${t.language})` : ''}</option>)}
+            </select>
+          </label>
+          {tpl && (
+            <>
+              <div className="rounded-2xl bg-[var(--portal-surface-3)] px-5 py-4" aria-live="polite">
+                {tpl.body ? <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">{fillTemplate(tpl, values)}</p> : <p>No podemos leer el texto de esta plantilla en Meta. Sale el que te aprobaron, con los datos de abajo.</p>}
+                {tpl.footer && <p className="mt-2 text-white/65">{tpl.footer}</p>}
+                {tpl.buttons.length > 0 && <p className="mt-3 font-medium text-[var(--signal)]">{tpl.buttons.join(' · ')}</p>}
+              </div>
+              {(tpl.vars.length > 0 || tpl.link) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {tpl.vars.map((v, i) => <label key={`${tplKey}-${v}`} className="grid gap-1.5"><span className="font-semibold">Dato {tpl.named ? v.replace(/_/g, ' ') : i + 1}</span><input value={values[i] || ''} maxLength={300} disabled={busy} onChange={(e) => setValues(values.map((x, j) => (j === i ? e.target.value : x)))} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>)}
+                  {tpl.link && !linkFor(tpl) && <label className="grid gap-1.5"><span className="font-semibold">Final del enlace del botón</span><input value={link} maxLength={300} disabled={busy} onChange={(e) => setLink(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {!byTemplate && <label htmlFor={id} className="grid gap-1.5"><span className="font-semibold">Mensaje</span><textarea id={id} rows={item.kind === 'quota' || item.kind === 'docs' ? 10 : 5} maxLength={4000} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-[var(--portal-line-strong)] px-3.5 py-3 text-[15px] leading-relaxed resize-y" /></label>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy || (!isTemplate(ch.id) && !text.trim())} onClick={send} className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer disabled:opacity-40">
-          {busy ? 'Enviando…' : ch.id === 'phone' ? <>Abrir WhatsApp <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></> : <>{isTemplate(ch.id) ? 'Enviar de pago' : 'Enviar'} <Send className="w-4 h-4" aria-hidden="true" /></>}
+        <button type="button" disabled={busy || !complete} onClick={send} className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer disabled:opacity-40">
+          {busy ? 'Enviando…' : ch.id === 'phone' ? <>Abrir WhatsApp <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></> : <>{byTemplate ? 'Enviar plantilla' : 'Enviar'} <Send className="w-4 h-4" aria-hidden="true" /></>}
         </button>
         {onSkip && <button type="button" disabled={busy} onClick={() => post({ skip: true }, onSkip)} className="pn-btn-ghost !h-11 !px-5 !text-[15px]">{item.kind === 'followup' ? 'No insistirle más' : 'No enviar este'}</button>}
         {children}
@@ -61,13 +101,15 @@ export function LeadMessages({ leadId, token, onSent }: { leadId: string; token?
   const id = useId();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<OutboxItem[] | null>(null);
+  const [templates, setTemplates] = useState<WaTemplate[]>([]);
   const [kind, setKind] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try {
-      const d = await crm<{ items: OutboxItem[] }>(token, `/api/outbox?lead=${leadId}`);
+      const d = await crm<{ items: OutboxItem[]; templates?: WaTemplate[] }>(token, `/api/outbox?lead=${leadId}`);
       setItems(d.items);
+      setTemplates(d.templates || []);
       setKind(d.items[0]?.kind || '');
       setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'No se han podido cargar los mensajes.'); }
@@ -88,7 +130,7 @@ export function LeadMessages({ leadId, token, onSent }: { leadId: string; token?
                   {items.map((i) => <option key={i.kind} value={i.kind}>{KIND_LABEL[i.kind]}</option>)}
                 </select>
               </label>
-              <OutboxComposer key={`${item.id}-${item.rev}`} item={item} token={token} onSent={async () => { setMsg(`${KIND_LABEL[item.kind]}: enviado.`); setOpen(false); setItems(null); await onSent(); }} />
+              <OutboxComposer key={`${item.id}-${item.rev}`} item={item} templates={templates} token={token} onSent={async () => { setMsg(`${KIND_LABEL[item.kind]}: enviado.`); setOpen(false); setItems(null); await onSent(); }} />
             </>
           )}
           {!items && !error && <p className="text-white/65">Cargando…</p>}

@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 
 interface State {
   settings: GisellaSettings;
+  meta: { names: string[]; error: string | null };
   lastPaidAt: string | null;
   checks: { whatsapp: boolean; ai: boolean; blocked: boolean };
   templates: { first: string | null; followup: string | null; reminder: string | null; reminderMeet: string | null };
@@ -152,7 +153,7 @@ export default function GisellaPage() {
         </div>
 
         <div className="space-y-5 min-w-0">
-          <Panel title="Mensajes de pago de WhatsApp">
+          <Panel title="Plantillas de Meta">
             <div className="divide-y divide-[var(--portal-line)]">
               {!s.manual && <Toggle on={s.paid} onChange={flip('paid')} title="Permitir mensajes de pago" text="Son plantillas aprobadas por Meta. Hacen falta para escribir a quien no os ha escrito en las últimas 24 horas." />}
               <div className="py-4 text-sm">
@@ -176,15 +177,26 @@ export default function GisellaPage() {
                 )}
               </div>}
             </div>
-            <details className="mt-2 text-sm">
-              <summary className="min-h-11 flex items-center cursor-pointer font-medium text-[var(--signal)]">Ver los nombres de las plantillas de Meta</summary>
-              <div className="grid gap-3 pt-1">
-                {([['templateFirst', 'Primer mensaje', data.templates.first], ['templateFollowup', 'Seguimiento', data.templates.followup], ['templateReminder', 'Recordatorio de llamada', data.templates.reminder], ['templateReminderMeet', 'Recordatorio con Meet', data.templates.reminderMeet]] as const).map(([k, label, env]) => (
-                  <label key={k} className="grid gap-1"><span>{label}</span><input className={cn(field, 'w-full')} value={s[k]} onChange={(e) => set(k, e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={env || 'Sin plantilla'} /></label>
-                ))}
-                <p className="text-white/65">Vacío usa la que ya estaba puesta. Revisa en Meta que el texto lo firme Gisella y no Tomás.</p>
-              </div>
-            </details>
+            <div className="mt-2 pt-4 border-t border-[var(--portal-line)] grid gap-3 text-sm">
+              <p className="font-semibold">Cuál sale propuesta en cada caso</p>
+              {([['templateReminder', 'Recordatorio de llamada', data.templates.reminder], ['templateReminderMeet', 'Recordatorio con videollamada', data.templates.reminderMeet], ['templateFollowup', 'Seguimiento', data.templates.followup], ['templateFirst', 'Primer mensaje', data.templates.first], ['templateMissed', 'No contestó a la llamada', null]] as const).map(([k, label, env]) => {
+                const usual = env ? `La de siempre (${env})` : 'Ninguna';
+                return (
+                  <label key={k} className="grid gap-1"><span>{label}</span>
+                    {data.meta.error
+                      ? <input className={cn(field, 'w-full')} value={s[k]} onChange={(e) => set(k, e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} placeholder={env || 'Sin plantilla'} />
+                      : <select className={cn(field, 'w-full')} value={s[k]} onChange={(e) => set(k, e.target.value)}><option value="">{usual}</option>{[...new Set([...(s[k] ? [s[k]] : []), ...data.meta.names])].map((n) => <option key={n} value={n}>{n}{data.meta.names.includes(n) ? '' : ' (no aprobada)'}</option>)}</select>}
+                    {!data.meta.error && !s[k] && env && !data.meta.names.includes(env) && <span className="font-medium text-[var(--danger)]">«{env}» no aparece entre las aprobadas en Meta. Elige otra.</span>}
+                  </label>
+                );
+              })}
+              {data.meta.error ? (
+                <>
+                  <p className="font-medium">No se han podido leer tus plantillas de Meta: {data.meta.error}. Se pueden enviar igual, pero sin ver el texto antes.</p>
+                  <label className="grid gap-1"><span>Identificador de la cuenta de WhatsApp Business</span><input inputMode="numeric" className={cn(field, 'w-full')} value={s.wabaId} onChange={(e) => set('wabaId', e.target.value.replace(/\D/g, ''))} placeholder="Está en WhatsApp Manager, en Configuración" /></label>
+                </>
+              ) : <p className="text-white/65">{data.meta.names.length === 1 ? 'Hay 1 plantilla aprobada' : `Hay ${data.meta.names.length} plantillas aprobadas`} en Meta. Al enviar puedes cambiar a cualquiera de ellas.</p>}
+            </div>
           </Panel>
 
           {!s.manual && <Panel title="Horario para escribir ella">

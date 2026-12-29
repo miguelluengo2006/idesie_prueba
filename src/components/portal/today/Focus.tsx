@@ -17,6 +17,7 @@ import { canReplyInCrm, lastPreview, tomasFacts } from '@/lib/conversation';
 import { daysUntilDiscard, phoneCountry, phoneFlag } from '@/lib/leadActions';
 import { lastNote, waitedFor, waiting } from '@/lib/todayWork';
 import { KIND_LABEL, type OutboxItem } from '@/lib/outbox';
+import type { WaTemplate } from '@/lib/waTemplates';
 import type { StudentTodo } from './useStudentTodos';
 
 export type FocusKind = 'responder' | 'enviar' | 'apuntar' | 'contactar' | 'alumnos';
@@ -27,7 +28,7 @@ export const FOCUS_TITLE: Record<FocusKind, string> = { responder: 'Esperan tu r
  * De una en una: la persona que toca, en grande, y lo que hay que hacer con ella. Al resolverla sale la siguiente.
  * La persona actual se queda en pantalla aunque deje de estar pendiente (al contestarle, por ejemplo) hasta pulsar «Siguiente».
  */
-export default function Focus({ kind, items, leads, token, refetch, onOpen, onExit }: { kind: FocusKind; items: FocusItem[]; leads: Lead[]; token?: string; refetch: () => Promise<void>; onOpen: (id: string) => void; onExit: () => void }) {
+export default function Focus({ kind, items, templates = [], leads, token, refetch, onOpen, onExit }: { kind: FocusKind; items: FocusItem[]; templates?: WaTemplate[]; leads: Lead[]; token?: string; refetch: () => Promise<void>; onOpen: (id: string) => void; onExit: () => void }) {
   const [current, setCurrent] = useState<FocusItem | null>(items[0] ?? null);
   const [later, setLater] = useState<string[]>([]);
   const [handled, setHandled] = useState<string[]>([]);
@@ -84,7 +85,7 @@ export default function Focus({ kind, items, leads, token, refetch, onOpen, onEx
                   {current.send.leadId && leads.some((l) => l.id === current.send!.leadId) && <button type="button" onClick={() => onOpen(current.send!.leadId!)} className="pn-btn-ghost !h-10"><UserRound className="w-4 h-4" aria-hidden="true" /> Ficha</button>}
                 </div>
                 <p className="mt-4 mb-6 font-semibold text-[var(--signal)]">{current.send.why}</p>
-                <OutboxComposer item={current.send} token={token} onSent={async () => { await refetch(); go(true); }} onSkip={async () => { await refetch(); go(true); }}>
+                <OutboxComposer templates={templates} item={current.send} token={token} onSent={async () => { await refetch(); go(true); }} onSkip={async () => { await refetch(); go(true); }}>
                   {rest.length > 0 && <button type="button" onClick={() => go(false)} className="pn-btn-ghost !h-11 !px-5 !text-[15px] sm:ml-auto"><Clock className="w-4 h-4" aria-hidden="true" /> Luego</button>}
                 </OutboxComposer>
               </>
