@@ -117,15 +117,15 @@ export default function GisellaPage() {
               <Toggle on={s.chat} onChange={flip('chat')} title="Contestar por WhatsApp" text="Responde a quien os escribe, resuelve dudas y reserva llamadas. Si tú contestas en una conversación, ella se calla.">
                 <Pick label="Cuándo" value={s.replyWhen} onChange={(v) => set('replyWhen', v)} options={[['always', 'Siempre'], ['offhours', 'Solo cuando no estáis (noches y fines de semana)']]} />
               </Toggle>
-              {!s.manual && <Toggle on={s.nudge} onChange={flip('nudge')} disabled={needChat} title="Retomar si dejan de contestar" text="Un mensaje corto para seguir la conversación. Es gratis.">
+              <Toggle on={s.nudge} onChange={flip('nudge')} disabled={needChat} title="Retomar si dejan de contestar" text="Un mensaje corto para seguir la conversación. Es gratis.">
                 <Pick label="Después de" value={s.nudgeHours} onChange={(v) => set('nudgeHours', v)} options={[2, 3, 4, 6, 8, 12, 18].map((n) => [n, `${n} horas`])} />
-              </Toggle>}
+              </Toggle>
               <Toggle on={s.givePrice} onChange={flip('givePrice')} title="Dar el precio del online" text="Lo coge de la tienda. Apagado, dice que lo cuenta el equipo en la llamada." />
             </div>
           </Panel>
 
           <Panel title="Avisos y seguimientos">
-            <Toggle on={s.manual} onChange={flip('manual')} title="Los envío yo" text="Recordatorios, seguimientos, documentos y cuotas te esperan en Tu día, en «Mensajes por enviar». No sale ninguno hasta que lo envías." />
+            <Toggle on={s.manual} onChange={flip('manual')} title="Los envío yo" text="Si la conversación de WhatsApp está activa, habla Gisella y recuerda ella la llamada. Lo demás te espera en Tu día, en «Mensajes por enviar», y no sale hasta que lo envías." />
             {!s.manual && <p className="mt-4 text-sm font-medium">Apagado, Gisella los manda sola con lo que marques aquí debajo, y los de cuotas también salen solos.</p>}
           </Panel>
 

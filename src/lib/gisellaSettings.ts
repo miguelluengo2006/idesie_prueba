@@ -6,7 +6,7 @@
  * navegador, el panel al traer los leads. Hay una sola cuenta, así que no se mezclan los de nadie.
  */
 export interface GisellaSettings {
-  /** Avisos y seguimientos los envía el equipo desde «Por enviar»: nada sale solo (contestar a quien escribe va aparte, en `chat`) */
+  /** Avisos y seguimientos los envía el equipo desde «Por enviar». En una conversación activa habla Gisella */
   manual: boolean;
   /** Contesta por WhatsApp a quien escribe */
   chat: boolean;
@@ -84,9 +84,12 @@ export function cleanSettings(input: unknown, base: GisellaSettings = DEFAULT_SE
   return out as unknown as GisellaSettings;
 }
 
-/** Con los envíos a mano, todo lo que Gisella mandaría por su cuenta queda apagado, diga lo que diga lo guardado. */
+/**
+ * Con los envíos a mano, Gisella solo escribe dentro de una conversación activa (retomarla y recordar la llamada);
+ * el resto queda apagado, diga lo que diga lo guardado.
+ */
 export const effective = (s: GisellaSettings): GisellaSettings =>
-  s.manual ? { ...s, nudge: false, first: false, followups: 0, discard: false, remindDayBefore: false, remindHoursBefore: false, docs: false } : s;
+  s.manual ? { ...s, first: false, followups: 0, discard: false, remindDayBefore: s.chat, remindHoursBefore: s.chat, remindBy: 'auto', docs: false } : s;
 
 let current: GisellaSettings = effective(DEFAULT_SETTINGS);
 export const gisella = (): GisellaSettings => current;

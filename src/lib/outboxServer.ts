@@ -10,7 +10,7 @@ import { dueNotices, resolveNotice } from '@/lib/installmentsServer';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { KIND_LABEL, LEAD_KINDS, isTemplate, type ChannelId, type LeadKind, type OutboxChannel, type OutboxItem } from '@/lib/outbox';
 import { waRecipient } from '@/lib/phone';
-import { firstName, followupDue, isQuietHour, localHour, meetCode, reminderParams, reminderText, templateName } from '@/lib/setter/engine';
+import { firstName, followupDue, inConversation, isQuietHour, localHour, meetCode, reminderParams, reminderText, templateName } from '@/lib/setter/engine';
 import { leadTimeZone } from '@/lib/setter/slots';
 import { isValidEmail, isValidUUID } from '@/lib/validation';
 import { sendTemplate, sendText, whatsappConfigured, withinServiceWindow } from '@/lib/whatsappCloud';
@@ -38,10 +38,13 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | nul
   if (!OPEN.includes(l.status) || l.setter_mode === 'off') return null;
   if (upcoming(l, now)) {
     const left = Date.parse(l.call_at) - now;
+    // En una conversación activa se la recuerda Gisella (hasta 45 minutos antes, que es su último turno)
+    if (inConversation(l, now) && left > 0.75 * H) return null;
     const sent = (k: string) => l.answers?.[k] === callIso(l);
     if (left <= 3 * H) return sent('call_reminder') ? null : 'reminder';
     return left <= 30 * H && !sent('call_reminder_day') && !sent('call_reminder') ? 'reminder' : null;
   }
+  if (inConversation(l, now)) return null;
   if (!['new', 'contacted', 'followup'].includes(l.status) || !l.last_contact_at) return null;
   const last = Date.parse(l.last_contact_at);
   // Llamada pasada sin apuntar: primero hay que decir cómo fue
@@ -104,7 +107,7 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   const tz = leadTimeZone(l).tz;
   return {
     id: `${kind}:${l.id}`, kind, name: l.name || l.phone || 'Sin nombre', leadId: l.id, why, subject, text, channels,
-    warn: isQuietHour(tz, now) ? `En su país son las ${localHour(tz, now)} h. Mejor por email o más tarde.` : null,
+    warn: inConversation(l, now) ? 'Gisella está hablando con esta persona. No hace falta que le escribas.' : isQuietHour(tz, now) ? `En su país son las ${localHour(tz, now)} h. Mejor por email o más tarde.` : null,
     waUrl: to ? `https://wa.me/${to}` : null,
     rev: [l.last_contact_at, l.wa_last_inbound_at, l.call_at, l.answers?.call_reminder_day, l.answers?.call_reminder].map((x) => x || '').join('|'),
   };

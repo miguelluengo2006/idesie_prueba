@@ -56,7 +56,7 @@ describe('ajustes', () => {
 });
 
 describe('envíos a mano (de serie)', () => {
-  it('nada sale solo aunque lo guardado diga lo contrario; contestar sigue', async () => {
+  it('fuera de una conversación nada sale solo, diga lo que diga lo guardado', async () => {
     const s = applySettings({ chat: true, nudge: true, followups: 3, first: true, paid: true, remindDayBefore: true, remindHoursBefore: true, docs: true, discard: true });
     expect(s.chat).toBe(true);
     h.rows = [lead(), cold()];
@@ -64,6 +64,18 @@ describe('envíos a mano (de serie)', () => {
     expect(await runFollowups(db(), 'o')).toBe(0);
     expect(await runPendingFirstContacts(db(), 'o')).toBe(0);
     expect([h.mails.length, h.wa.length, h.updates.length]).toEqual([0, 0, 0]);
+  });
+  it('en una conversación activa la llamada la recuerda ella, gratis; si la lleva el equipo, no', async () => {
+    applySettings({ chat: true });
+    const active = { setter_mode: 'ai', wa_last_inbound_at: new Date(now - H).toISOString() };
+    h.rows = [lead({ ...active, setter_mode: 'human' })];
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(0);
+    h.rows = [lead(active)];
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(1);
+    expect(h.wa.map((m) => m.type)).toEqual(['text']);
+    applySettings({ chat: false });
+    expect(await runCallReminders(db(), 'o', 'https://x.es', now)).toBe(0);
+    expect(h.mails).toHaveLength(0);
   });
 });
 

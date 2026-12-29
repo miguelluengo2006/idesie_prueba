@@ -443,6 +443,10 @@ async function emailLead(supabase: SupabaseClient, ownerId: string, lead: any, s
   }
 }
 
+/** ¿Está Gisella hablando con esta persona? Escribió hace menos de 24 h y nadie del equipo ha cogido la conversación. */
+export const inConversation = (l: { setter_mode?: string | null; wa_last_inbound_at?: string | null; phone?: string | null }, now = Date.now()): boolean =>
+  WA_API && gisellaChats() && setterEnabled() && l.setter_mode === 'ai' && withinServiceWindow(l.wa_last_inbound_at, now) && !!waRecipient(l.phone ?? null);
+
 /** Recordatorios de llamada: el día antes y unas horas antes, por WhatsApp o email según los ajustes. */
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
   const cfg = gisella();
@@ -461,6 +465,8 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
   for (const lead of (data || []) as any[]) {
     const kind = kinds.find((k) => reminderDue(lead, now, k));
     if (!kind) continue;
+    // Con los envíos a mano, ella solo recuerda la llamada dentro de una conversación activa
+    if (cfg.manual && !inConversation(lead, now)) continue;
     // El del día antes puede esperar a que sea de día; el de unas horas antes, no
     if (kind === 'day' && isQuietHour(leadTimeZone(lead).tz, now)) continue;
     const at = new Date(lead.call_at).toISOString();
@@ -473,7 +479,7 @@ export async function runCallReminders(supabase: SupabaseClient, ownerId: string
     const byWa = cfg.remindBy !== 'email' && !!to && (open || (paidOn() && !!template));
     const wa = byWa ? (open ? await sendText(to!, text) : await sendTemplate(to!, template, reminderParams(lead), template === meetTemplate ? code! : undefined)) : null;
     const [, day, time] = reminderParams(lead);
-    const mail = !wa?.ok || cfg.remindBy === 'both'
+    const mail = cfg.manual ? null : !wa?.ok || cfg.remindBy === 'both'
       ? await emailLead(supabase, ownerId, lead, `Tu llamada con IDESIE: ${day}, ${time}`, text, lead.answers?.meet?.url || null, 'Si necesitas cambiar la hora, responde a este correo.', `call-reminder-${kind}-${lead.id}-${at}`)
       : null;
     // Se marca como hecho pase lo que pase: así no se repite cada hora

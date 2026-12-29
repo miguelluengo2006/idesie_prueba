@@ -55,6 +55,16 @@ describe('qué toca', () => {
     expect(dueKind(lead({ call_at: t(-2) }), now)).toBeNull();
     expect(dueKind(lead({ status: 'lost' }), now)).toBeNull();
   });
+  it('no te propone a quien está hablando con Gisella', () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'k');
+    applySettings({ chat: true });
+    const l = lead({ call_at: t(2), wa_last_inbound_at: t(-1) });
+    expect(dueKind(l, now)).toBeNull();
+    expect(leadItem(l, 'reminder', now).warn).toContain('Gisella está hablando');
+    expect(dueKind({ ...l, setter_mode: 'human' }, now)).toBe('reminder');
+    expect(dueKind({ ...l, wa_last_inbound_at: t(-30) }, now)).toBe('reminder');
+    expect(dueKind({ ...l, call_at: t(0.5) }, now)).toBe('reminder');
+  });
   it('lo de pago nunca sale elegido', () => {
     const l = lead({ call_at: t(2), answers: { meet: { url: 'https://meet.google.com/abc-defg-hij' } } });
     expect(leadItem(l, 'reminder', now).channels.map((c) => c.id)).toEqual(['email', 'phone', 'template_meet', 'template']);
