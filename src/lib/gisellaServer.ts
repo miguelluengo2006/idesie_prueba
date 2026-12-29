@@ -20,8 +20,9 @@ import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCar
 import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
 import { PROGRAMS, cleanDocChoices, reqsFor, validateApplicationForm } from '@/lib/students';
 import { loadAllRequirements, setDocsForApplication } from '@/lib/studentsServer';
-import { KIND_LABEL, type LeadKind } from '@/lib/outbox';
-import { leadMessages, listOutbox } from '@/lib/outboxServer';
+import { KIND_LABEL, type LeadKind, type OutboxItem } from '@/lib/outbox';
+import { leadMessages, listOutbox, runOutbox } from '@/lib/outboxServer';
+import { fillTemplate, matchTemplates, type WaTemplate } from '@/lib/waTemplates';
 import { loadTemplates } from '@/lib/waTemplatesServer';
 import { dueToday, handoffs } from '@/lib/todayWork';
 
@@ -57,6 +58,18 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
     return l;
   };
   const out = (v: unknown) => JSON.stringify(v);
+  let sentNow = 0;
+  /** La plantilla que dicen y el mensaje de esa persona que le corresponde, con sus datos ya puestos. */
+  const pickTemplate = async (l: any, said: string): Promise<{ t: WaTemplate; item: OutboxItem }> => {
+    const [{ templates, error }, items] = await Promise.all([loadTemplates(), leadMessages(ownerId, l.id, now)]);
+    const hits = matchTemplates(templates, String(said || ''));
+    const names = (hits.length ? hits : templates).map((t) => `«${t.name}»`).join(', ') || 'ninguna';
+    if (hits.length !== 1) throw new Error(`${hits.length ? 'Hay varias que encajan' : `No hay ninguna plantilla aprobada que se llame así${error ? ` (Meta no deja leer la lista: ${error})` : ''}. Hay`}: ${names}. Si no queda claro cuál quieren, pregunta.`);
+    const t = hits[0];
+    const usual = items?.find((i) => i.kind !== 'free' && i.template?.suggested === t.name) ?? (/record|remind/i.test(t.name) ? items?.find((i) => i.kind === 'reminder') : undefined) ?? items?.find((i) => i.kind === 'free');
+    if (!usual) throw new Error('No se encuentra a esta persona.');
+    return { t, item: usual };
+  };
 
   const tools = [
     betaTool({
@@ -113,7 +126,40 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
         return out({ total: list.length, alumnos: list.slice(0, 40).map((c) => ({ solicitud: c.app?.id ?? null, nombre: c.name, documentos: docsOf(c.app?.id), modalidad: c.modality, pasos: c.steps.map((s) => `${s.label}: ${s.state === 'done' ? 'hecho' : s.state === 'now' ? 'en curso' : 'pendiente'}`), ahora: c.next, turno: c.turn === 'team' ? 'del equipo' : c.turn === 'student' ? 'del alumno' : 'nadie' })) });
       },
     }),
+    betaTool({
+      name: 'ver_plantillas',
+      description: 'Las plantillas de WhatsApp aprobadas en Meta: nombre, texto y los huecos que hay que rellenar.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false } as const,
+      run: async () => {
+        const { templates, error } = await loadTemplates();
+        return out({ ...(error ? { aviso: `No se ha podido leer la lista de Meta (${error}). Estas son las que hay puestas en los ajustes.` } : {}), plantillas: templates.map((t) => ({ nombre: t.name, texto: t.body || 'no se puede leer', huecos: t.vars, enlace_variable: !!t.link })) });
+      },
+    }),
     ...(opts.canWrite === false ? [] : [
+    betaTool({
+      name: 'enviar_plantilla',
+      description: 'Envía YA una plantilla de WhatsApp aprobada a una persona, desde el número de admisiones. Úsala cuando el equipo diga que la mandes o envíes. No hace falta mirar antes ver_plantillas si ya dicen cuál es: el nombre puede ser aproximado. El nombre de la persona y, en los recordatorios, el día y la hora se rellenan solos; en «datos» van los huecos por orden solo si hay que poner otra cosa. Para varias personas, una vez por cada una (hasta 10).',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, plantilla: { type: 'string' }, datos: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'Un valor por hueco, en orden. Vacío (\"\") para dejar el automático' }, enlace: { type: 'string', description: 'Solo si el botón lleva un enlace variable que no es de Meet' } }, required: ['id', 'plantilla'], additionalProperties: false } as const,
+      run: async (input) => {
+        const l = await find(input.id);
+        if (++sentNow > 10) throw new Error('Ya van 10 envíos en este mensaje. Que el equipo te pida el resto en otro.');
+        const { t, item } = await pickTemplate(l, input.plantilla);
+        if (!item.template) throw new Error(`No se le puede mandar una plantilla a ${l.name}: ${l.phone ? 'su teléfono no tiene prefijo de país' : 'no tenemos su teléfono'} o WhatsApp no está conectado.`);
+        const given = (input.datos || []) as readonly string[];
+        const values = t.vars.map((_, i) => (given[i] || '').trim() || item.template!.values[i] || '');
+        const empty = t.vars.filter((_, i) => !values[i]);
+        if (empty.length) throw new Error(`Faltan datos en «${t.name}»: ${empty.map((v) => `{{${v}}}`).join(', ')}. Texto: ${t.body || 'no se puede leer'}. Rellénalos en «datos» si los sabes con certeza; si no, pregunta al equipo.`);
+        const link = t.link ? (t.link.url.includes('meet.google.com') ? item.template.meetCode || '' : String(input.enlace || '')) : '';
+        if (t.link && !link) throw new Error(t.link.url.includes('meet.google.com') ? `«${t.name}» lleva el botón de la videollamada y ${l.name} no tiene ninguna. Usa otra.` : `«${t.name}» lleva un enlace y falta por poner.`);
+        const { data: just } = await supabaseAdmin.from('wa_messages').select('id').eq('owner_id', ownerId).eq('lead_id', l.id).eq('direction', 'out').ilike('body', `%plantilla «${t.name}»%`).gte('created_at', new Date(Date.now() - 10 * 60000).toISOString()).limit(1);
+        if (just?.length) throw new Error(`A ${l.name} ya se le ha mandado «${t.name}» hace menos de 10 minutos. No se ha repetido.`);
+        const r = await runOutbox(ownerId, { id: item.id, rev: item.rev, channel: 'template', template: { name: t.name, language: t.language, values, link } }, opts.site, now);
+        if ('error' in r) throw new Error(r.error);
+        cache = null;
+        cards.push({ kind: 'done', title: `Enviada a ${l.name}`, lines: [fillTemplate(t, values) || `Plantilla «${t.name}»: ${values.join(', ')}`] });
+        return `Enviada «${t.name}» a ${l.name} por WhatsApp.${item.warn ? ` Aviso: ${item.warn}` : ''}`;
+      },
+    }),
     betaTool({
       name: 'cambiar_leads',
       description: 'Cambia la ficha de uno o varios leads y lo guarda al momento. accion apunta lo que ha pasado y deja puestos la etapa y el próximo contacto: interested (interesado, pasa a admisión), no_answer (no contesta), whatsapp, call o email (ya se le ha contactado), snooze (volver a contactar en «dias»), not_fit (descartar, con el motivo en «nota»). etapa mueve directamente. nota se añade a sus notas. quien dice quién contesta su WhatsApp.',
@@ -144,16 +190,19 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
     }),
     betaTool({
       name: 'preparar_envio',
-      description: 'Deja un mensaje listo para una persona, con el botón de enviar. tipo: recordatorio (de su llamada), seguimiento, primer_mensaje, no_contesto (a la llamada) o libre. texto sustituye al de serie; es obligatorio en «libre». Sale por WhatsApp si la conversación está abierta y, si no, por plantilla de Meta, email o el WhatsApp de quien lo envía. Para varias personas, úsala una vez por cada una (hasta 10).',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: Object.keys(SEND) }, texto: { type: 'string' } }, required: ['id', 'tipo'], additionalProperties: false } as const,
+      description: 'Deja un mensaje listo para que el equipo lo revise y lo envíe con un botón. Si piden mandar una plantilla concreta, usa enviar_plantilla. tipo: recordatorio (de su llamada), seguimiento, primer_mensaje, no_contesto (a la llamada) o libre. texto sustituye al de serie; es obligatorio en «libre». Sale por WhatsApp si la conversación está abierta y, si no, por plantilla de Meta, email o el WhatsApp de quien lo envía. Para varias personas, úsala una vez por cada una (hasta 10).',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, tipo: { type: 'string', enum: Object.keys(SEND) }, texto: { type: 'string' }, plantilla: { type: 'string', description: 'Nombre de la plantilla de Meta con la que debe salir, si dicen cuál' } }, required: ['id', 'tipo'], additionalProperties: false } as const,
       run: async (input) => {
         const l = await find(input.id);
         if (cards.filter((c) => c.kind === 'send').length >= 10) throw new Error('Ya hay 10 mensajes preparados. Que el equipo envíe estos y siga después; el resto está en «Mensajes por enviar».');
-        const kind = SEND[input.tipo as keyof typeof SEND] ?? 'free';
+        const chosen = input.plantilla ? await pickTemplate(l, input.plantilla) : null;
+        const kind = chosen?.item.kind as LeadKind | undefined ?? SEND[input.tipo as keyof typeof SEND] ?? 'free';
         const texto = String(input.texto || '').trim().slice(0, 1500);
-        if (kind === 'free' && !texto) throw new Error('Falta el texto del mensaje.');
+        if (kind === 'free' && !texto && !chosen) throw new Error('Falta el texto del mensaje.');
         const [items, meta] = await Promise.all([leadMessages(ownerId, l.id, now), loadTemplates()]);
-        const item = items?.find((i) => i.kind === kind);
+        const found = items?.find((i) => i.kind === kind);
+        // Con plantilla elegida, la tarjeta se abre ya con ella
+        const item = found && chosen && found.template ? { ...found, channels: [...found.channels].sort((a, b) => Number(b.id === 'template') - Number(a.id === 'template')), template: { ...found.template, suggested: chosen.t.name } } : found;
         if (!item) throw new Error(kind === 'reminder' ? 'No tiene ninguna llamada próxima que recordar.' : 'No se puede preparar ese mensaje.');
         if (!item.channels.length) throw new Error(`${l.name} no tiene un teléfono con prefijo ni un email válido.`);
         cards.push({ kind: 'send', item: texto ? { ...item, text: texto } : item, templates: item.template ? meta.templates : [] });

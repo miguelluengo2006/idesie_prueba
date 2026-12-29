@@ -20,7 +20,7 @@ vi.mock('@/lib/supabaseAdmin', () => ({
 vi.mock('@/lib/admissionsServer', () => ({ listAdmissions: async () => ({ applications: [] }) }));
 vi.mock('@/lib/leadMailer', () => ({ resolveLeadMailer: async () => ({ to: 'equipo@example.com' }), mailerFor: (m: any, to: string) => ({ ...m, to }), sendLeadMail: async (m: any, msg: any) => { if (!h.mailOk) throw new Error('caído'); h.mails.push({ to: m.to, ...msg }); } }));
 
-import { parseTemplate } from '@/lib/waTemplates';
+import { matchTemplates, parseTemplate } from '@/lib/waTemplates';
 import { forgetTemplates } from '@/lib/waTemplatesServer';
 import { applySettings } from '@/lib/gisellaSettings';
 import { dueKind, leadItem, leadMessages, listOutbox, runOutbox, toHtml } from '@/lib/outboxServer';
@@ -84,7 +84,7 @@ describe('qué toca', () => {
     expect(leadItem(l, 'reminder', now).channels.map((c) => c.id)).toEqual(['template', 'email', 'phone']);
     expect(leadItem(l, 'reminder', now).template).toMatchObject({ suggested: 'recordatorio_meet', meetCode: 'abc-defg-hij' });
     expect(leadItem({ ...l, answers: {} }, 'reminder', now).template!.suggested).toBe('recordatorio');
-    expect(leadItem({ ...l, wa_last_inbound_at: t(-1) }, 'reminder', now).channels.map((c) => c.id)).toEqual(['wa', 'email', 'phone']);
+    expect(leadItem({ ...l, wa_last_inbound_at: t(-1) }, 'reminder', now).channels.map((c) => c.id)).toEqual(['wa', 'email', 'phone', 'template']);
     expect(leadItem(lead({ email: '', phone: '600' }), 'followup', now).channels).toEqual([]);
   });
 });
@@ -125,6 +125,15 @@ describe('enviar', () => {
     expect(await t({})).toEqual({ ok: true });
     expect(h.wa[0].template).toEqual({ name: 'oferta_enero', language: { code: 'es_ES' }, components: [{ type: 'body', parameters: [{ type: 'text', parameter_name: 'nombre', text: 'Ana' }, { type: 'text', parameter_name: 'curso', text: 'BIM online' }] }] });
     expect(h.msgs[0].body).toBe('Hola Ana, quedan plazas del BIM online.\n\n(plantilla «oferta_enero»)');
+  });
+  it('encuentra la plantilla aunque no digan el nombre exacto', () => {
+    const t = (name: string, language = 'es') => ({ name, language }) as any;
+    const list = [t('seguimiento_admisiones'), t('seguimiento_admisiones', 'en'), t('recordatorio_llamada'), t('recordatorio_llamada_meet')];
+    const names = (q: string) => matchTemplates(list, q).map((x) => `${x.name}/${x.language}`);
+    expect(names('Seguimiento')).toEqual(['seguimiento_admisiones/es']);
+    expect(names('recordatorio llamada')).toEqual(['recordatorio_llamada/es']);
+    expect(names('recordatorio')).toHaveLength(2);
+    expect([names('oferta'), names('')]).toEqual([[], []]);
   });
   it('descarta las que el CRM no sabe rellenar', () => {
     const base = { name: 'a', status: 'APPROVED', language: 'es', components: [{ type: 'BODY', text: '{{2}} y {{1}}' }] };

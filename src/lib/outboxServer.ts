@@ -70,6 +70,8 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'fi
   return followupDue(l, now, FOLLOWUP_STEPS) ? 'followup' : null;
 }
 
+const TEMPLATE: OutboxChannel = { id: 'template', label: 'Plantilla de Meta', note: 'Sale desde el WhatsApp de admisiones. La cobra Meta.' };
+
 /** El mensaje preparado: texto, asunto y por dónde se le puede mandar. */
 export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   const name = firstName(l.name);
@@ -123,16 +125,18 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   const meetTemplate = templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET);
   const channels = [
     api && open && { id: 'wa', label: 'WhatsApp de admisiones', note: 'Gratis: os ha escrito en las últimas 24 horas.' },
-    api && !open && { id: 'template', label: 'Plantilla de Meta', note: 'Sale desde el WhatsApp de admisiones. La cobra Meta.' },
+    api && !open && TEMPLATE,
     isValidEmail(l.email || '') && { id: 'email', label: 'Email', note: `Le llega a ${l.email}.` },
     to && { id: 'phone', label: 'Mi WhatsApp', note: 'Gratis: se abre tu WhatsApp con el texto puesto y lo envías desde tu número. Aquí queda apuntado.' },
+    // Con la conversación abierta sigue disponible, pero la última: el texto libre es gratis
+    api && open && TEMPLATE,
   ].filter(Boolean) as OutboxChannel[];
 
   const tz = leadTimeZone(l).tz;
   return {
     id: `${kind}:${l.id}`, kind, name: l.name || l.phone || 'Sin nombre', leadId: l.id, why, subject, text, channels,
     warn: inConversation(l, now) ? 'Gisella está hablando con esta persona. No hace falta que le escribas.' : isQuietHour(tz, now) ? `En su país son las ${localHour(tz, now)} h. Mejor por email o más tarde.` : null,
-    template: api && !open ? { suggested: (code && meetTemplate) || template || null, values: params, meetCode: code } : null,
+    template: api ? { suggested: (code && meetTemplate) || template || null, values: params, meetCode: code } : null,
     waUrl: to ? `https://wa.me/${to}` : null,
     rev: [l.last_contact_at, l.wa_last_inbound_at, l.call_at, l.answers?.call_reminder_day, l.answers?.call_reminder].map((x) => x || '').join('|'),
   };

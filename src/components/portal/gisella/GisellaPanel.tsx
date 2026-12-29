@@ -17,7 +17,7 @@ const OPEN_EVENT = 'gisella-open';
 /** Abre a Gisella desde cualquier sitio del CRM; con `ask` se lo pregunta directamente. */
 export const openGisella = (detail: { ask?: string; leadId?: string } = {}) => window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail }));
 
-const IDEAS = ['Prepara los mensajes que tocan hoy', '¿Por quién empiezo?', 'Resúmeme las llamadas de hoy', 'Aplaza tres días a quien no ha contestado'];
+const IDEAS = ['Prepara los mensajes que tocan hoy', '¿Qué plantillas tengo?', '¿Por quién empiezo?', 'Resúmeme las llamadas de hoy', 'Aplaza tres días a quien no ha contestado'];
 
 export default function GisellaPanel() {
   const { session } = useAuth();

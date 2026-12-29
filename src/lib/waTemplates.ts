@@ -19,6 +19,17 @@ export const holes = (s: string): string[] => [...new Set([...s.matchAll(HOLE)].
 export const fillTemplate = (t: Pick<WaTemplate, 'body' | 'vars'>, values: string[]): string =>
   t.body.replace(HOLE, (all, k) => values[t.vars.indexOf(k)]?.trim() || all);
 
+const key = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+/** La plantilla que dicen («seguimiento», «Seguimiento admisiones»…). Varias si no queda claro cuál es. */
+export function matchTemplates(list: WaTemplate[], said: string): WaTemplate[] {
+  const q = key(said);
+  if (!q) return [];
+  const exact = list.filter((t) => key(t.name) === q);
+  const hits = exact.length ? exact : list.filter((t) => key(t.name).includes(q) || q.includes(key(t.name)));
+  // La misma en varios idiomas: la española
+  return hits.filter((t) => !hits.some((o) => o !== t && o.name === t.name && o.language.startsWith('es') && (!t.language.startsWith('es') || o.language < t.language)));
+}
+
 /** De la respuesta de Meta a nuestra ficha. null si no está aprobada o lleva algo que el CRM no sabe rellenar (imágenes, códigos…). */
 export function parseTemplate(raw: any): WaTemplate | null {
   if (raw?.status !== 'APPROVED' || raw.category === 'AUTHENTICATION' || typeof raw.name !== 'string') return null;
