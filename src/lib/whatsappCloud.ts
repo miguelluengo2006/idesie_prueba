@@ -63,7 +63,7 @@ export function sendText(to: string, body: string): Promise<SendResult> {
 /** Plantilla aprobada por Meta: la única forma de escribir primero o pasadas 24 h. `params` rellena {{1}}, {{2}}… del cuerpo. */
 /** `urlButton`: la parte variable de la URL del primer botón (por ejemplo el código de la sala de Meet). */
 export function sendTemplate(to: string, name: string, params: string[] = [], urlButton?: string, allowed = paidOn()): Promise<SendResult> {
-  // Único punto de salida de plantillas: apagadas, solo salen las que se han elegido aparte (recordatorios de llamada)
+  // Único punto de salida de plantillas: apagadas, solo salen las que una persona elige en «Por enviar»
   if (!allowed) return Promise.resolve({ ok: false, error: 'Las plantillas de WhatsApp están apagadas.' });
   const components: any[] = [];
   if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 60) })) });

@@ -1,6 +1,5 @@
 'use client';
 
-import type { CallNotices } from '@/lib/callNotices';
 import { createContext, useContext } from 'react';
 import type { Cohort, LeadStatus } from '@/lib/admissions';
 import type { WaLast } from '@/lib/conversation';
@@ -8,8 +7,6 @@ import type { WaLast } from '@/lib/conversation';
 export interface LeadAnswers {
   /** Videollamada de Google Meet de la llamada reservada */
   meet?: { event_id: string; url: string };
-  /** Avisos elegidos a mano para su llamada (src/lib/callNotices.ts) */
-  reminders?: CallNotices;
   needs?: string[];
   budget?: string;
   timeline?: string;

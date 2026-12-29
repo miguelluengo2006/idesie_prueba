@@ -40,7 +40,8 @@ vi.mock('@/lib/leadMailer', () => ({
 vi.mock('@/lib/telegram', () => ({ sendTelegram: async (t: string) => { h.tg.push(t); return true; } }));
 vi.mock('@/lib/moodle', () => ({ moodleConfigured: () => h.moodleOn, setMoodleAccess: (...a: unknown[]) => h.moodle(...a) }));
 
-import { applyPlanAction, claimInstallment, createPlan, processInstallmentFlywireEvent, runInstallmentNotices } from '../installmentsServer';
+import { applyPlanAction, claimInstallment, createPlan, processInstallmentFlywireEvent, dueNotices, resolveNotice, runInstallmentNotices } from '../installmentsServer';
+import { DEFAULT_SETTINGS, applySettings } from '../gisellaSettings';
 
 const SITE = 'https://x.es';
 const at = (day: string, hour = 11) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
@@ -49,6 +50,7 @@ const cuota = (n: number) => h.db.plan_installments.find((i) => i.position === n
 const pay = (n: number, o: Record<string, unknown> = {}) => processInstallmentFlywireEvent({ eventType: 'p', eventDate: 'd', status: 'guaranteed', paymentId: `P${n}`, reference: cuota(n).reference, amountToCents: 21000, currencyTo: 'EUR', ...o }, {}, SITE);
 
 beforeEach(async () => {
+  applySettings({ ...DEFAULT_SETTINGS, manual: false });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at('2027-01-10'));
   Object.assign(h, { db: {}, mails: [], tg: [], mailOk: true, moodleOn: false });
@@ -140,5 +142,35 @@ describe('plan de cuotas', () => {
     expect(await applyPlanAction('otro', plan().id, 'cancel', {}, 'x', SITE)).toMatchObject({ status: 404 });
     for (let n = 1; n <= 10; n++) await pay(n);
     expect(plan().status).toBe('completed');
+  });
+});
+
+describe('avisos a mano', () => {
+  it('no sale ninguno solo; se envía una vez y, si falla el correo, sigue pendiente', async () => {
+    applySettings(null);
+    h.mails.length = 0;
+    vi.setSystemTime(at('2027-01-14'));
+    expect(await runInstallmentNotices(SITE)).toEqual({ sent: 0, closed: 0 });
+    const [d] = await dueNotices('own', SITE);
+    expect(d.mail.subject).toContain('No hemos recibido');
+    const mail = { subject: 'Tu cuota', text: 'Hola', html: '<p>Hola</p>' };
+    h.mailOk = false;
+    expect(await resolveNotice('own', d.installment.id, d.installment.lastNotice, mail, SITE)).toBe('failed');
+    h.mailOk = true;
+    expect(await resolveNotice('otro', d.installment.id, d.installment.lastNotice, mail, SITE)).toBe('changed');
+    expect(await resolveNotice('own', d.installment.id, d.installment.lastNotice, mail, SITE)).toBe('ok');
+    expect(await resolveNotice('own', d.installment.id, d.installment.lastNotice, mail, SITE)).toBe('changed');
+    expect(h.mails.map((m) => m.subject)).toEqual(['Tu cuota']);
+    expect(await dueNotices('own', SITE)).toHaveLength(0);
+  });
+  it('a mano nunca se cierra el acceso solo: se avisa al equipo', async () => {
+    applySettings(null);
+    process.env.INSTALLMENTS_AUTO_ACCESS = 'on';
+    h.moodleOn = true;
+    plan().access = 'open';
+    vi.setSystemTime(at('2027-01-20'));
+    expect((await runInstallmentNotices(SITE)).closed).toBe(0);
+    expect(h.moodle).not.toHaveBeenCalled();
+    expect(h.tg.at(-1)).toContain('Toca cerrar el acceso');
   });
 });

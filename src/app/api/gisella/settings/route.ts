@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { agencyUser } from '@/lib/routeAuth';
 import { cleanSettings } from '@/lib/gisellaSettings';
-import { loadGisella } from '@/lib/gisellaSettingsServer';
+import { savedGisella } from '@/lib/gisellaSettingsServer';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { whatsappConfigured } from '@/lib/whatsappCloud';
 
 async function state(ownerId: string) {
-  const settings = await loadGisella(ownerId);
+  const settings = await savedGisella(ownerId);
   const { data } = await supabaseAdmin
     .from('wa_messages').select('created_at').eq('owner_id', ownerId).eq('direction', 'out').eq('status', 'sent').ilike('body', '%plantilla «%').order('created_at', { ascending: false }).limit(1).maybeSingle();
   const env = (n: string) => process.env[n]?.trim() || null;
@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest) {
   if ('error' in auth) return auth.error;
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== 'object') return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
-  const settings = cleanSettings(b, await loadGisella(auth.ownerId));
+  const settings = cleanSettings(b, await savedGisella(auth.ownerId));
   const { error } = await supabaseAdmin.from('gisella_settings').upsert({ owner_id: auth.ownerId, settings, updated_by: auth.userId, updated_at: new Date().toISOString() });
   if (error) return NextResponse.json({ error: 'No se han podido guardar los ajustes.' }, { status: 500 });
   return NextResponse.json(await state(auth.ownerId));

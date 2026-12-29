@@ -6,6 +6,8 @@
  * navegador, el panel al traer los leads. Hay una sola cuenta, así que no se mezclan los de nadie.
  */
 export interface GisellaSettings {
+  /** Avisos y seguimientos los envía el equipo desde «Por enviar»: nada sale solo (contestar a quien escribe va aparte, en `chat`) */
+  manual: boolean;
   /** Contesta por WhatsApp a quien escribe */
   chat: boolean;
   /** always: siempre · offhours: solo cuando el equipo no está (L-V, 9 a 19 h de Madrid) */
@@ -25,10 +27,7 @@ export interface GisellaSettings {
   discardAfterDays: number;
   remindDayBefore: boolean;
   remindHoursBefore: boolean;
-  /** auto: WhatsApp solo si es gratis · wa y both: con la plantilla de pago si hace falta, aunque `paid` esté apagado */
-  remindBy: 'auto' | 'wa' | 'email' | 'both';
-  /** El recordatorio lleva el enlace de la videollamada */
-  remindMeet: boolean;
+  remindBy: 'auto' | 'email' | 'both';
   /** Email a los alumnos a los que les faltan documentos */
   docs: boolean;
   docsEveryDays: number;
@@ -48,9 +47,9 @@ export interface GisellaSettings {
 }
 
 export const DEFAULT_SETTINGS: GisellaSettings = {
-  chat: false, replyWhen: 'always', nudge: true, nudgeHours: 4,
+  manual: true, chat: false, replyWhen: 'always', nudge: true, nudgeHours: 4,
   paid: false, first: false, firstAfterMin: 20, followups: 0, discard: false, discardAfterDays: 7,
-  remindDayBefore: false, remindHoursBefore: true, remindBy: 'auto', remindMeet: true,
+  remindDayBefore: false, remindHoursBefore: true, remindBy: 'auto',
   docs: false, docsEveryDays: 3, docsMax: 3,
   quietFrom: 21, quietTo: 9, weekends: true, givePrice: true, notes: '', avoid: '',
   templateFirst: '', templateFollowup: '', templateReminder: '', templateReminderMeet: '',
@@ -60,7 +59,7 @@ export const FOLLOWUP_STEPS = [1, 3, 7];
 export const NOTES_MAX = 1500;
 
 const RANGE = { nudgeHours: [2, 20], firstAfterMin: [20, 1440], followups: [0, 3], discardAfterDays: [3, 30], docsEveryDays: [1, 14], docsMax: [1, 5], quietFrom: [18, 23], quietTo: [6, 12] } as const;
-const CHOICE = { replyWhen: ['always', 'offhours'], remindBy: ['auto', 'wa', 'email', 'both'] } as const;
+const CHOICE = { replyWhen: ['always', 'offhours'], remindBy: ['auto', 'email', 'both'] } as const;
 
 /** Deja solo ajustes conocidos y con valores válidos; lo que falta o no cuadra se queda como en `base`. */
 export function cleanSettings(input: unknown, base: GisellaSettings = DEFAULT_SETTINGS): GisellaSettings {
@@ -85,10 +84,14 @@ export function cleanSettings(input: unknown, base: GisellaSettings = DEFAULT_SE
   return out as unknown as GisellaSettings;
 }
 
-let current: GisellaSettings = DEFAULT_SETTINGS;
+/** Con los envíos a mano, todo lo que Gisella mandaría por su cuenta queda apagado, diga lo que diga lo guardado. */
+export const effective = (s: GisellaSettings): GisellaSettings =>
+  s.manual ? { ...s, nudge: false, first: false, followups: 0, discard: false, remindDayBefore: false, remindHoursBefore: false, docs: false } : s;
+
+let current: GisellaSettings = effective(DEFAULT_SETTINGS);
 export const gisella = (): GisellaSettings => current;
 export function applySettings(s: unknown): GisellaSettings {
-  current = cleanSettings(s);
+  current = effective(cleanSettings(s));
   return current;
 }
 

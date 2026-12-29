@@ -48,11 +48,11 @@ describe('único aviso a quien no reserva', () => {
   const lead = { setter_mode: 'ai', status: 'new', phone: '+57 300 123 4567', created_at: ago(NOTICE_AFTER_MIN + 1), answers: {} };
   it('sale pasada una hora', () => {
     expect(noticeDue(lead, now)).toBe(false); // apagado en los ajustes
-    applySettings({ ...DEFAULT_SETTINGS, paid: true, first: true });
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, paid: true, first: true });
     expect(noticeDue(lead, now)).toBe(true);
-    applySettings({ ...DEFAULT_SETTINGS, paid: true, first: true, firstAfterMin: 180 });
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, paid: true, first: true, firstAfterMin: 180 });
     expect(noticeDue(lead, now)).toBe(false);
-    applySettings({ ...DEFAULT_SETTINGS, paid: true, first: true });
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, paid: true, first: true });
     expect(noticeDue({ ...lead, created_at: ago(5) }, now)).toBe(false);
   });
   it('no sale si reservó, si escribió, si ya se le avisó, si solo mira o si es de noche allí', () => {

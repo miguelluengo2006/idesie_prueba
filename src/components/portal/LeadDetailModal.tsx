@@ -1,5 +1,6 @@
 'use client';
 
+import { LeadMessages } from '@/components/portal/OutboxComposer';
 import { whatsappDigits } from '@/lib/contact';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -303,6 +304,8 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                   </div>
                 </div>
               )}
+
+              <LeadMessages key={lead.id} leadId={lead.id} token={accessToken} onSent={async () => { await onChange?.(); }} />
 
               <div>
                 <div className="block text-xs uppercase tracking-widest text-white/40 mb-2">Estado</div>

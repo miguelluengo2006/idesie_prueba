@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Clock, MessageCircle, Phone, Spark
 import type { Lead } from '@/app/portal/leads/context';
 import Avatar from '@/components/portal/Avatar';
 import CallOutcome from '@/components/portal/CallOutcome';
+import { OutboxComposer } from '@/components/portal/OutboxComposer';
 import WhatsAppThread from '@/components/portal/WhatsAppThread';
 import { openGisella } from '@/components/portal/gisella/GisellaPanel';
 import { crm } from '@/components/portal/crmApi';
@@ -15,11 +16,12 @@ import { formatCallDate, formatCallTime } from '@/lib/booking';
 import { canReplyInCrm, lastPreview, tomasFacts } from '@/lib/conversation';
 import { daysUntilDiscard, phoneCountry, phoneFlag } from '@/lib/leadActions';
 import { lastNote, waitedFor, waiting } from '@/lib/todayWork';
+import { KIND_LABEL, type OutboxItem } from '@/lib/outbox';
 import type { StudentTodo } from './useStudentTodos';
 
-export type FocusKind = 'responder' | 'apuntar' | 'contactar' | 'alumnos';
-export type FocusItem = { id: string; name: string; lead?: Lead; todo?: StudentTodo };
-export const FOCUS_TITLE: Record<FocusKind, string> = { responder: 'Esperan tu respuesta', apuntar: '¿Cómo fue la llamada?', contactar: 'Por contactar', alumnos: 'Alumnos que te necesitan' };
+export type FocusKind = 'responder' | 'enviar' | 'apuntar' | 'contactar' | 'alumnos';
+export type FocusItem = { id: string; name: string; lead?: Lead; todo?: StudentTodo; send?: OutboxItem };
+export const FOCUS_TITLE: Record<FocusKind, string> = { responder: 'Esperan tu respuesta', enviar: 'Por enviar', apuntar: '¿Cómo fue la llamada?', contactar: 'Por contactar', alumnos: 'Alumnos que te necesitan' };
 
 /**
  * De una en una: la persona que toca, en grande, y lo que hay que hacer con ella. Al resolverla sale la siguiente.
@@ -71,7 +73,22 @@ export default function Focus({ kind, items, leads, token, refetch, onOpen, onEx
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px] items-start">
           <article key={current.id} className="card-liquid p-5 md:p-8 pn-in">
-            {current.todo ? (
+            {current.send ? (
+              <>
+                <div className="flex flex-wrap items-center gap-4">
+                  <Avatar name={current.name} on size={60} />
+                  <div className="min-w-0 flex-1 basis-48">
+                    <h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold leading-tight break-words !outline-none">{current.name}</h2>
+                    <p className="mt-0.5 text-white/65">{KIND_LABEL[current.send.kind]}</p>
+                  </div>
+                  {current.send.leadId && leads.some((l) => l.id === current.send!.leadId) && <button type="button" onClick={() => onOpen(current.send!.leadId!)} className="pn-btn-ghost !h-10"><UserRound className="w-4 h-4" aria-hidden="true" /> Ficha</button>}
+                </div>
+                <p className="mt-4 mb-6 font-semibold text-[var(--signal)]">{current.send.why}</p>
+                <OutboxComposer item={current.send} token={token} onSent={async () => { await refetch(); go(true); }} onSkip={async () => { await refetch(); go(true); }}>
+                  {rest.length > 0 && <button type="button" onClick={() => go(false)} className="pn-btn-ghost !h-11 !px-5 !text-[15px] sm:ml-auto"><Clock className="w-4 h-4" aria-hidden="true" /> Luego</button>}
+                </OutboxComposer>
+              </>
+            ) : current.todo ? (
               <>
                 <div className="flex items-center gap-4"><Avatar name={current.name} on size={60} /><h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold !outline-none">{current.name}</h2></div>
                 <p className="mt-6 rounded-2xl bg-[var(--portal-surface-3)] px-5 py-4 text-lg first-letter:uppercase">{current.todo.what}</p>

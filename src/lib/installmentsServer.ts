@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sanitizeString } from '@/lib/validation';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { sendTelegram } from '@/lib/telegram';
+import { gisella } from '@/lib/gisellaSettings';
 import { esc } from '@/lib/emailTemplates';
 import { formatEur, toCents } from '@/lib/shop';
 import { buildFlywireUrl, flywireWebhookEnabled, orderStatusFromFlywire, type FlywireEvent } from '@/lib/flywire';
@@ -327,6 +328,37 @@ export async function applyPlanAction(ownerId: string, planId: string, action: P
 
 /* ── Tarea de cada hora ─────────────────────────────────────────────────── */
 
+const noticeMail = (kind: number, plan: Plan, i: Installment, site: string) => noticeEmail(kind, { ...plan, count: plan.installments.length, name: installmentName(i.position, plan.installments) }, i, planUrl(site, plan.token));
+
+/** Avisos de cuotas que toca enviar hoy, con su email ya escrito. */
+export async function dueNotices(ownerId: string, site: string, now: Date = new Date()): Promise<{ plan: Plan; installment: Installment; mail: PlanMail }[]> {
+  const today = madridDay(now);
+  const { data, error } = await supabaseAdmin.from('payment_plans').select(SELECT).eq('owner_id', ownerId).eq('status', 'active');
+  if (error) throw new Error(error.message);
+  return (data || []).map(planFromRow).flatMap((plan) =>
+    plan.installments.flatMap((i) => {
+      const kind = noticeFor(i, today);
+      if (kind <= i.lastNotice || (kind === NOTICE.due && i.dueDate !== today)) return [];
+      const mail = noticeMail(kind, plan, i, site);
+      return mail ? [{ plan, installment: i, mail }] : [];
+    }));
+}
+
+/** Envía uno a mano, o lo deja pasar si `mail` es null. `last` es el último aviso que se veía al abrirlo. */
+export async function resolveNotice(ownerId: string, installmentId: string, last: number, mail: PlanMail | null, site: string, now: Date = new Date()): Promise<'ok' | 'changed' | 'failed'> {
+  const due = (await dueNotices(ownerId, site, now)).find((d) => d.installment.id === installmentId);
+  if (!due || due.installment.lastNotice !== last) return 'changed';
+  const kind = noticeFor(due.installment, madridDay(now));
+  const { data: mine } = await supabaseAdmin.from('plan_installments').update({ last_notice: kind }).eq('id', installmentId).eq('status', 'pending').eq('last_notice', last).select('id');
+  if (!mine?.length) return 'changed';
+  if (!mail) return 'ok';
+  // Sin retocar sale con su formato de siempre
+  const out = mail.text === due.mail.text.trim() ? { ...due.mail, subject: mail.subject } : mail;
+  if (await mailStudent(due.plan, out, `installment-${installmentId}-${kind}-${closeDate(due.installment)}`)) return 'ok';
+  await supabaseAdmin.from('plan_installments').update({ last_notice: last }).eq('id', installmentId).eq('last_notice', kind);
+  return 'failed';
+}
+
 /** Envía los avisos que tocan hoy y, si está encendido, cierra accesos. Solo de 9 a 20 h de Madrid. */
 export async function runInstallmentNotices(site: string, now: Date = new Date()): Promise<{ sent: number; closed: number }> {
   const out = { sent: 0, closed: 0 };
@@ -342,6 +374,8 @@ export async function runInstallmentNotices(site: string, now: Date = new Date()
     for (const i of plan.installments) {
       const kind = noticeFor(i, today);
       if (kind <= i.lastNotice) continue;
+      // Los envía el equipo desde «Por enviar»; lo de cerrar el acceso sigue avisando al equipo
+      if (kind !== NOTICE.close && gisella().manual) continue;
       // «Hoy vence» solo tiene sentido ese día
       if (kind === NOTICE.due && i.dueDate !== today) continue;
       const { data: mine } = await supabaseAdmin.from('plan_installments').update({ last_notice: kind }).eq('id', i.id).eq('status', 'pending').eq('last_notice', i.lastNotice).select('id');
@@ -351,7 +385,7 @@ export async function runInstallmentNotices(site: string, now: Date = new Date()
         const lines = [`${installmentName(i.position, plan.installments)}: ${formatEur(i.amountCents)}, vencida el ${formatDay(i.dueDate)}`];
         const late = overdueCount(plan.installments, today);
         if (late > 1) lines.push(`Lleva ${late} cuotas sin pagar.`);
-        if (plan.access === 'open' && autoAccessEnabled()) {
+        if (plan.access === 'open' && autoAccessEnabled() && !gisella().manual) {
           const r = await changeAccess(plan, false, 'el sistema', site);
           if ('error' in r) await tellTeam(plan, 'No se ha podido cerrar el acceso', [...lines, r.error]);
           else { out.closed++; plan.access = 'closed'; await tellTeam(plan, 'Acceso cerrado por impago', lines); }

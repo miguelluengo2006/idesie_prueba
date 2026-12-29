@@ -10,9 +10,9 @@ const msg = (direction: 'in' | 'out', author: any, at = '2026-12-19T11:00:00Z') 
 describe('conversationState', () => {
   it('lead nuevo de Gisella sin mensajes: espera a Gisella', () => {
     expect(conversationState({ ...base, setter_mode: 'ai' }, now, true)).toBe('none'); // si Gisella no empieza, le toca al equipo
-    applySettings({ ...DEFAULT_SETTINGS, chat: true, paid: true, first: true });
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, chat: true, paid: true, first: true });
     expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe('awaiting_tomas');
-    applySettings({ ...DEFAULT_SETTINGS, chat: true, first: true }); // sin mensajes de pago no puede escribir la primera
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, chat: true, first: true }); // sin mensajes de pago no puede escribir la primera
     expect(conversationState({ ...base, setter_mode: 'ai' }, now)).toBe('none');
     applySettings(null);
     expect(awaitingTomas({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);
@@ -50,7 +50,7 @@ describe('conversationState', () => {
     expect(conversationState(l, now, false, false)).toBe('team');
   });
   it('si solo contesta fuera de horario, lo que llega en horario le toca al equipo', () => {
-    applySettings({ ...DEFAULT_SETTINGS, chat: true, replyWhen: 'offhours' });
+    applySettings({ ...DEFAULT_SETTINGS, manual: false, chat: true, replyWhen: 'offhours' });
     const l = { ...base, status: 'contacted', setter_mode: 'ai' as const, wa_count: 3, wa_last: msg('in', 'lead') as any };
     expect(conversationState(l, Date.parse('2026-12-29T10:00:00Z'))).toBe('needs_team');
     expect(conversationState(l, Date.parse('2026-12-29T22:00:00Z'))).toBe('tomas');

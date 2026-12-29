@@ -4,6 +4,7 @@ import { sendTelegram, telegramConfigured } from '@/lib/telegram';
 import { buildDailyReport, type MetaDay } from '@/lib/dailyReport';
 import { runAutoDiscard } from '@/lib/autoDiscard';
 import { loadGisella } from '@/lib/gisellaSettingsServer';
+import { listOutbox } from '@/lib/outboxServer';
 import { runCallReminders, runFollowups, runPendingFirstContacts } from '@/lib/setter/engine';
 
 /**
@@ -58,7 +59,11 @@ export async function GET(req: NextRequest) {
     .eq('owner_id', owner.id);
   if (error) return NextResponse.json({ error: 'Leads fetch failed' }, { status: 500 });
 
-  const text = buildDailyReport(leads || [], { meta: await metaYesterday() });
+  // Nada sale solo: cada mañana se recuerda lo que hay preparado
+  const waiting = await listOutbox(owner.id, siteOrigin).then((o) => o.items, () => []);
+  const calls = waiting.filter((i) => i.kind === 'reminder').length;
+  const report = buildDailyReport(leads || [], { meta: await metaYesterday() });
+  const text = waiting.length ? `${report}\n\n✉️ <b>${waiting.length} ${waiting.length === 1 ? 'mensaje' : 'mensajes'} por enviar</b>${calls ? `, ${calls} de llamadas próximas` : ''}. Están en Tu día.` : report;
   const siteBase = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const sent = telegramConfigured()
     ? await sendTelegram(discarded ? `${text}\n\n🗑 Descartados hoy por 7 días sin actualizar: ${discarded}` : text, { label: 'Abrir el CRM', url: `${siteBase}/portal/leads` })

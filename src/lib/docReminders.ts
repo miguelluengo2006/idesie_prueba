@@ -30,6 +30,38 @@ export function docReminderEmail(name: string, missing: number, changes: boolean
   return { subject: changes ? 'Tu solicitud necesita un cambio · IDESIE' : 'Te falta poco para completar tu solicitud · IDESIE', text, html };
 }
 
+type Apps = Awaited<ReturnType<typeof listAdmissions>>['applications'];
+const docMail = (a: Apps[number], site: string) => docReminderEmail(a.name, a.docs.required - a.docs.uploaded, a.status === 'needs_changes', `${site.replace(/\/$/, '')}${STUDENT_PATH}`);
+
+/** A quién le toca hoy, con su email ya escrito. */
+export async function docCandidates(apps: Apps, ownerId: string, site: string, now = Date.now()) {
+  const cfg = gisella();
+  const { data, error } = await supabaseAdmin.from('student_applications').select('id, doc_reminders, doc_reminded_at').eq('owner_id', ownerId).in('status', ['draft', 'needs_changes']);
+  if (error) throw new Error(error.message);
+  const state = new Map((data || []).map((r: any) => [r.id, { count: Number(r.doc_reminders) || 0, at: r.doc_reminded_at as string | null }]));
+  return apps.flatMap((app) => {
+    const s = state.get(app.id);
+    return s && app.email && docReminderDue(app, s, { every: cfg.docsEveryDays, max: cfg.docsMax }, now) ? [{ app, count: s.count, mail: docMail(app, site) }] : [];
+  });
+}
+
+/** Envía uno a mano, o lo deja pasar si `mail` es null. Se apunta antes de enviar y se deshace si falla. */
+export async function sendDocReminder(ownerId: string, appId: string, count: number, mail: { subject: string; text: string; html: string } | null, site: string, now = Date.now()): Promise<'ok' | 'changed' | 'failed'> {
+  const app = (await listAdmissions(ownerId)).applications.find((a) => a.id === appId);
+  const { data: prev } = await supabaseAdmin.from('student_applications').select('doc_reminded_at').eq('id', appId).eq('owner_id', ownerId).maybeSingle();
+  if (!app?.email || !prev) return 'changed';
+  const { data: mine } = await supabaseAdmin.from('student_applications').update({ doc_reminders: count + 1, doc_reminded_at: new Date(now).toISOString() }).eq('id', appId).eq('doc_reminders', count).select('id');
+  if (!mine?.length) return 'changed';
+  if (!mail) return 'ok';
+  const base = docMail(app, site);
+  try {
+    // Sin retocar sale con su formato de siempre
+    if ((await mailStudent(app.email, mail.text === base.text.trim() ? { ...base, subject: mail.subject } : mail)) !== false) return 'ok';
+  } catch (e) { console.error('Documentos: no se pudo enviar el aviso', e); }
+  await supabaseAdmin.from('student_applications').update({ doc_reminders: count, doc_reminded_at: prev.doc_reminded_at }).eq('id', appId).eq('doc_reminders', count + 1);
+  return 'failed';
+}
+
 /** Recordatorio por email a los alumnos a los que les faltan documentos. Entre 9 y 20 h de Madrid. */
 export async function runDocReminders(ownerId: string, site: string, now = Date.now()): Promise<number> {
   const cfg = gisella();

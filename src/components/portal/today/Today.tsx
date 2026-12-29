@@ -17,16 +17,18 @@ import { dueToday, handoffs } from '@/lib/todayWork';
 import { cn } from '@/lib/utils';
 import DayLine from './DayLine';
 import Focus, { FOCUS_TITLE, type FocusItem, type FocusKind } from './Focus';
+import { useOutbox } from './useOutbox';
 import { useStudentTodos } from './useStudentTodos';
 
 const TILES: { kind: FocusKind; one: string; many: string; cta: string }[] = [
   ...(WA_API ? [{ kind: 'responder' as const, one: 'Espera respuesta', many: 'Esperan respuesta', cta: 'Responder' }] : []),
+  { kind: 'enviar', one: 'Mensaje por enviar', many: 'Mensajes por enviar', cta: 'Revisar' },
   { kind: 'apuntar', one: 'Llamada por apuntar', many: 'Llamadas por apuntar', cta: 'Apuntar' },
   { kind: 'contactar', one: 'Por contactar', many: 'Por contactar', cta: 'Empezar' },
   { kind: 'alumnos', one: 'Alumno te necesita', many: 'Alumnos te necesitan', cta: 'Revisar' },
 ];
 
-/** La portada: el día en una línea y lo pendiente en cuatro bloques. Cada bloque abre sus personas de una en una (?foco=…). */
+/** La portada: el día en una línea y lo pendiente en bloques. Cada bloque abre sus personas de una en una (?foco=…). */
 export default function Today() {
   const { session } = useAuth();
   const token = session?.access_token;
@@ -34,6 +36,7 @@ export default function Today() {
   const foco = useSearchParams()?.get('foco');
   const { leads, cohorts, loading, refetch } = useLeadsContext();
   const students = useStudentTodos(token);
+  const outbox = useOutbox(token);
   const [now, setNow] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -52,12 +55,14 @@ export default function Today() {
     // Cada persona sale en un solo bloque, el más urgente
     const seen = new Set([...waiting, ...toLog, ...upcoming.filter((l) => callDayKey(l.call_at!) === today)].map((l) => l.id));
     const item = (l: (typeof leads)[number]): FocusItem => ({ id: l.id, name: l.name, lead: l });
+    for (const i of outbox.items) if (i.leadId) seen.add(i.leadId);
     const waitingIds = new Set(waiting.map((l) => l.id));
     return {
       calls,
       next: upcoming.find((l) => callDayKey(l.call_at!) !== today),
       items: {
         responder: waiting.map(item),
+        enviar: outbox.items.map((i): FocusItem => ({ id: i.id, name: i.name, send: i })),
         apuntar: toLog.filter((l) => !waitingIds.has(l.id)).map(item),
         contactar: dueToday(leads, at).filter((l) => !seen.has(l.id)).map(item),
         alumnos: students.todos.map((t): FocusItem => ({ id: t.id, name: t.name, todo: t })),
@@ -65,14 +70,14 @@ export default function Today() {
       goal: goalProgress(enrolledCount(leads), now),
       funnel: campaignFunnel(leads),
     };
-  }, [leads, now, students.todos]);
+  }, [leads, now, students.todos, outbox.items]);
 
   const date = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }).format(new Date(now));
   if (loading) {
     return (
       <Page title="Tu día" subtitle={date}>
         <Skeleton className="h-48" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{TILES.map((t) => <Skeleton key={t.kind} className="h-44" />)}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">{TILES.map((t) => <Skeleton key={t.kind} className="h-44" />)}</div>
       </Page>
     );
   }
@@ -81,10 +86,10 @@ export default function Today() {
   const modal = <LeadDetailModal lead={selected} onClose={() => setSelectedId(null)} accessToken={token} onChange={refetch} allLeads={leads} onOpenLead={setSelectedId} cohorts={cohorts} />;
 
   const kind = TILES.find((t) => t.kind === foco)?.kind;
-  if (kind && (kind !== 'alumnos' || students.ready)) {
+  if (kind && (kind !== 'alumnos' || students.ready) && (kind !== 'enviar' || outbox.ready)) {
     return (
       <Page title={FOCUS_TITLE[kind]} width="max-w-5xl">
-        <Focus key={kind} kind={kind} items={s.items[kind]} leads={leads} token={token} refetch={refetch} onOpen={setSelectedId} onExit={() => router.push('/portal')} />
+        <Focus key={kind} kind={kind} items={s.items[kind]} leads={leads} token={token} refetch={kind === 'enviar' ? async () => { await Promise.all([refetch(), outbox.reload()]); } : refetch} onOpen={setSelectedId} onExit={() => router.push('/portal')} />
         {modal}
       </Page>
     );
@@ -124,6 +129,7 @@ export default function Today() {
           return rows.length === 0 ? <div key={t.kind} className={cls}>{body}</div> : <Link key={t.kind} href={`/portal?foco=${t.kind}`} className={cn(cls, hot && 'pn-tile-hot')}>{body}</Link>;
         })}
       </div>
+      {outbox.failed && <p role="alert" className="text-sm text-[var(--danger)]">No se han podido mirar todos los mensajes por enviar. Recarga la página.</p>}
       {students.failed && <p role="alert" className="text-sm text-[var(--danger)]">No se han podido cargar todos los pendientes de alumnos. Míralos en Alumnos.</p>}
 
       <section className="grid gap-5 md:grid-cols-[minmax(0,1.3fr)_repeat(2,auto)] md:gap-10 md:items-end pt-2" aria-label="Cómo va el máster">

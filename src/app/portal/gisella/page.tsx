@@ -7,7 +7,6 @@ import { crm } from '@/components/portal/crmApi';
 import { LessonsPanel } from '@/components/portal/TomasLessons';
 import { Page, Panel, Skeleton } from '@/components/portal/ui';
 import { useLeadsContext } from '@/app/portal/leads/context';
-import { NOTICE_WAYS, usesTemplate } from '@/lib/callNotices';
 import type { ChatTurn } from '@/lib/gisella';
 import { FOLLOWUP_STEPS, NOTES_MAX, type GisellaSettings } from '@/lib/gisellaSettings';
 import { cn } from '@/lib/utils';
@@ -81,9 +80,8 @@ export default function GisellaPage() {
   const set = <K extends keyof GisellaSettings>(k: K, v: GisellaSettings[K]) => { setS({ ...s, [k]: v }); setSaved(false); };
   const flip = (k: Bools) => (v: boolean) => set(k, v);
   const dirty = JSON.stringify(s) !== JSON.stringify(data.settings);
-  const paysNow = (x: GisellaSettings) => x.paid || ((x.remindDayBefore || x.remindHoursBefore) && usesTemplate(x.remindBy));
   const save = async () => {
-    if (paysNow(s) && !paysNow(data.settings) && !window.confirm('Con estos ajustes saldrán plantillas de WhatsApp, que cobra Meta. Además, cada vez que salga uno habrá que esperar 30 días más para poder pasar el 646 79 90 05 a tu móvil. ¿Los activas?')) return;
+    if (s.paid && !data.settings.paid && !window.confirm('Los mensajes de pago los cobra Meta. Además, cada vez que salga uno habrá que esperar 30 días más para poder pasar el 646 79 90 05 a tu móvil. ¿Los activas?')) return;
     setSaving(true);
     try {
       const d = await crm<State>(token, '/api/gisella/settings', { method: 'PUT', body: s });
@@ -119,50 +117,52 @@ export default function GisellaPage() {
               <Toggle on={s.chat} onChange={flip('chat')} title="Contestar por WhatsApp" text="Responde a quien os escribe, resuelve dudas y reserva llamadas. Si tú contestas en una conversación, ella se calla.">
                 <Pick label="Cuándo" value={s.replyWhen} onChange={(v) => set('replyWhen', v)} options={[['always', 'Siempre'], ['offhours', 'Solo cuando no estáis (noches y fines de semana)']]} />
               </Toggle>
-              <Toggle on={s.nudge} onChange={flip('nudge')} disabled={needChat} title="Retomar si dejan de contestar" text="Un mensaje corto para seguir la conversación. Es gratis.">
+              {!s.manual && <Toggle on={s.nudge} onChange={flip('nudge')} disabled={needChat} title="Retomar si dejan de contestar" text="Un mensaje corto para seguir la conversación. Es gratis.">
                 <Pick label="Después de" value={s.nudgeHours} onChange={(v) => set('nudgeHours', v)} options={[2, 3, 4, 6, 8, 12, 18].map((n) => [n, `${n} horas`])} />
-              </Toggle>
+              </Toggle>}
               <Toggle on={s.givePrice} onChange={flip('givePrice')} title="Dar el precio del online" text="Lo coge de la tienda. Apagado, dice que lo cuenta el equipo en la llamada." />
             </div>
           </Panel>
 
-          <Panel title="Recordatorios de llamada">
+          <Panel title="Avisos y seguimientos">
+            <Toggle on={s.manual} onChange={flip('manual')} title="Los envío yo" text="Recordatorios, seguimientos, documentos y cuotas te esperan en Tu día, en «Mensajes por enviar». No sale ninguno hasta que lo envías." />
+            {!s.manual && <p className="mt-4 text-sm font-medium">Apagado, Gisella los manda sola con lo que marques aquí debajo, y los de cuotas también salen solos.</p>}
+          </Panel>
+
+          {!s.manual && <Panel title="Recordatorios de llamada">
             <div className="divide-y divide-[var(--portal-line)]">
               <Toggle on={s.remindDayBefore} onChange={flip('remindDayBefore')} title="El día antes" text="A una hora normal en el país de cada persona." />
-              <Toggle on={s.remindHoursBefore} onChange={flip('remindHoursBefore')} title="Unas horas antes" text="Entre 3 horas y 45 minutos antes." />
-              {(s.remindDayBefore || s.remindHoursBefore) && <Toggle on={s.remindMeet} onChange={flip('remindMeet')} title="Con el enlace de la videollamada" text="Si la llamada es por Meet, el aviso lleva el enlace para entrar." />}
+              <Toggle on={s.remindHoursBefore} onChange={flip('remindHoursBefore')} title="Unas horas antes" text="Entre 3 horas y 45 minutos antes, con el enlace de Meet si lo hay." />
               {(s.remindDayBefore || s.remindHoursBefore) && (
                 <div className="pt-4 text-sm">
-                  <Pick label="Por dónde" value={s.remindBy} onChange={(v) => set('remindBy', v)} options={NOTICE_WAYS} />
-                  {usesTemplate(s.remindBy) ? <p className="mt-2 text-white/65">A quien no os ha escrito en las últimas 24 horas le llega la plantilla aprobada, que es de pago.</p>
-                    : !s.paid && s.remindBy === 'auto' && <p className="mt-2 text-white/65">Por WhatsApp solo llega a quien ha escrito en las últimas 24 horas. Al resto, por email.</p>}
-                  <p className="mt-2 text-white/65">Vale para todas las llamadas. Para cambiar una sola, ábrela en la Agenda y pulsa «Avisos».</p>
+                  <Pick label="Por dónde" value={s.remindBy} onChange={(v) => set('remindBy', v)} options={[['auto', 'WhatsApp si se puede; si no, email'], ['both', 'WhatsApp y email'], ['email', 'Solo email']]} />
+                  {!s.paid && s.remindBy !== 'email' && <p className="mt-2 text-white/65">Sin mensajes de pago, por WhatsApp solo llega a quien ha escrito en las últimas 24 horas. Al resto, por email.</p>}
                 </div>
               )}
             </div>
-          </Panel>
+          </Panel>}
 
-          <Panel title="Alumnos">
+          {!s.manual && <Panel title="Alumnos">
             <Toggle on={s.docs} onChange={flip('docs')} title="Recordar los documentos que faltan" text="Un email a quien empezó su solicitud y no la ha terminado, o tiene algo que corregir.">
               <Pick label="Cada" value={s.docsEveryDays} onChange={(v) => set('docsEveryDays', v)} options={[1, 2, 3, 5, 7, 14].map((n) => [n, n === 1 ? '1 día' : `${n} días`])} />
               <Pick label="Como máximo" value={s.docsMax} onChange={(v) => set('docsMax', v)} options={[1, 2, 3, 4, 5].map((n) => [n, n === 1 ? '1 vez' : `${n} veces`])} />
             </Toggle>
             <p className="mt-4 pt-4 border-t border-[var(--portal-line)] text-sm text-white/65">Los avisos de cuotas (3 días antes, el día del pago y si hay retraso) salen siempre por email.</p>
-          </Panel>
+          </Panel>}
         </div>
 
         <div className="space-y-5 min-w-0">
           <Panel title="Mensajes de pago de WhatsApp">
             <div className="divide-y divide-[var(--portal-line)]">
-              <Toggle on={s.paid} onChange={flip('paid')} title="Permitir los demás mensajes de pago" text="Para escribir la primera y para los seguimientos. Los recordatorios se eligen aparte. Son plantillas aprobadas por Meta. Hacen falta para escribir a quien no os ha escrito en las últimas 24 horas." />
+              {!s.manual && <Toggle on={s.paid} onChange={flip('paid')} title="Permitir mensajes de pago" text="Son plantillas aprobadas por Meta. Hacen falta para escribir a quien no os ha escrito en las últimas 24 horas." />}
               <div className="py-4 text-sm">
-                {paysNow(s) ? <p className="flex gap-2 font-medium"><TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> Mientras salgan, el 646 79 90 05 no se puede pasar a tu móvil.</p>
+                {s.paid && !s.manual ? <p className="flex gap-2 font-medium"><TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /> Mientras salgan, el 646 79 90 05 no se puede pasar a tu móvil.</p>
                   : <p className="text-white/65">{freeFrom ? `El último salió el ${day(data.lastPaidAt!)}. Si no sale ninguno más, podrás sacar el número de Meta a partir del ${day(freeFrom)}.` : 'No consta ninguno enviado.'}</p>}
               </div>
-              <Toggle on={s.first} onChange={flip('first')} disabled={needPaid || needChat} title="Escribir la primera" text="A quien deja sus datos y no reserva la llamada.">
+              {!s.manual && <Toggle on={s.first} onChange={flip('first')} disabled={needPaid || needChat} title="Escribir la primera" text="A quien deja sus datos y no reserva la llamada.">
                 <Pick label="Esperar" value={s.firstAfterMin} onChange={(v) => set('firstAfterMin', v)} options={[[20, '20 minutos'], [60, '1 hora'], [180, '3 horas'], [720, '12 horas'], [1440, '1 día']]} />
-              </Toggle>
-              <div className="py-4">
+              </Toggle>}
+              {!s.manual && <div className="py-4">
                 <p className="font-semibold">Seguimientos a quien no contesta</p>
                 <p className="mt-0.5 text-sm text-white/65">Con mensajes de pago van por WhatsApp; sin ellos, por email.</p>
                 {needChat ? <p className="mt-1 text-sm font-medium">{needChat}</p> : (
@@ -174,7 +174,7 @@ export default function GisellaPage() {
                     {s.followups > 0 && s.discard && <Pick label="Días de espera" value={s.discardAfterDays} onChange={(v) => set('discardAfterDays', v)} options={[3, 5, 7, 14, 30].map((n) => [n, String(n)])} />}
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
             <details className="mt-2 text-sm">
               <summary className="min-h-11 flex items-center cursor-pointer font-medium text-[var(--signal)]">Ver los nombres de las plantillas de Meta</summary>
@@ -187,7 +187,7 @@ export default function GisellaPage() {
             </details>
           </Panel>
 
-          <Panel title="Horario para escribir ella">
+          {!s.manual && <Panel title="Horario para escribir ella">
             <div className="grid gap-4 text-sm">
               <div className="flex flex-wrap gap-3">
                 <Pick label="No escribe desde las" value={s.quietFrom} onChange={(v) => set('quietFrom', v)} options={hours(18, 23)} />
@@ -196,7 +196,7 @@ export default function GisellaPage() {
               <label className="flex items-center gap-2.5 min-h-11 cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-[var(--signal)]" checked={s.weekends} onChange={(e) => set('weekends', e.target.checked)} /> También en fin de semana</label>
               <p className="text-white/65">En la hora de cada persona. Si alguien le escribe, contesta a cualquier hora.</p>
             </div>
-          </Panel>
+          </Panel>}
         </div>
       </div>
 
