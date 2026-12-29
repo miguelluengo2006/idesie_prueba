@@ -18,7 +18,7 @@ export default async function MiSolicitudPage() {
   const { app, bundle, online, plan, payment, mustPay } = space;
   const [requirements, cohorts, call] = await Promise.all([requirementsOf(app), openCohorts(app.owner_id), upcomingCallOf(app.lead_id, studentSite())]);
   return (
-    <StudentFrame name={student.name} tabs payDue={mustPay}>
+    <StudentFrame name={student.name} tabs bleed payDue={mustPay}>
       <StudentDashboard
         name={student.name}
         status={bundle.app.status}

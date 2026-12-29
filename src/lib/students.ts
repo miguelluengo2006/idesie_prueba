@@ -197,7 +197,7 @@ export function applicationSteps(status: ApplicationStatus, docs: DocsProgress, 
   if (status === 'withdrawn') return [];
   const step = (label: string, state: ApplicationStep['state'], text: string) => ({ label, state, text });
   if (status === 'draft' || status === 'needs_changes') {
-    const text = status === 'needs_changes' ? 'Tienes algo que corregir' : noDocs || docs.complete ? 'Falta que la envíes' : docs.required ? `${docs.uploaded} de ${docs.required} obligatorios` : 'Preparando la lista';
+    const text = status === 'needs_changes' ? 'Tienes algo que corregir' : noDocs || docs.complete ? 'Falta que la envíes' : docs.required ? `${docs.uploaded} de ${docs.required} ${docs.required === 1 ? 'obligatorio' : 'obligatorios'}` : 'Preparando la lista';
     return [step('Documentación', 'now', text), step('Revisión', 'todo', 'Cuando la envíes'), step('Decisión', 'todo', 'Te avisamos por email')];
   }
   const sent = step('Documentación', 'done', 'Enviada');

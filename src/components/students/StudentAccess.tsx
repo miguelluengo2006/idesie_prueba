@@ -84,9 +84,11 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
 
   return (
     <div>
-      <div role="tablist" aria-label="Acceso al espacio de alumnos" className="flex gap-1 rounded-full bg-[#fff] p-1 ring-1 ring-[#0a1f44]/10">
-        {tabBtn('apply', 'Solicitar plaza')}
+      <h1 className="font-kinetic font-bold text-3xl md:text-4xl text-[#0a1f44]">{tab === 'login' ? 'Entra en tu espacio' : 'Solicita tu plaza'}</h1>
+      <p className="text-[#0d1522]/75 mt-3 mb-7">{tab === 'login' ? 'Escribe el email con el que pediste plaza o con el que te invitó admisiones. Te mandamos un enlace para entrar.' : 'Te creamos tu espacio y te llega el acceso al email. Los documentos los subes después, a tu ritmo.'}</p>
+      <div role="tablist" aria-label="Acceso al espacio de alumnos" className="flex gap-1 rounded-full bg-[#eef3fc] p-1">
         {tabBtn('login', 'Ya tengo mi espacio')}
+        {tabBtn('apply', 'Solicitar plaza')}
       </div>
 
       {state === 'sent' ? (
@@ -191,11 +193,11 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
               {error}
             </p>
           )}
-          <button type="submit" disabled={state === 'sending'} className="btn justify-center bg-[#0a1f44] text-[#fff] hover:bg-[#0063e6] min-h-[52px] mt-1 disabled:opacity-70">
+          <button type="submit" disabled={state === 'sending'} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] mt-1 disabled:opacity-70">
             {state === 'sending' ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : null}
             {state === 'sending' ? 'Enviando…' : 'Enviarme el enlace de acceso'}
           </button>
-          <p className="text-xs text-[#0d1522]/60">Sin contraseñas: te mandamos un enlace de un solo uso.</p>
+          <p className="text-xs text-[#0d1522]/60">Sin contraseñas. El enlace caduca en 30 minutos y solo sirve una vez.</p>
         </form>
       )}
     </div>

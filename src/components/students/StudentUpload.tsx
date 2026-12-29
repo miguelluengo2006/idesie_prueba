@@ -44,7 +44,7 @@ export function StatusPill({ tone, children }: { tone: 'ok' | 'warn' | 'wait' | 
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${cls}`}>{children}</span>;
 }
 
-export function FilePicker({ label, busy, progress, onFile, variant = 'primary' }: { label: string; busy: boolean; progress: number; onFile: (f: File) => void; variant?: 'primary' | 'ghost' }) {
+export function FilePicker({ label, about, busy, progress, onFile, variant = 'primary' }: { label: string; /** Qué documento es, para el lector de pantalla */ about?: string; busy: boolean; progress: number; onFile: (f: File) => void; variant?: 'primary' | 'ghost' }) {
   const ref = useRef<HTMLInputElement>(null);
   const cls =
     variant === 'primary'
@@ -70,8 +70,8 @@ export function FilePicker({ label, busy, progress, onFile, variant = 'primary' 
         onClick={() => ref.current?.click()}
         className={`inline-flex items-center justify-center gap-2 rounded-full min-h-11 px-4 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-80 disabled:cursor-wait ${cls}`}
       >
-        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : variant === 'primary' ? <FileUp className="w-4 h-4" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
-        {busy ? `Subiendo ${progress}%` : label}
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : variant === 'primary' ? <FileUp className="w-4 h-4" aria-hidden="true" /> : label === 'Subir' ? <FileUp className="w-4 h-4" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
+        {busy ? `Subiendo ${progress}%` : label}{about && <span className="sr-only"> {about}</span>}
       </button>
     </>
   );

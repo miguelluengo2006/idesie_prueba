@@ -8,19 +8,19 @@ import { CONTACT } from '@/lib/bim';
 import { STUDENT_APP_PATH, STUDENT_PATH, STUDENT_PAY_PATH } from '@/lib/students';
 
 /** Marco del espacio de alumno: marca, saludo, ayuda por WhatsApp y salir. */
-export default function StudentFrame({ name, tabs = false, payDue = false, children }: { name: string; tabs?: boolean; payDue?: boolean; children: React.ReactNode }) {
+export default function StudentFrame({ name, tabs = false, payDue = false, bleed = false, children }: { name: string; tabs?: boolean; payDue?: boolean; /** La página pone sus propios márgenes y su ayuda (Mi candidatura) */ bleed?: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const first = name.trim().split(/\s+/)[0] || '';
   return (
     <div className="home-root min-h-svh bg-[#e9f0fc]">
       <header className="field-navy">
-        <div className="max-w-4xl mx-auto px-4 md:px-6 h-16 md:h-20 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 h-16 md:h-20 flex items-center justify-between gap-4">
           <Link href={STUDENT_APP_PATH} className="flex items-center gap-3" aria-label="Espacio de alumno · inicio">
             <IdesieLogo tone="white" className="h-9 md:h-10" priority />
             <span className="hidden sm:inline text-xs font-semibold tracking-[0.22em] uppercase text-[var(--signal)]">Espacio de alumno</span>
           </Link>
           <div className="flex items-center gap-3">
-            {first && <span className="hidden sm:inline text-sm text-[#c9d9f0]">Hola, {first}</span>}
+            {first && !bleed && <span className="hidden sm:inline text-sm text-[#c9d9f0]">Hola, {first}</span>}
             <button
               type="button"
               onClick={async () => {
@@ -34,7 +34,7 @@ export default function StudentFrame({ name, tabs = false, payDue = false, child
           </div>
         </div>
         {tabs && (
-          <nav aria-label="Apartados de tu espacio" className="max-w-4xl mx-auto px-4 md:px-6 flex gap-7">
+          <nav aria-label="Apartados de tu espacio" className="max-w-5xl mx-auto px-4 md:px-6 flex gap-7">
             {[{ href: STUDENT_APP_PATH, label: 'Mi candidatura' }, { href: STUDENT_PAY_PATH, label: 'Pagos' }].map((t) => (
               <Link key={t.href} href={t.href} aria-current={path === t.href ? 'page' : undefined} className={`inline-flex items-center gap-2 min-h-12 border-b-[3px] font-semibold transition-colors ${path === t.href ? 'border-[#7db4ff] text-[#fff]' : 'border-transparent text-[#c9d9f0] hover:text-[#fff]'}`}>
                 {t.label}
@@ -44,8 +44,8 @@ export default function StudentFrame({ name, tabs = false, payDue = false, child
           </nav>
         )}
       </header>
-      <main className="max-w-4xl mx-auto px-4 md:px-6 py-10 md:py-14">{children}</main>
-      <footer className="max-w-4xl mx-auto px-4 md:px-6 pb-12 text-sm text-[#0d1522]/60">
+      <main className={bleed ? undefined : 'max-w-5xl mx-auto px-4 md:px-6 py-10 md:py-14'}>{children}</main>
+      {!bleed && <footer className="max-w-5xl mx-auto px-4 md:px-6 pb-12 text-sm text-[#0d1522]/60">
         ¿Dudas con tu admisión?{' '}
         <a href={CONTACT.whatsappHref} target="_blank" rel="noreferrer" className="font-semibold text-[#0052cc] hover:underline">
           Escríbenos por WhatsApp
@@ -55,7 +55,7 @@ export default function StudentFrame({ name, tabs = false, payDue = false, child
           {CONTACT.email}
         </a>
         .
-      </footer>
+      </footer>}
     </div>
   );
 }
