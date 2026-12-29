@@ -11,7 +11,8 @@ import { leadToken } from '@/lib/metaCapi';
 import { reachedStatus, isLeadStatus } from '@/lib/admissions';
 import {
   STORAGE_BUCKET,
-  STUDENT_APP_PATH,
+  STUDENT_PATH,
+  STUDENT_PAY_PATH,
   STUDENT_ENTER_PATH,
   STUDENT_LOGIN_TTL_MS,
   STUDENT_SESSION_COOKIE,
@@ -159,7 +160,7 @@ export function studentLoginEmail(name: string, link: string, first: boolean, pr
 }
 
 export function studentUpdateEmail(name: string, kind: 'needs_changes' | 'accepted' | 'rejected' | 'payment_added' | 'payment_paid', detail: string, siteUrl: string) {
-  const url = `${siteUrl.replace(/\/$/, '')}/alumnos`;
+  const url = `${siteUrl.replace(/\/$/, '')}${kind.startsWith('payment') ? STUDENT_PAY_PATH : STUDENT_PATH}`;
   const map = {
     needs_changes: { subject: 'Tu solicitud de IDESIE: hay algo que revisar', p: ['Hemos revisado tu documentación y necesitamos que cambies algo.', detail] },
     accepted: { subject: 'Tu solicitud de IDESIE ha sido aceptada', p: ['¡Enhorabuena! El equipo de admisiones ha aceptado tu solicitud.', detail || 'En tu espacio de alumno verás los siguientes pasos y los pagos para reservar tu plaza.'] },
@@ -167,7 +168,7 @@ export function studentUpdateEmail(name: string, kind: 'needs_changes' | 'accept
     payment_added: { subject: 'Tienes un pago pendiente en tu espacio de alumno', p: [detail, 'Puedes pagarlo con tarjeta o transferencia internacional (Flywire) o por transferencia bancaria y subir el justificante.'] },
     payment_paid: { subject: 'Hemos recibido tu pago', p: [detail, 'Lo tienes registrado en tu espacio de alumno.'] },
   }[kind];
-  return { subject: map.subject, ...mailShell('Espacio de alumno', hello(name), map.p.filter(Boolean), { label: 'Ir a mi espacio', url }, 'Para entrar te pedimos tu email y te mandamos un enlace de acceso.') };
+  return { subject: map.subject, ...mailShell('Espacio de alumno', hello(name), map.p.filter(Boolean), { label: kind.startsWith('payment') ? 'Ver mis pagos' : 'Ir a mi espacio', url }, 'Para entrar te pedimos tu email y te mandamos un enlace de acceso.') };
 }
 
 export async function mailStudent(to: string, mail: { subject: string; html: string; text: string }) {
@@ -377,7 +378,7 @@ export function paymentFlywireUrl(p: { amount_cents: number; reference: string }
     token: '',
     siteUrl,
     callbacks: flywireWebhookEnabled(),
-    returnUrl: `${siteUrl.replace(/\/$/, '')}${STUDENT_APP_PATH}`,
+    returnUrl: `${siteUrl.replace(/\/$/, '')}${STUDENT_PAY_PATH}`,
   });
 }
 

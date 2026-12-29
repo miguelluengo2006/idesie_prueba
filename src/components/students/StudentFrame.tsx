@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import IdesieLogo from '@/components/home/IdesieLogo';
 import { CONTACT } from '@/lib/bim';
-import { STUDENT_APP_PATH, STUDENT_PATH } from '@/lib/students';
+import { STUDENT_APP_PATH, STUDENT_PATH, STUDENT_PAY_PATH } from '@/lib/students';
 
 /** Marco del espacio de alumno: marca, saludo, ayuda por WhatsApp y salir. */
-export default function StudentFrame({ name, children }: { name: string; children: React.ReactNode }) {
+export default function StudentFrame({ name, tabs = false, payDue = false, children }: { name: string; tabs?: boolean; payDue?: boolean; children: React.ReactNode }) {
+  const path = usePathname();
   const first = name.trim().split(/\s+/)[0] || '';
   return (
     <div className="home-root min-h-svh bg-[#e9f0fc]">
@@ -31,6 +33,16 @@ export default function StudentFrame({ name, children }: { name: string; childre
             </button>
           </div>
         </div>
+        {tabs && (
+          <nav aria-label="Apartados de tu espacio" className="max-w-4xl mx-auto px-4 md:px-6 flex gap-7">
+            {[{ href: STUDENT_APP_PATH, label: 'Mi candidatura' }, { href: STUDENT_PAY_PATH, label: 'Pagos' }].map((t) => (
+              <Link key={t.href} href={t.href} aria-current={path === t.href ? 'page' : undefined} className={`inline-flex items-center gap-2 min-h-12 border-b-[3px] font-semibold transition-colors ${path === t.href ? 'border-[#7db4ff] text-[#fff]' : 'border-transparent text-[#c9d9f0] hover:text-[#fff]'}`}>
+                {t.label}
+                {payDue && t.href === STUDENT_PAY_PATH && <span className="rounded-full bg-[#fff] text-[#0a1f44] px-2 py-0.5 text-xs font-semibold">Pendiente</span>}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
       <main className="max-w-4xl mx-auto px-4 md:px-6 py-10 md:py-14">{children}</main>
       <footer className="max-w-4xl mx-auto px-4 md:px-6 pb-12 text-sm text-[#0d1522]/60">

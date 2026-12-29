@@ -10,6 +10,7 @@ export const STUDENT_SESSION_TTL_MS = 30 * 24 * 3600_000;
 export const STUDENT_PATH = '/alumnos';
 export const STUDENT_ENTER_PATH = `${STUDENT_PATH}/entrar`;
 export const STUDENT_APP_PATH = `${STUDENT_PATH}/mi-solicitud`;
+export const STUDENT_PAY_PATH = `${STUDENT_APP_PATH}/pagos`;
 
 export const DEFAULT_PROGRAM = 'Máster BIM Full Time (presencial)';
 export const ONLINE_PROGRAM = 'Máster BIM Online';
@@ -169,6 +170,25 @@ export function docsProgress(reqs: DocRequirement[], docs: StudentDocument[]): D
 /** Puede enviarla a revisión: está completando o corrigiendo y no le falta nada obligatorio. */
 export function canSubmit(status: ApplicationStatus, progress: DocsProgress, noDocs = false): boolean {
   return (status === 'draft' || status === 'needs_changes') && (progress.complete || noDocs);
+}
+
+export interface ApplicationStep {
+  label: string;
+  state: 'done' | 'now' | 'todo';
+  text: string;
+}
+
+/** Los tres pasos de la candidatura, como los ve el alumno. Vacío si la ha retirado. */
+export function applicationSteps(status: ApplicationStatus, docs: DocsProgress, noDocs = false): ApplicationStep[] {
+  if (status === 'withdrawn') return [];
+  const step = (label: string, state: ApplicationStep['state'], text: string) => ({ label, state, text });
+  if (status === 'draft' || status === 'needs_changes') {
+    const text = status === 'needs_changes' ? 'Tienes algo que corregir' : noDocs || docs.complete ? 'Falta que la envíes' : docs.required ? `${docs.uploaded} de ${docs.required} subidos` : 'Preparando la lista';
+    return [step('Documentación', 'now', text), step('Revisión', 'todo', 'Cuando la envíes'), step('Decisión', 'todo', 'Te avisamos por email')];
+  }
+  const sent = step('Documentación', 'done', 'Enviada');
+  if (status === 'submitted') return [sent, step('Revisión', 'now', 'Admisiones la está revisando'), step('Decisión', 'todo', 'Te avisamos por email')];
+  return [sent, step('Revisión', 'done', 'Revisada'), step('Decisión', 'done', status === 'accepted' ? 'Admitido' : 'Solicitud cerrada')];
 }
 
 /** El alumno puede subir o cambiar documentos mientras la solicitud no esté cerrada. */

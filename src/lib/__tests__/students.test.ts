@@ -145,3 +145,19 @@ describe('presencial y online en el mismo espacio', () => {
     expect(validateApplicationForm({ ...base, modality: 'online' })).toMatchObject({ values: { modality: 'online', cohortId: null } });
   });
 });
+
+import { applicationSteps } from '../students';
+describe('estado de la candidatura', () => {
+  const none = docsProgress([], []);
+  const now = (s: Parameters<typeof applicationSteps>[0]) => applicationSteps(s, none).map((x) => x.state).join(' ');
+  it('dice en qué paso está, sin mezclar los pagos', () => {
+    expect(now('draft')).toBe('now todo todo');
+    expect(now('needs_changes')).toBe('now todo todo');
+    expect(now('submitted')).toBe('done now todo');
+    expect(now('accepted')).toBe('done done done');
+    expect(applicationSteps('accepted', none)[2].text).toBe('Admitido');
+    expect(applicationSteps('rejected', none)[2].text).toBe('Solicitud cerrada');
+    expect(applicationSteps('withdrawn', none)).toEqual([]);
+    expect(JSON.stringify(applicationSteps('draft', none))).not.toContain('Pago');
+  });
+});

@@ -1,25 +1,24 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowUpRight, Check, Clock, Eye, FileUp, Loader2, RefreshCw, Send } from 'lucide-react';
+import { AlertCircle, Check, Clock, Eye, Loader2, Send } from 'lucide-react';
 import {
   DOC_STATUS_LABEL,
-  PAYMENT_STATUS_LABEL,
-  STATUS_STUDENT_LABEL,
+  STUDENT_PAY_PATH,
+  applicationSteps,
   canEditDocs,
   canSubmit,
   currentDocFor,
   docsProgress,
-  formatEurCents,
-  paymentsSummary,
   type ApplicationStatus,
   type DocRequirement,
   type StudentDocument,
-  type StudentPayment,
 } from '@/lib/students';
 
-import { CallCard, CampusCard, PlanCard, type CallInfo, type PlanInfo } from './StudentExtras';
+import { CallCard, CampusCard, type CallInfo } from './StudentExtras';
+import { FilePicker, StatusPill, dateLabel, post, useUpload } from './StudentUpload';
 
 export interface DashboardProps {
   name: string;
@@ -29,130 +28,38 @@ export interface DashboardProps {
   cohorts: { id: string; name: string; starts_at: string }[];
   requirements: DocRequirement[];
   docs: StudentDocument[];
-  payments: StudentPayment[];
-  transferDetails: string;
-  today: string;
-  online: boolean;
+  submittedAt: string | null;
+  decidedAt: string | null;
   /** El equipo ha decidido no pedirle documentos */
   noDocs: boolean;
-  plan: PlanInfo | null;
+  access: 'not_started' | 'open' | 'closed' | null;
+  /** Cómo va de pagos: solo para llevarle a su apartado */
+  payment: 'pending' | 'done' | 'none';
+  /** Lo que toca pagar ya: se destaca */
+  mustPay: boolean;
   call: CallInfo | null;
 }
 
-const dateLabel = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-/** Sube el archivo directamente al almacenamiento privado con un permiso de un solo uso. Informa del progreso. */
-async function uploadFile(file: File, kind: 'doc' | 'receipt', onProgress: (pct: number) => void): Promise<string> {
-  const res = await fetch('/api/students/uploads', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind, name: file.name, type: file.type, size: file.size }),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || 'No se pudo preparar la subida.');
-  await new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', json.url);
-    xhr.setRequestHeader('Content-Type', file.type);
-    xhr.setRequestHeader('x-upsert', 'false');
-    // La pasarela de Supabase pide la clave pública; el permiso real va en el token firmado de la URL
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (anon) {
-      xhr.setRequestHeader('apikey', anon);
-      xhr.setRequestHeader('Authorization', `Bearer ${anon}`);
-    }
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('La subida ha fallado. Inténtalo de nuevo.')));
-    xhr.onerror = () => reject(new Error('Se ha cortado la conexión. Inténtalo de nuevo.'));
-    xhr.send(file);
-  });
-  return json.path as string;
-}
-
-function StatusPill({ tone, children }: { tone: 'ok' | 'warn' | 'wait' | 'muted'; children: React.ReactNode }) {
-  const cls = {
-    ok: 'bg-[#e6f4ea] text-[#1e6b34]',
-    warn: 'bg-[#fdecea] text-[#b42318]',
-    wait: 'bg-[#e8f0ff] text-[#0052cc]',
-    muted: 'bg-[#0a1f44]/[0.06] text-[#0d1522]/65',
-  }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${cls}`}>{children}</span>;
-}
-
-function FilePicker({ label, busy, progress, onFile, variant = 'primary' }: { label: string; busy: boolean; progress: number; onFile: (f: File) => void; variant?: 'primary' | 'ghost' }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const cls =
-    variant === 'primary'
-      ? 'bg-[#0063e6] text-[#fff] hover:bg-[#0052cc]'
-      : 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/15 hover:ring-[#0063e6]/50';
-  return (
-    <>
-      <input
-        ref={ref}
-        type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) onFile(f);
-        }}
-      />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => ref.current?.click()}
-        className={`inline-flex items-center justify-center gap-2 rounded-full min-h-11 px-4 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-80 disabled:cursor-wait ${cls}`}
-      >
-        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : variant === 'primary' ? <FileUp className="w-4 h-4" aria-hidden="true" /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}
-        {busy ? `Subiendo ${progress}%` : label}
-      </button>
-    </>
-  );
-}
-
+/** «Mi candidatura»: en qué punto está, qué tiene que hacer y sus documentos. Los pagos van en su propio apartado. */
 export default function StudentDashboard(p: DashboardProps) {
   const router = useRouter();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { busyId, progress, errors, setErrors, upload } = useUpload();
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
 
   const prog = docsProgress(p.requirements, p.docs);
-  const pay = paymentsSummary(p.payments, p.today);
   const editable = canEditDocs(p.status);
   const ready = canSubmit(p.status, prog, p.noDocs);
-  const livePayments = p.payments.filter((x) => x.status !== 'cancelled');
 
-  async function upload(key: string, file: File, kind: 'doc' | 'receipt', register: (path: string) => Promise<Response>) {
-    setBusyId(key);
-    setProgress(0);
-    setErrors((e) => ({ ...e, [key]: '' }));
-    try {
-      const path = await uploadFile(file, kind, setProgress);
-      const res = await register(path);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'No se pudo guardar.');
-      router.refresh();
-    } catch (err) {
-      setErrors((e) => ({ ...e, [key]: err instanceof Error ? err.message : 'No se pudo subir.' }));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-
-  // Qué paso está activo: documentación → revisión → pagos
-  const step = p.status === 'accepted' || livePayments.length || p.plan ? 3 : p.status === 'submitted' ? 2 : 1;
+  const steps = applicationSteps(p.status, prog, p.noDocs);
+  const when = [p.submittedAt, null, p.decidedAt];
   const headline: Record<ApplicationStatus, string> = {
     draft: p.noDocs ? 'Tu espacio está listo' : prog.required ? ready ? 'Ya tienes todos los documentos' : `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
     needs_changes: 'Hay documentos que tienes que cambiar',
     submitted: 'Estamos revisando tu solicitud',
-    accepted: p.plan?.access === 'open' || (pay.totalCents && pay.paidCents >= pay.totalCents) ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
+    accepted: p.access === 'open' || p.payment === 'done' ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
     rejected: 'Tu solicitud está cerrada',
     withdrawn: 'Has retirado tu solicitud',
   };
@@ -160,18 +67,16 @@ export default function StudentDashboard(p: DashboardProps) {
     draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los subas todos, envía la solicitud a revisión.',
     needs_changes: 'Mira las notas en rojo, sube el documento corregido y vuelve a enviarla.',
     submitted: 'Te escribimos en cuanto la revisemos. Si hace falta cambiar algo, lo verás aquí.',
-    accepted: p.plan?.access === 'open' ? 'Ya tienes acceso al curso. Aquí ves tus pagos cuando te toquen.' : pay.next || p.plan?.next ? 'Abajo tienes los pagos para reservar tu plaza.' : 'Admisiones te indicará los siguientes pasos.',
+    accepted: p.access === 'open' ? 'Ya tienes acceso al curso.' : p.payment === 'pending' ? 'Para reservar tu plaza queda el pago. Lo tienes en el apartado Pagos.' : 'Admisiones te indicará los siguientes pasos.',
     rejected: 'Si tienes dudas, escríbenos y te lo explicamos.',
     withdrawn: 'Si quieres retomarla, escríbenos.',
   };
 
   // Una sola cosa que hacer ahora: lo que le toca al alumno, no al equipo
-  // Con el curso ya abierto, la cuota siguiente no es urgente: solo se destaca si se ha pasado la fecha
-  const mustPay = p.plan?.next ? p.plan.next.state === 'late' || (p.plan.next.state === 'next' && p.plan.access !== 'open') : pay.next?.status === 'pending';
   const todo =
     p.status === 'draft' || p.status === 'needs_changes'
       ? ready ? { label: 'Enviar mi solicitud', href: '#enviar' } : prog.required ? { label: prog.missing.length === 1 ? 'Subir el documento que falta' : 'Subir mis documentos', href: '#docs' } : null
-      : p.status === 'accepted' && mustPay ? { label: 'Ver mi pago pendiente', href: '#pagos' } : null;
+      : p.status === 'accepted' && p.mustPay ? { label: 'Ir a mi pago pendiente', href: STUDENT_PAY_PATH } : null;
 
   return (
     <div className="grid gap-10">
@@ -187,27 +92,26 @@ export default function StudentDashboard(p: DashboardProps) {
           </h1>
           <p className="text-[#0d1522]/70 mt-2 max-w-2xl">{sub[p.status]}</p>
           {todo && (
-            <a href={todo.href} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] !px-7 mt-5">
+            <Link href={todo.href} className="btn justify-center bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] min-h-[52px] !px-7 mt-5">
               {todo.label}
-            </a>
+            </Link>
           )}
         </div>
-        <ol className="grid grid-cols-3 gap-2" aria-label="Pasos de la admisión">
-          {['Documentación', 'Revisión', 'Pagos'].map((label, i) => {
-            const n = i + 1;
-            const done = n < step;
-            const active = n === step;
-            return (
-              <li key={label} aria-current={active ? 'step' : undefined} className="grid gap-2">
-                <span className={`h-1.5 rounded-full ${done || active ? 'bg-[#0063e6]' : 'bg-[#0a1f44]/12'} ${active && !done ? 'opacity-100' : ''}`} />
-                <span className={`text-xs sm:text-sm font-semibold ${active ? 'text-[#0a1f44]' : done ? 'text-[#0063e6]' : 'text-[#0d1522]/65'}`}>
-                  {done ? '✓ ' : ''}
-                  {label}
+        {steps.length > 0 && (
+          <ol className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-5 sm:p-6 grid gap-5 sm:grid-cols-3 sm:gap-6" aria-label="Estado de tu candidatura">
+            {steps.map((x, i) => (
+              <li key={x.label} aria-current={x.state === 'now' ? 'step' : undefined} className="flex sm:flex-col gap-3">
+                <span aria-hidden="true" className={`w-9 h-9 shrink-0 rounded-full grid place-items-center text-sm font-bold ${x.state === 'done' ? 'bg-[#0063e6] text-[#fff]' : x.state === 'now' ? 'ring-2 ring-[#0063e6] text-[#0063e6]' : 'bg-[#0a1f44]/[0.06] text-[#0d1522]/60'}`}>
+                  {x.state === 'done' ? <Check className="w-4 h-4" /> : i + 1}
+                </span>
+                <span>
+                  <span className="block font-semibold text-[#0a1f44]">{x.label}</span>
+                  <span className={`block text-sm mt-0.5 ${x.state === 'now' ? 'text-[#0052cc] font-semibold' : 'text-[#0d1522]/65'}`}>{x.text}{x.state === 'done' && when[i] ? ` el ${dateLabel(when[i]!)}` : ''}</span>
                 </span>
               </li>
-            );
-          })}
-        </ol>
+            ))}
+          </ol>
+        )}
         {notice && (
           <p role="status" className="rounded-xl bg-[#e6f4ea] text-[#1e6b34] px-4 py-3 text-sm font-semibold">
             {notice}
@@ -216,7 +120,7 @@ export default function StudentDashboard(p: DashboardProps) {
       </section>
 
       {p.call && <CallCard call={p.call} />}
-      {p.plan && p.plan.access !== 'not_started' && <CampusCard access={p.plan.access} />}
+      {p.access && p.access !== 'not_started' && <CampusCard access={p.access} />}
 
       {/* Documentación */}
       <section aria-labelledby="docs" className="grid gap-4">
@@ -349,89 +253,6 @@ export default function StudentDashboard(p: DashboardProps) {
         </section>
       )}
 
-      {/* Pagos */}
-      <section aria-labelledby="pagos" className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="pagos" className="scroll-mt-6 font-kinetic font-bold text-xl text-[#0a1f44]">
-            Pagos
-          </h2>
-          {pay.totalCents > 0 && (
-            <span className="text-sm text-[#0d1522]/65 tabular-nums">
-              Pagado {formatEurCents(pay.paidCents)} de {formatEurCents(pay.totalCents)}
-            </span>
-          )}
-        </div>
-        {p.plan && <PlanCard plan={p.plan} />}
-        {p.plan && livePayments.length === 0 ? null : livePayments.length === 0 ? (
-          <p className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-6 text-[#0d1522]/70">Cuando admisiones acepte tu solicitud, verás aquí {p.online ? 'tus cuotas y el botón para pagarlas' : 'los pagos para reservar tu plaza'}.</p>
-        ) : (
-          <>
-            <ul className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 divide-y divide-[#0a1f44]/[0.07] overflow-hidden">
-              {livePayments.map((x) => {
-                const key = `pay-${x.id}`;
-                const overdue = x.status === 'pending' && x.due_date && x.due_date < p.today;
-                return (
-                  <li key={x.id} className="p-4 sm:p-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-[#0a1f44]">{x.concept}</p>
-                        <StatusPill tone={x.status === 'paid' ? 'ok' : overdue ? 'warn' : x.status === 'receipt_uploaded' ? 'wait' : 'muted'}>
-                          {x.status === 'paid' && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
-                          {overdue ? 'Vencido' : PAYMENT_STATUS_LABEL[x.status]}
-                        </StatusPill>
-                      </div>
-                      <p className="text-sm text-[#0d1522]/65 mt-1 tabular-nums">
-                        <span className="font-kinetic font-bold text-lg text-[#0a1f44] mr-2">{formatEurCents(x.amount_cents)}</span>
-                        {x.status === 'paid' && x.paid_at ? `Pagado el ${dateLabel(x.paid_at)}` : x.due_date ? `Antes del ${dateLabel(x.due_date)}` : ''}
-                      </p>
-                      <p className="text-xs text-[#0d1522]/65 mt-1">
-                        Referencia: <span className="font-mono">{x.reference}</span>
-                      </p>
-                      {x.status === 'receipt_uploaded' && <p className="text-sm text-[#0d1522]/70 mt-2">Hemos recibido tu justificante. Lo confirmamos en cuanto llegue la transferencia.</p>}
-                      {errors[key] && (
-                        <p role="alert" className="mt-2 text-sm text-[#b42318]">
-                          {errors[key]}
-                        </p>
-                      )}
-                    </div>
-                    {(x.status === 'pending' || x.status === 'receipt_uploaded') && (
-                      <div className="flex flex-wrap gap-2 sm:justify-end">
-                        {x.status === 'pending' && (
-                          <a href={`/api/students/payments/${x.id}/flywire`} className="inline-flex items-center justify-center gap-2 rounded-full min-h-11 px-4 text-sm font-semibold bg-[#0063e6] text-[#fff] hover:bg-[#0052cc] transition-colors">
-                            Pagar con Flywire <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                          </a>
-                        )}
-                        <FilePicker
-                          label={x.status === 'receipt_uploaded' ? 'Cambiar justificante' : 'Subir justificante'}
-                          variant="ghost"
-                          busy={busyId === key}
-                          progress={progress}
-                          onFile={(f) => upload(key, f, 'receipt', (path) => post(`/api/students/payments/${x.id}/receipt`, { path, fileName: f.name }))}
-                        />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-5">
-                <p className="font-semibold text-[#0a1f44]">Con Flywire</p>
-                <p className="text-sm text-[#0d1522]/70 mt-1">Tarjeta o transferencia desde tu país y en tu moneda. El pago se marca solo cuando Flywire nos lo confirma.</p>
-              </div>
-              <div className="rounded-2xl bg-[#fff] ring-1 ring-[#0a1f44]/10 p-5">
-                <p className="font-semibold text-[#0a1f44]">Por transferencia bancaria</p>
-                {p.transferDetails ? (
-                  <p className="text-sm text-[#0d1522]/80 mt-1 whitespace-pre-line">{p.transferDetails}</p>
-                ) : (
-                  <p className="text-sm text-[#0d1522]/70 mt-1">Pide los datos bancarios a admisiones.</p>
-                )}
-                <p className="text-sm text-[#0d1522]/70 mt-2">Pon la referencia del pago en el concepto y sube aquí el justificante.</p>
-              </div>
-            </div>
-          </>
-        )}
-      </section>
     </div>
   );
 }
