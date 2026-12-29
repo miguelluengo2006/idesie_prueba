@@ -4,6 +4,7 @@
  */
 
 import { EXPLORING } from '@/lib/enroll';
+import { gisella, teamOnDuty } from '@/lib/gisellaSettings';
 import { waRecipient } from '@/lib/phone';
 
 export interface WaLast {
@@ -40,17 +41,10 @@ export type ConversationState = 'needs_team' | 'awaiting_tomas' | 'tomas' | 'tea
 const PENDING_MAX_DAYS = 10;
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
 
-/**
- * ¿Escribe Gisella el primero a quien deja sus datos y no nos ha escrito? Con false espera a que escriba la persona;
- * quien no escribe sale en «Hoy toca» para que le contacte el equipo.
- */
-export const TOMAS_STARTS: boolean = false;
-
-/**
- * ¿Conversa Gisella? Con false solo salen mensajes fijos (un aviso a quien no reservó y el recordatorio de la llamada)
- * y todo lo que escribe la gente le llega al equipo. Para que vuelva a conversar basta con ponerlo a true.
- */
-export const TOMAS_CHATS: boolean = false;
+/** ¿Escribe Gisella la primera a quien deja sus datos? ¿Conversa? ¿Salen plantillas? Lo dicen los ajustes del CRM (gisellaSettings.ts). */
+export const gisellaStarts = () => gisella().first && gisella().paid;
+export const gisellaChats = () => gisella().chat;
+export const paidOn = () => gisella().paid;
 
 /**
  * ¿Está el número de admisiones conectado a la API de Meta? Con true se contesta desde el CRM o Telegram.
@@ -59,16 +53,10 @@ export const TOMAS_CHATS: boolean = false;
  */
 export const WA_API: boolean = true;
 
-/**
- * ¿Se envían plantillas? Son mensajes de pago, y Meta no deja sacar de la API un número que los haya enviado en los
- * últimos 30 días. Con false no sale ninguna; responder dentro de las 24 h es gratis y sigue funcionando.
- */
-export const WA_TEMPLATES: boolean = false;
-
 /** ¿Se le puede contestar desde el CRM? Solo si escribió hace menos de 24 h; si no, se le escribe desde el móvil. */
-export const canReplyInCrm = (l: { wa_last_inbound_at?: string | null }, now = Date.now()): boolean => WA_API && (WA_TEMPLATES || (!!l.wa_last_inbound_at && now - Date.parse(l.wa_last_inbound_at) < 24 * 3600000));
+export const canReplyInCrm = (l: { wa_last_inbound_at?: string | null }, now = Date.now()): boolean => WA_API && (paidOn() || (!!l.wa_last_inbound_at && now - Date.parse(l.wa_last_inbound_at) < 24 * 3600000));
 
-export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TOMAS_STARTS && TOMAS_CHATS): boolean {
+export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = gisellaStarts()): boolean {
   if (!starts) return false;
   if (l.setter_mode !== 'ai' || l.status !== 'new') return false;
   // Sin prefijo de país no se le puede escribir: que salga en «Hoy toca» en vez de esperar para siempre
@@ -78,12 +66,14 @@ export function awaitingTomas(l: ConversationLead, now = Date.now(), starts = TO
   return now - new Date(l.created_at).getTime() <= PENDING_MAX_DAYS * 86400000;
 }
 
-export function conversationState(l: ConversationLead, now = Date.now(), chats = TOMAS_CHATS, api = WA_API): ConversationState {
+export function conversationState(l: ConversationLead, now = Date.now(), chats = gisellaChats(), api = WA_API): ConversationState {
   if (l.setter_mode === 'off') return 'paused';
-  if (awaitingTomas(l, now, TOMAS_STARTS && chats)) return 'awaiting_tomas';
+  if (awaitingTomas(l, now, gisellaStarts())) return 'awaiting_tomas';
   const has = (l.wa_count || 0) > 0 || !!l.wa_last;
   if (!has) return 'none';
-  if (chats && l.setter_mode === 'ai') return 'tomas';
+  // Si solo contesta cuando el equipo no está, lo que llega en horario le toca al equipo
+  const teamTurn = gisella().replyWhen === 'offhours' && l.wa_last?.direction === 'in' && teamOnDuty(now);
+  if (chats && l.setter_mode === 'ai' && !teamTurn) return 'tomas';
   if (api && l.wa_last?.direction === 'in' && OPEN.includes(l.status)) return 'needs_team';
   return 'team';
 }

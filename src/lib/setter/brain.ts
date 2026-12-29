@@ -13,6 +13,7 @@ import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/
 import { programFromInterest, quizSummary, sanitizeQuiz } from '@/lib/enroll';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { approvedLessons, lessonsBlock } from '@/lib/setter/lessons';
+import { gisella } from '@/lib/gisellaSettings';
 import { formatEur, toCents, upfrontCents } from '@/lib/shop';
 import { notifyLeadClosed } from '@/lib/setter/teamRelay';
 import { leadTimeZone, slotMenu } from '@/lib/setter/slots';
@@ -58,6 +59,9 @@ export function naturalize(text: string): string {
 export interface PromptExtras {
   onlinePrice?: string | null;
   lessons?: string[];
+  /** Indicaciones del equipo y lo que no debe decir (ajustes del CRM) */
+  notes?: string;
+  avoid?: string;
   /** Raíz de la web para los enlaces que puede compartir */
   site?: string;
 }
@@ -128,7 +132,7 @@ Tu respuesta final es el texto exacto del WhatsApp que se envía. Si no hace fal
 
 # Información oficial de IDESIE
 ${knowledge}
-${lessonsBlock(extras.lessons || [])}`;
+${lessonsBlock(extras.lessons || [])}${extras.notes ? `\n\n# Indicaciones del equipo\nSíguelas en todo lo que no contradiga las reglas que no puedes romper:\n${extras.notes}` : ''}${extras.avoid ? `\n\n# No digas nunca\n${extras.avoid}` : ''}`;
 }
 
 export const SETTER_TOOLS = [
@@ -376,8 +380,9 @@ export async function setterTurn(
   siteOrigin: string,
   opts: { nudge?: string } = {}
 ): Promise<{ reply: string | null; handoff: boolean; handoffReason?: string }> {
+  const cfg = gisella();
   const [onlinePrice, lessons] = await Promise.all([currentOnlinePrice(supabase), approvedLessons(supabase, lead.owner_id)]);
-  const system = buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice, lessons, site: siteOrigin });
+  const system = buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: cfg.givePrice ? onlinePrice : null, lessons, site: siteOrigin, notes: cfg.notes, avoid: cfg.avoid });
   const messages: any[] = toModelMessages(lead, history);
   // Retomar una conversación parada: la última palabra es de Gisella, así que se añade una indicación interna
   if (opts.nudge) {

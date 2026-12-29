@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { requireAgencyPrincipal } from '@/lib/agencyAccess';
 import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidUUID, sanitizeString } from '@/lib/validation';
-import { WA_TEMPLATES } from '@/lib/conversation';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { followupTemplateName, sendHumanMessage, sendTeamTemplate, setterEnabled } from '@/lib/setter/engine';
 import { withinServiceWindow } from '@/lib/whatsappCloud';
 
@@ -27,13 +27,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const g = await guard(req, id, false);
   if ('error' in g) return g.error;
+  const cfg = await loadGisella(g.lead.owner_id);
   const { data } = await supabaseAdmin.from('wa_messages').select('id, direction, author, body, status, created_at').eq('lead_id', id).order('created_at', { ascending: true }).limit(200);
   return NextResponse.json({
     messages: data || [],
     mode: g.lead.setter_mode,
     windowOpen: withinServiceWindow(g.lead.wa_last_inbound_at),
     setterOn: setterEnabled(),
-    canTemplate: WA_TEMPLATES && !!followupTemplateName(),
+    chat: cfg.chat,
+    canTemplate: cfg.paid && !!followupTemplateName(),
   });
 }
 
@@ -44,6 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ('error' in g) return g.error;
   const payload = await req.json().catch(() => ({}));
   if (payload?.template === 'followup') {
+    await loadGisella(g.lead.owner_id);
     const t = await sendTeamTemplate(supabaseAdmin, id);
     return t.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: t.error }, { status: 409 });
   }

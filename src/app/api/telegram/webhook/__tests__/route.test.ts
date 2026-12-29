@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOMAS_CHATS } from '@/lib/conversation';
+
+const cfg = vi.hoisted(() => ({ chat: false }));
+vi.mock('@/lib/bookingServer', () => ({ agencyOwner: async () => ({ id: 'o' }) }));
+vi.mock('@/lib/gisellaSettingsServer', () => ({ loadGisella: async () => cfg }));
 
 const sendHumanMessage = vi.fn();
 const sendTelegram = vi.fn().mockResolvedValue(true);
@@ -63,13 +66,13 @@ describe('POST /api/telegram/webhook', () => {
     expect(sendTelegram.mock.calls[0][0]).toContain('No se ha enviado: Han pasado más de 24 h');
   });
 
-  it('/ia devuelve la conversación a Gisella solo si conversa; si no, lo explica', async () => {
+  it('/ia devuelve la conversación a Gisella solo si está encendida; si no, lo explica', async () => {
+    cfg.chat = false;
     await POST(req(msg('/ia')));
-    if (!TOMAS_CHATS) {
-      expect(update).not.toHaveBeenCalled();
-      expect(sendTelegram.mock.calls[0][0]).toContain('ya no conversa');
-      return;
-    }
+    expect(update).not.toHaveBeenCalled();
+    expect(sendTelegram.mock.calls[0][0]).toContain('está apagada');
+    cfg.chat = true;
+    await POST(req(msg('/ia')));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ setter_mode: 'ai' }));
     expect(sendHumanMessage).not.toHaveBeenCalled();
   });

@@ -3,7 +3,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { parseInbound, validSignature } from '@/lib/whatsappCloud';
 import { agencyOwner } from '@/lib/bookingServer';
 import { recordInbound, replyIfAi, noteNoReply } from '@/lib/setter/engine';
-import { TOMAS_CHATS } from '@/lib/conversation';
+import { answersNow } from '@/lib/gisellaSettings';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { notifyInbound, notifyNewWhatsappLead } from '@/lib/setter/teamRelay';
 
 /**
@@ -43,15 +44,16 @@ export async function POST(req: NextRequest) {
 
   // Se guarda ya (Meta espera un 200 rápido) y la IA contesta después, con unos segundos de margen
   // por si la persona está escribiendo varios mensajes seguidos.
+  const aiNow = answersNow(await loadGisella(owner.id));
   const toAnswer: { leadId: string; waId: string }[] = [];
   const toTeam: { lead: { id: string; name: string; phone: string | null }; body: string }[] = [];
   const newLeads: { lead: { id: string; name: string; phone: string | null }; body: string; ai: boolean }[] = [];
   for (const m of messages) {
     const r = await recordInbound(supabaseAdmin, owner.id, m);
     if (!r) continue;
-    if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: TOMAS_CHATS && r.lead.setter_mode === 'ai' });
+    if (r.created) newLeads.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text, ai: aiNow && r.lead.setter_mode === 'ai' });
     // Si la conversación la lleva el equipo, el mensaje va a su grupo de Telegram; si no, contesta Gisella
-    if (!TOMAS_CHATS || r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
+    if (!aiNow || r.lead.setter_mode !== 'ai') toTeam.push({ lead: { id: r.lead.id, name: r.lead.name, phone: r.lead.phone }, body: m.text });
     else toAnswer.push({ leadId: r.lead.id, waId: m.waId });
   }
   after(async () => {

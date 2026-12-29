@@ -10,17 +10,17 @@ import WhatsAppThread from '@/components/portal/WhatsAppThread';
 import { EmptyState, Skeleton } from '@/components/portal/ui';
 import { leadInterest, statusMeta } from '@/components/portal/leadMeta';
 import { phoneFlag } from '@/lib/leadActions';
-import { STATE_LABEL, TOMAS_CHATS, conversationState, inboxOrder, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
+import { STATE_LABEL, gisellaChats, conversationState, inboxOrder, lastPreview, tomasFacts, type ConversationState } from '@/lib/conversation';
 import { formatCallDate, formatCallTime } from '@/lib/booking';
 import { cn } from '@/lib/utils';
 
 type Filter = 'all' | 'needs_team' | 'tomas' | 'team' | 'awaiting_tomas';
-const FILTERS: { id: Filter; label: string }[] = [
+const filters = (chat: boolean): { id: Filter; label: string }[] => [
   { id: 'all', label: 'Todas' },
   { id: 'needs_team', label: 'Te necesitan' },
-  ...(TOMAS_CHATS ? [{ id: 'tomas' as const, label: 'Gisella' }] : []),
+  ...(chat ? [{ id: 'tomas' as const, label: 'Gisella' }] : []),
   { id: 'team', label: 'Equipo' },
-  ...(TOMAS_CHATS ? [{ id: 'awaiting_tomas' as const, label: 'Por escribir' }] : []),
+  ...(chat ? [{ id: 'awaiting_tomas' as const, label: 'Por escribir' }] : []),
 ];
 
 const TZ = 'Europe/Madrid';
@@ -65,7 +65,7 @@ export default function ConversationsPage() {
   // Los avisos de Telegram antiguos llevan a ?aprende=1: ahora está en la pestaña de Gisella
   const learn = params?.get('aprende') === '1';
   useEffect(() => {
-    if (learn) router.replace('/portal/conversaciones');
+    if (learn) router.replace('/portal/gisella');
   }, [learn, router]);
 
   const rows = useMemo(() => {
@@ -107,7 +107,7 @@ export default function ConversationsPage() {
           <div className="min-w-0">
             <h1 className="text-[22px] md:text-[28px] leading-tight font-semibold">Conversaciones</h1>
             <p className="text-sm text-white/55 mt-1">
-              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'}{TOMAS_CHATS && ` · Gisella lleva ${counts.tomas}`}
+              {counts.needs_team > 0 ? `${counts.needs_team} ${counts.needs_team === 1 ? 'espera' : 'esperan'} tu respuesta` : 'Nadie espera respuesta del equipo'}{gisellaChats() && ` · Gisella lleva ${counts.tomas}`}
             </p>
           </div>
         </div>
@@ -130,7 +130,7 @@ export default function ConversationsPage() {
                 />
               </div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar">
-                {FILTERS.map((f) => (
+                {filters(gisellaChats()).map((f) => (
                   <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} className="pn-chip shrink-0">
                     {f.label}
                     <span className={cn('tabular-nums', filter === f.id ? 'opacity-70' : 'text-white/40')}>{counts[f.id]}</span>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Loader2, PauseCircle, Send, UserRound } from 'lucide-react';
-import { TOMAS_CHATS, WA_API } from '@/lib/conversation';
+import { WA_API, gisellaChats } from '@/lib/conversation';
 import { cn } from '@/lib/utils';
 
 interface Msg {
@@ -17,9 +17,9 @@ interface Msg {
 type Mode = 'ai' | 'human' | 'off';
 
 const AUTHOR: Record<Msg['author'], string> = { lead: '', ai: 'Gisella', human: 'Equipo', system: 'Plantilla' };
-export const MODES: { id: Mode; label: string; hint: string; icon: typeof Bot }[] = [
-  ...(TOMAS_CHATS ? [{ id: 'ai' as const, label: 'Gisella', hint: 'Gisella contesta sola', icon: Bot }] : []),
-  { id: 'human', label: TOMAS_CHATS ? 'Yo' : 'Activa', hint: TOMAS_CHATS ? 'Contestas tú; Gisella no escribe' : 'Contesta el equipo', icon: UserRound },
+const modes = (chat: boolean): { id: Mode; label: string; hint: string; icon: typeof Bot }[] => [
+  ...(chat ? [{ id: 'ai' as const, label: 'Gisella', hint: 'Gisella contesta sola', icon: Bot }] : []),
+  { id: 'human', label: chat ? 'Yo' : 'Activa', hint: chat ? 'Contestas tú; Gisella no escribe' : 'Contesta el equipo', icon: UserRound },
   { id: 'off', label: 'Pausa', hint: 'Nadie escribe a esta persona', icon: PauseCircle },
 ];
 
@@ -61,7 +61,8 @@ export default function WhatsAppThread({
   showModes?: boolean;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [mode, setMode] = useState<Mode>(TOMAS_CHATS ? 'ai' : 'human');
+  const [mode, setMode] = useState<Mode>(gisellaChats() ? 'ai' : 'human');
+  const [chat, setChat] = useState(gisellaChats());
   const [windowOpen, setWindowOpen] = useState(false);
   const [setterOn, setSetterOn] = useState(false);
   const [canTemplate, setCanTemplate] = useState(false);
@@ -77,7 +78,8 @@ export default function WhatsAppThread({
     if (res.ok) {
       const d = await res.json();
       setMessages(d.messages || []);
-      setMode(!TOMAS_CHATS && d.mode !== 'off' ? 'human' : d.mode || 'ai');
+      setChat(!!d.chat);
+      setMode(!d.chat && d.mode !== 'off' ? 'human' : d.mode || 'ai');
       setWindowOpen(!!d.windowOpen);
       setSetterOn(!!d.setterOn);
       setCanTemplate(!!d.canTemplate);
@@ -158,24 +160,24 @@ export default function WhatsAppThread({
         </p>
       )}
 
-      {WA_API && TOMAS_CHATS && showModes && (
+      {WA_API && chat && showModes && (
         <div className={cn('flex items-center gap-3 flex-wrap', fill && 'px-4 py-2.5 border-b border-white/10')}>
           <div role="radiogroup" aria-label="Quién contesta" className="pn-seg">
-            {MODES.map((m) => (
+            {modes(chat).map((m) => (
               <button key={m.id} role="radio" aria-checked={mode === m.id} title={m.hint} onClick={() => changeMode(m.id)} className="pn-seg-btn">
                 <m.icon className="w-3.5 h-3.5" aria-hidden="true" />
                 {m.label}
               </button>
             ))}
           </div>
-          <span className="text-xs text-white/55">{MODES.find((m) => m.id === mode)?.hint}</span>
+          <span className="text-xs text-white/55">{modes(chat).find((m) => m.id === mode)?.hint}</span>
         </div>
       )}
 
       <ol ref={listRef} className={cn('flex flex-col gap-1.5 overflow-y-auto overscroll-contain', fill ? 'flex-1 min-h-0 px-4 py-4' : 'max-h-[46vh] pr-1')} aria-label="Mensajes" aria-live="polite">
         {messages.length === 0 && (
           <li className="m-auto max-w-xs text-center text-sm text-white/50">
-            {TOMAS_CHATS && mode === 'ai' ? 'Aún no hay mensajes. Gisella le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
+            {chat && mode === 'ai' ? 'Aún no hay mensajes. Gisella le escribirá en cuanto pueda (hace falta la plantilla de primer mensaje aprobada).' : 'Todavía no hay mensajes de WhatsApp con esta persona.'}
           </li>
         )}
         {messages.map((m, i) => {
@@ -213,7 +215,7 @@ export default function WhatsAppThread({
                 rows={Math.min(5, Math.max(1, draft.split('\n').length))}
                 value={draft}
                 disabled={busy}
-                placeholder={TOMAS_CHATS && mode === 'ai' ? 'Escribe para tomar el control (Gisella dejará de contestar)…' : 'Escribe un mensaje…'}
+                placeholder={chat && mode === 'ai' ? 'Escribe para tomar el control (Gisella dejará de contestar)…' : 'Escribe un mensaje…'}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

@@ -9,7 +9,10 @@ import { PROPOSED_ACTIONS, actionLabel, gisellaPrompt, type ChatTurn, type Gisel
 import { listPlans } from '@/lib/installmentsServer';
 import { phoneCountry } from '@/lib/leadActions';
 import { loadLeadsWithChat } from '@/lib/leadsServer';
-import { currentOnlinePrice } from '@/lib/setter/brain';
+import type { GisellaSettings } from '@/lib/gisellaSettings';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
+import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize } from '@/lib/setter/brain';
+import { approvedLessons } from '@/lib/setter/lessons';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCards';
 import { dueToday, handoffs } from '@/lib/todayWork';
@@ -31,6 +34,7 @@ export class GisellaError extends Error {}
 /** Una respuesta de Gisella: texto y tarjetas para confirmar. Las herramientas solo leen, y solo datos de esta cuenta. */
 export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { site: string; focusId?: string | null; now?: number }): Promise<{ text: string; cards: GisellaCard[] }> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new GisellaError('Falta la clave de la IA en Vercel (ANTHROPIC_API_KEY).');
+  await loadGisella(ownerId);
   const now = opts.now ?? Date.now();
   const cards: GisellaCard[] = [];
   let cache: Promise<any[]> | null = null;
@@ -153,4 +157,20 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
     if (e instanceof Anthropic.APIError) console.error('Gisella:', e.status, e.message);
     throw e;
   }
+}
+
+/** Cómo contestaría a un lead con unos ajustes, estén guardados o no. Sin herramientas: ni envía, ni reserva, ni toca el CRM. */
+export async function tryGisella(ownerId: string, turns: ChatTurn[], s: GisellaSettings, site: string): Promise<string> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new GisellaError('Falta la clave de la IA en Vercel (ANTHROPIC_API_KEY).');
+  const [price, lessons] = await Promise.all([currentOnlinePrice(supabaseAdmin), approvedLessons(supabaseAdmin, ownerId)]);
+  const system = `${buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: s.givePrice ? price : null, lessons, site, notes: s.notes, avoid: s.avoid })}
+
+# Prueba del equipo
+Esto es una prueba y ahora no tienes herramientas. Contesta igual que lo harías. Si necesitaras mirar huecos, reservar o pasar la conversación, escribe al final entre corchetes qué harías, por ejemplo: [Miraría los huecos libres].`;
+  const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
+  const res = await client.messages.create({ model: SETTER_MODEL(), max_tokens: 4000, system, messages: turns.map((t) => ({ role: t.role, content: t.text })) });
+  if (res.stop_reason === 'refusal') throw new GisellaError('No ha querido contestar a ese mensaje.');
+  const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
+  if (!text) throw new GisellaError('No ha contestado nada. Prueba con otro mensaje.');
+  return text.includes('[SIN_RESPUESTA]') ? '[No contestaría a este mensaje]' : naturalize(text);
 }

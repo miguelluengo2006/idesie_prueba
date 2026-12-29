@@ -5,6 +5,7 @@ import { getEffectiveOwnerId, canWrite } from '@/lib/teamUtils';
 import { isValidEmail, isValidUUID, sanitizeString } from '@/lib/validation';
 import { isLeadStatus } from '@/lib/admissions';
 import { upsertContacts } from '@/lib/crmServer';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { loadLeadsWithChat } from '@/lib/leadsServer';
 import { runAutoDiscard } from '@/lib/autoDiscard';
 
@@ -30,10 +31,10 @@ export async function GET(req: NextRequest) {
   // Lo que lleva una semana sin moverse se descarta solo antes de enseñar la lista
   const autoDiscarded = await runAutoDiscard(supabaseAdmin, ownerId);
 
-  const leads = await loadLeadsWithChat(ownerId).catch((e) => (console.error('Leads fetch error:', e), null));
+  const [cfg, leads] = await Promise.all([loadGisella(ownerId), loadLeadsWithChat(ownerId).catch((e) => (console.error('Leads fetch error:', e), null))]);
   if (!leads) return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
 
-  return NextResponse.json({ leads, autoDiscarded });
+  return NextResponse.json({ leads, autoDiscarded, gisella: { chat: cfg.chat, replyWhen: cfg.replyWhen, paid: cfg.paid, first: cfg.first } });
 }
 
 // POST /api/leads - alta manual de un lead (te escribió por teléfono, en una feria, por WhatsApp…)

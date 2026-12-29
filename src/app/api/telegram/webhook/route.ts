@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { TOMAS_CHATS } from '@/lib/conversation';
+import { agencyOwner } from '@/lib/bookingServer';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendTelegram } from '@/lib/telegram';
 import { sendHumanMessage } from '@/lib/setter/engine';
@@ -41,9 +42,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  const owner = await agencyOwner();
+  const cfg = owner ? await loadGisella(owner.id) : null;
   const who = String(msg.from?.first_name || 'el equipo').slice(0, 40);
-  if (command.kind === 'ai' && !TOMAS_CHATS) {
-    await sendTelegram('Gisella ya no conversa: contéstale tú respondiendo al aviso.', undefined, msg.message_id, 'team');
+  if (command.kind === 'ai' && !cfg?.chat) {
+    await sendTelegram('Gisella está apagada en sus ajustes: contéstale tú respondiendo al aviso.', undefined, msg.message_id, 'team');
     return NextResponse.json({ ok: true });
   }
   if (command.kind === 'ai' || command.kind === 'off') {

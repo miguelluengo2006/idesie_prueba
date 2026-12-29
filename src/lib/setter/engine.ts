@@ -1,6 +1,6 @@
 /**
  * El motor del setter: une WhatsApp, el CRM y la IA.
- *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono. Solo si TOMAS_STARTS.
+ *  - startConversation: primer mensaje (plantilla aprobada) en cuanto entra un lead con teléfono. Solo si está activado en sus ajustes.
  *  - handleInbound: cada mensaje que llega por WhatsApp se guarda en su lead y, si la IA lleva la conversación, contesta.
  *  - runPendingFirstContacts: los leads que entraron sin poder escribirles (sin plantilla aún) reciben su primer mensaje en cuanto se pueda.
  *  - runFollowups: si no responde, hasta 3 recordatorios (al día siguiente, a los 3 días y a los 7) y se para.
@@ -17,7 +17,9 @@ import { EXPLORING } from '@/lib/enroll';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { isValidEmail } from '@/lib/validation';
 import { esc } from '@/lib/emailTemplates';
-import { TOMAS_CHATS, TOMAS_STARTS, WA_API, WA_TEMPLATES } from '@/lib/conversation';
+import { WA_API, gisellaChats, gisellaStarts, paidOn } from '@/lib/conversation';
+import { FOLLOWUP_STEPS, dayAllowed, gisella } from '@/lib/gisellaSettings';
+import { CONTACT } from '@/lib/bim';
 
 const LEAD_FIELDS = 'id, owner_id, name, phone, email, status, notes, answers, message, created_at, setter_mode, wa_last_inbound_at, setter_followups, contact_attempts, last_contact_at, call_at';
 const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
@@ -27,6 +29,10 @@ const OPEN = ['new', 'contacted', 'admission', 'call', 'followup'];
  */
 export const FOLLOWUP_DAYS = [1];
 export const DISCARD_AFTER_DAYS = 3;
+/** Conversaciones más viejas que esto ya no se retoman solas. */
+const STALE_DAYS = 10;
+/** Nombre de una plantilla de Meta: el de los ajustes del CRM o, si está vacío, el de Vercel. */
+const templateName = (own: string, env: string | undefined) => own.trim() || env?.trim() || '';
 
 export function setterEnabled(): boolean {
   return whatsappConfigured() && !!process.env.ANTHROPIC_API_KEY?.trim() && process.env.SETTER_ENABLED !== 'false';
@@ -75,8 +81,8 @@ function contactUpdate(lead: any, now = new Date()) {
 /** Primer mensaje al lead (plantilla aprobada, porque es él quien no ha escrito todavía). */
 export async function startConversation(supabase: SupabaseClient, leadId: string): Promise<{ sent: boolean; reason?: string }> {
   if (!setterEnabled()) return { sent: false, reason: 'setter apagado o sin configurar' };
-  if (!TOMAS_STARTS) return { sent: false, reason: 'no aplica: Gisella espera a que escriba la persona' };
-  const template = process.env.WHATSAPP_TEMPLATE_FIRST?.trim();
+  if (!gisellaStarts()) return { sent: false, reason: 'no aplica: Gisella espera a que escriba la persona' };
+  const template = templateName(gisella().templateFirst, process.env.WHATSAPP_TEMPLATE_FIRST);
   if (!template) return { sent: false, reason: 'falta WHATSAPP_TEMPLATE_FIRST' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
   if (!lead || lead.setter_mode !== 'ai' || !OPEN.includes(lead.status)) return { sent: false, reason: 'no aplica' };
@@ -88,7 +94,7 @@ export async function startConversation(supabase: SupabaseClient, leadId: string
   if (!res.ok) return { sent: false, reason: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'system', body: `Primer contacto (plantilla «${template}») sobre ${interest}`, wa_message_id: res.id, status: 'sent' });
   // Si Gisella no conversa, este es el único aviso: cuenta ya como seguimiento para que no salga un segundo mensaje
-  await supabase.from('leads').update({ ...contactUpdate(lead), ...(TOMAS_CHATS ? {} : { setter_followups: 1 }), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
+  await supabase.from('leads').update({ ...contactUpdate(lead), ...(gisellaChats() ? {} : { setter_followups: 1 }), ...(lead.status === 'new' ? { status: 'contacted' } : {}) }).eq('id', lead.id);
   return { sent: true };
 }
 
@@ -137,7 +143,7 @@ const FIRST_REPLY_PROMPT =
 
 /** La IA contesta, salvo que una persona haya tomado la conversación o haya llegado otro mensaje justo después. */
 export async function replyIfAi(supabase: SupabaseClient, leadId: string, triggeredByWaId: string, siteOrigin: string): Promise<{ replied: boolean; reason?: string }> {
-  if (!TOMAS_CHATS) return { replied: false, reason: 'lo lleva una persona' };
+  if (!gisellaChats()) return { replied: false, reason: 'lo lleva una persona' };
   if (!setterEnabled()) return { replied: false, reason: 'setter apagado' };
   const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
   if (!lead || lead.setter_mode !== 'ai') return { replied: false, reason: 'lo lleva una persona' };
@@ -190,7 +196,7 @@ export async function sendHumanMessage(supabase: SupabaseClient, leadId: string,
 
 /** El equipo reabre una conversación cerrada (más de 24 h) con la plantilla de seguimiento aprobada. */
 export function followupTemplateName(): string | null {
-  return process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim() || null;
+  return templateName(gisella().templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP) || null;
 }
 export async function sendTeamTemplate(supabase: SupabaseClient, leadId: string): Promise<{ ok: boolean; error?: string }> {
   const template = followupTemplateName();
@@ -207,12 +213,12 @@ export async function sendTeamTemplate(supabase: SupabaseClient, leadId: string)
 }
 
 /** ¿Toca recordatorio? Sin respuesta desde nuestro último mensaje y han pasado los días de su turno. */
-export function followupDue(lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null }, now = Date.now()): boolean {
+export function followupDue(lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null }, now = Date.now(), days: number[] = FOLLOWUP_DAYS): boolean {
   const n = lead.setter_followups || 0;
-  if (n >= FOLLOWUP_DAYS.length || !lead.last_contact_at) return false;
+  if (n >= days.length || !lead.last_contact_at) return false;
   const lastOut = new Date(lead.last_contact_at).getTime();
   if (lead.wa_last_inbound_at && new Date(lead.wa_last_inbound_at).getTime() > lastOut) return false; // ya contestó
-  const wait = (FOLLOWUP_DAYS[n] - (n ? FOLLOWUP_DAYS[n - 1] : 0)) * 86400000;
+  const wait = (days[n] - (n ? days[n - 1] : 0)) * 86400000;
   return now - lastOut >= wait - 3600000;
 }
 
@@ -221,7 +227,7 @@ export const PENDING_MAX_DAYS = 10;
 export function awaitingFirstContact(
   lead: { setter_mode?: string | null; status?: string | null; contact_attempts?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; created_at?: string | null; call_at?: string | null },
   now = Date.now(),
-  starts = TOMAS_STARTS,
+  starts = gisellaStarts(),
 ): boolean {
   if (!starts) return false;
   if (lead.setter_mode !== 'ai' || lead.status !== 'new' || lead.call_at) return false;
@@ -237,15 +243,16 @@ export const NOTICE_AFTER_MIN = 20;
  * ni a quien dijo que solo está mirando, ni de noche en su país.
  */
 export function noticeDue(lead: Parameters<typeof awaitingFirstContact>[0] & { phone?: string | null; answers?: any }, now = Date.now()): boolean {
-  if (!awaitingFirstContact(lead, now, TOMAS_STARTS)) return false;
-  if (!lead.created_at || now - new Date(lead.created_at).getTime() < NOTICE_AFTER_MIN * 60000) return false;
+  if (!awaitingFirstContact(lead, now, gisellaStarts())) return false;
+  if (!lead.created_at || now - new Date(lead.created_at).getTime() < Math.max(NOTICE_AFTER_MIN, gisella().firstAfterMin) * 60000) return false;
   if (lead.answers?.timeline === EXPLORING) return false;
-  return !isQuietHour(leadTimeZone(lead as any).tz, now);
+  const { tz } = leadTimeZone(lead as any);
+  return dayAllowed(tz, now) && !isQuietHour(tz, now);
 }
 
 /** Manda el primer mensaje a todos los que esperan a Gisella (hasta `limit`). Devuelve cuántos se han enviado. */
 export async function runPendingFirstContacts(supabase: SupabaseClient, ownerId: string, limit = 25): Promise<number> {
-  if (!TOMAS_STARTS || !setterEnabled() || !process.env.WHATSAPP_TEMPLATE_FIRST?.trim()) return 0;
+  if (!gisellaStarts() || !setterEnabled() || !templateName(gisella().templateFirst, process.env.WHATSAPP_TEMPLATE_FIRST)) return 0;
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').eq('status', 'new').order('created_at', { ascending: true });
   let sent = 0;
   for (const lead of (data || []).filter((l: any) => noticeDue(l)).slice(0, limit)) {
@@ -268,16 +275,17 @@ export const NUDGE_AFTER_H = 4;
 export function nextNudge(
   lead: { setter_followups?: number | null; last_contact_at?: string | null; wa_last_inbound_at?: string | null; call_at?: string | null; status?: string | null },
   now = Date.now(),
+  o: { days: number[]; discardAfter: number; nudgeHours: number } = { days: FOLLOWUP_DAYS, discardAfter: DISCARD_AFTER_DAYS, nudgeHours: NUDGE_AFTER_H },
 ): 'ai' | 'template' | 'discard' | null {
   if (lead.call_at) return null;
   if (!lead.last_contact_at) return null;
   const lastOut = new Date(lead.last_contact_at).getTime();
   const lastIn = lead.wa_last_inbound_at ? new Date(lead.wa_last_inbound_at).getTime() : 0;
   if (lastIn > lastOut) return null; // ya contestó: le toca a Gisella, no un recordatorio
-  if (lastIn && (lead.setter_followups || 0) === 0 && now - lastIn < 23 * 3600000 && now - lastOut >= NUDGE_AFTER_H * 3600000) return 'ai';
-  if (followupDue(lead, now)) return 'template';
+  if (lastIn && (lead.setter_followups || 0) === 0 && now - lastIn < 23 * 3600000 && now - lastOut >= o.nudgeHours * 3600000) return 'ai';
+  if (followupDue(lead, now, o.days)) return 'template';
   // Ya se le escribió para seguir y no ha contestado: se descarta (salvo si él mismo lo dejó para más adelante)
-  if ((lead.setter_followups || 0) >= FOLLOWUP_DAYS.length && lead.status !== 'followup' && now - lastOut >= DISCARD_AFTER_DAYS * 86400000 - 3600000) return 'discard';
+  if ((lead.setter_followups || 0) >= o.days.length && lead.status !== 'followup' && now - lastOut >= o.discardAfter * 86400000 - 3600000) return 'discard';
   return null;
 }
 
@@ -289,23 +297,26 @@ export function localHour(tz: string, now = Date.now()): number {
   const h = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now));
   return Number(h) % 24;
 }
-export const QUIET_HOURS = { from: 21, to: 9 };
-export const isQuietHour = (tz: string, now = Date.now()) => {
+export const isQuietHour = (tz: string, now = Date.now(), from = gisella().quietFrom, to = gisella().quietTo) => {
   const h = localHour(tz, now);
-  return h >= QUIET_HOURS.from || h < QUIET_HOURS.to;
+  return h >= from || h < to;
 };
 
 /** Seguimientos (los lanzan la tarea de cada hora y la diaria). Devuelve cuántos mensajes se han enviado. */
 export async function runFollowups(supabase: SupabaseClient, ownerId: string, siteOrigin = ''): Promise<number> {
-  const template = process.env.WHATSAPP_TEMPLATE_FOLLOWUP?.trim();
+  const template = templateName(gisella().templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP);
+  const cfg = gisella();
   // Sin conversación automática no hay seguimientos ni descarte por no contestarlos: decide el equipo
-  if (!TOMAS_CHATS || !setterEnabled()) return 0;
+  if (!cfg.chat || !setterEnabled()) return 0;
+  const plan = { days: FOLLOWUP_STEPS.slice(0, cfg.followups), discardAfter: cfg.discardAfterDays, nudgeHours: cfg.nudgeHours };
   const { data } = await supabase.from('leads').select(LEAD_FIELDS).eq('owner_id', ownerId).eq('setter_mode', 'ai').in('status', ['new', 'contacted', 'followup']);
   let sent = 0;
   const discarded: string[] = [];
   for (const lead of data || []) {
-    const kind = nextNudge(lead);
-    if (!kind) continue;
+    // Al encenderla no se escribe de golpe a conversaciones de hace semanas
+    const kind = nextNudge(lead, Date.now(), plan);
+    if (kind !== 'discard' && Date.now() - Date.parse(lead.last_contact_at || '') > STALE_DAYS * 86400000) continue;
+    if (!kind || (kind === 'ai' && !cfg.nudge) || (kind === 'discard' && !(cfg.discard && cfg.followups > 0))) continue;
     if (kind === 'discard') {
       const note = `[${new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' })}] Descartado automáticamente: no contestó al mensaje de seguimiento.`;
       const { error } = await supabase
@@ -318,7 +329,7 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
     }
     const to = waRecipient(lead.phone);
     if (!to) continue;
-    if (isQuietHour(leadTimeZone(lead).tz)) continue; // de noche en su país: se le escribe en la siguiente pasada
+    if (isQuietHour(leadTimeZone(lead).tz) || !dayAllowed(leadTimeZone(lead).tz)) continue; // de noche en su país: se le escribe en la siguiente pasada
     if (kind === 'ai') {
       try {
         const past = await history(supabase, lead.id);
@@ -337,6 +348,17 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
       } catch (e) {
         console.error('setter: no se pudo retomar la conversación', e);
       }
+      continue;
+    }
+    const step = (lead.setter_followups || 0) + 1;
+    if (!cfg.paid) {
+      // Sin mensajes de pago, el seguimiento va por email a quien lo tenemos
+      const name = firstName(lead.name);
+      const text = `Hola${name ? ` ${name}` : ''}, te escribimos de admisiones de IDESIE por si te quedó alguna duda sobre ${lead.answers?.needs?.[0] || 'el Máster BIM'}. Si quieres verlo con nosotros, elige aquí el día y la hora de una llamada de 30 minutos: ${CONTACT.bookingUrl}`;
+      const mail = await emailLead(supabase, ownerId, lead, '¿Te quedó alguna duda? · IDESIE', text, CONTACT.bookingUrl, 'Si prefieres que no te escribamos más, responde a este correo y te quitamos.', `followup-${lead.id}-${step}`);
+      if (!mail.ok) continue;
+      await supabase.from('leads').update({ ...contactUpdate(lead), setter_followups: step }).eq('id', lead.id);
+      sent++;
       continue;
     }
     if (!template) continue;
@@ -364,16 +386,21 @@ export async function runFollowups(supabase: SupabaseClient, ownerId: string, si
  * WHATSAPP_TEMPLATE_REMINDER. Si no se puede de ninguna forma, se avisa al equipo para que lo haga a mano.
  */
 export const REMINDER_WINDOW_H = { from: 0.75, to: 3 };
+/** El del día anterior: con margen para esperar a que sea de día en su país. */
+export const DAY_WINDOW_H = { from: 14, to: 28 };
+const REMINDER_MARK = { hours: 'call_reminder', day: 'call_reminder_day' } as const;
 
 export function reminderDue(
   lead: { status?: string | null; call_at?: string | null; answers?: any },
   now = Date.now(),
+  kind: 'hours' | 'day' = 'hours',
 ): boolean {
   if (!lead.call_at || !OPEN.includes(lead.status || '')) return false;
   const at = new Date(lead.call_at).getTime();
   if (Number.isNaN(at)) return false;
-  if (lead.answers?.call_reminder === new Date(at).toISOString()) return false; // ya avisado de esta llamada
-  return at - now >= REMINDER_WINDOW_H.from * 3600000 && at - now <= REMINDER_WINDOW_H.to * 3600000;
+  const w = kind === 'day' ? DAY_WINDOW_H : REMINDER_WINDOW_H;
+  if (lead.answers?.[REMINDER_MARK[kind]] === new Date(at).toISOString()) return false; // ya avisado de esta llamada
+  return at - now >= w.from * 3600000 && at - now <= w.to * 3600000;
 }
 
 /** Variables de la plantilla: nombre, día y hora en la zona del lead («11:00 (hora de Colombia)»). */
@@ -401,74 +428,72 @@ export function meetCode(url: unknown): string | null {
   return m ? m[1] : null;
 }
 
-/** Recordatorio de la llamada por email, cuando el WhatsApp no está en la API. */
-async function emailReminder(supabase: SupabaseClient, ownerId: string, lead: any, text: string): Promise<{ ok: boolean; error?: string }> {
+/** Email sencillo a un lead. El enlace, si lo hay, va al final del texto. */
+async function emailLead(supabase: SupabaseClient, ownerId: string, lead: any, subject: string, text: string, link: string | null, footer: string, key: string): Promise<{ ok: boolean; error?: string }> {
   if (!isValidEmail(lead.email || '')) return { ok: false, error: 'no tenemos su email' };
   try {
     const mailer = await resolveLeadMailer(supabase, ownerId);
     if (!mailer) return { ok: false, error: 'el correo no está configurado' };
-    const [, day, time] = reminderParams(lead);
-    const meet = lead.answers?.meet?.url;
-    const html = `<p>${esc(meet ? text.slice(0, text.lastIndexOf(' ')) : text)}${meet ? ` <a href="${esc(meet)}">${esc(meet)}</a>` : ''}</p><p>Si necesitas cambiar la hora, responde a este correo.</p><p>Admisiones · IDESIE</p>`;
-    await sendLeadMail(mailerFor(mailer, lead.email), { subject: `Tu llamada con IDESIE: ${day}, ${time}`, html, text: `${text}\n\nSi necesitas cambiar la hora, responde a este correo.\n\nAdmisiones · IDESIE`, replyTo: mailer.to.split(',')[0].trim(), idempotencyKey: `call-reminder-${lead.id}-${lead.call_at}` });
+    const body = link && text.endsWith(link) ? text.slice(0, -link.length).trimEnd() : text;
+    const html = `<p>${esc(body)}${body !== text ? ` <a href="${esc(link)}">${esc(link)}</a>` : ''}</p><p>${esc(footer)}</p><p>Admisiones · IDESIE</p>`;
+    await sendLeadMail(mailerFor(mailer, lead.email), { subject, html, text: `${text}\n\n${footer}\n\nAdmisiones · IDESIE`, replyTo: mailer.to.split(',')[0].trim(), idempotencyKey: key });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'no se pudo enviar el email' };
   }
 }
 
+/** Recordatorios de llamada: el día antes y unas horas antes, por WhatsApp o email según los ajustes. */
 export async function runCallReminders(supabase: SupabaseClient, ownerId: string, siteOrigin: string, now = Date.now()): Promise<number> {
-  if (WA_API && WA_TEMPLATES && !whatsappConfigured()) return 0;
-  const plainTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER?.trim();
-  const meetTemplate = process.env.WHATSAPP_TEMPLATE_REMINDER_MEET?.trim();
+  const cfg = gisella();
+  const kinds = [...(cfg.remindDayBefore ? ['day' as const] : []), ...(cfg.remindHoursBefore ? ['hours' as const] : [])];
+  if (!kinds.length) return 0;
+  const plainTemplate = templateName(cfg.templateReminder, process.env.WHATSAPP_TEMPLATE_REMINDER);
+  const meetTemplate = templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET);
   const { data } = await supabase
     .from('leads')
     .select(LEAD_FIELDS)
     .eq('owner_id', ownerId)
     .not('call_at', 'is', null)
     .gte('call_at', new Date(now).toISOString())
-    .lte('call_at', new Date(now + REMINDER_WINDOW_H.to * 3600000).toISOString());
+    .lte('call_at', new Date(now + (cfg.remindDayBefore ? DAY_WINDOW_H : REMINDER_WINDOW_H).to * 3600000).toISOString());
   let sent = 0;
-  for (const lead of (data || []).filter((l: any) => reminderDue(l, now))) {
-    const to = waRecipient(lead.phone);
-    const open = withinServiceWindow(lead.wa_last_inbound_at);
+  for (const lead of (data || []) as any[]) {
+    const kind = kinds.find((k) => reminderDue(lead, now, k));
+    if (!kind) continue;
+    // El del día antes puede esperar a que sea de día; el de unas horas antes, no
+    if (kind === 'day' && isQuietHour(leadTimeZone(lead).tz, now)) continue;
+    const at = new Date(lead.call_at).toISOString();
     const text = reminderText(lead, now);
+    const to = WA_API && whatsappConfigured() ? waRecipient(lead.phone) : null;
+    const open = withinServiceWindow(lead.wa_last_inbound_at, now);
     // Con videollamada: la plantilla con botón al Meet; si no la hay, la normal (el enlace le llega por email)
     const code = meetCode(lead.answers?.meet?.url);
     const template = code && meetTemplate ? meetTemplate : plainTemplate;
-    // Fuera de las 24 h y sin plantillas, el recordatorio va por email
-    const byEmail = !WA_API || (!open && !WA_TEMPLATES);
-    const res = byEmail
-      ? await emailReminder(supabase, ownerId, lead, text)
-      : !to
-      ? { ok: false, error: 'teléfono sin prefijo de país' }
-      : open
-        ? await sendText(to, text)
-        : template
-          ? await sendTemplate(to, template, reminderParams(lead), template === meetTemplate ? code! : undefined)
-          : { ok: false, error: 'la conversación de WhatsApp está cerrada (más de 24 h) y no hay plantilla de recordatorio configurada (WHATSAPP_TEMPLATE_REMINDER)' };
+    const byWa = cfg.remindBy !== 'email' && !!to && (open || (paidOn() && !!template));
+    const wa = byWa ? (open ? await sendText(to!, text) : await sendTemplate(to!, template, reminderParams(lead), template === meetTemplate ? code! : undefined)) : null;
+    const [, day, time] = reminderParams(lead);
+    const mail = !wa?.ok || cfg.remindBy === 'both'
+      ? await emailLead(supabase, ownerId, lead, `Tu llamada con IDESIE: ${day}, ${time}`, text, lead.answers?.meet?.url || null, 'Si necesitas cambiar la hora, responde a este correo.', `call-reminder-${kind}-${lead.id}-${at}`)
+      : null;
     // Se marca como hecho pase lo que pase: así no se repite cada hora
-    await supabase.from('leads').update({ answers: { ...(lead.answers || {}), call_reminder: new Date(lead.call_at).toISOString() }, updated_at: new Date().toISOString() }).eq('id', lead.id);
-    if (!res.ok) {
-      const meet = lead.answers?.meet?.url ? `\n🎥 ${String(lead.answers.meet.url).replace(/[<>&]/g, '')}` : '';
-      await sendTelegram(
-        `⚠️ <b>No se ha podido mandar el recordatorio de llamada</b>\n👤 ${String(lead.name).replace(/[<>&]/g, '')}${lead.phone ? ` · ${String(lead.phone).replace(/[<>&]/g, '')}` : ''}\n🗓 ${reminderParams(lead).slice(1).join(' a las ')}${meet}\n📝 ${String(res.error || 'error').replace(/[<>&]/g, '').slice(0, 300)}\nAvísale tú antes de la llamada.`,
-        { label: 'Abrir en el panel', url: `${siteOrigin.replace(/\/$/, '')}/portal/calls?open=${lead.id}` },
-      ).catch(() => false);
+    await supabase.from('leads').update({ answers: { ...(lead.answers || {}), [REMINDER_MARK[kind]]: at }, updated_at: new Date().toISOString() }).eq('id', lead.id);
+    if (wa?.ok) {
+      await saveMessage(supabase, {
+        owner_id: ownerId, lead_id: lead.id, direction: 'out', author: open && cfg.chat ? 'ai' : 'system',
+        body: open ? text : `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`, wa_message_id: (wa as any).id, status: 'sent',
+      });
+    }
+    if (wa?.ok || mail?.ok) {
+      sent++;
       continue;
     }
-    sent++;
-    if (byEmail) continue;
-    const [, day, time] = reminderParams(lead);
-    await saveMessage(supabase, {
-      owner_id: ownerId,
-      lead_id: lead.id,
-      direction: 'out',
-      author: open && TOMAS_CHATS ? 'ai' : 'system',
-      body: open ? text : `Recordatorio de la llamada del ${day} a las ${time} (plantilla «${template}»)`,
-      wa_message_id: (res as any).id,
-      status: 'sent',
-    });
+    const clean = (s: unknown) => String(s ?? '').replace(/[<>&]/g, '');
+    const meet = lead.answers?.meet?.url ? `\n🎥 ${clean(lead.answers.meet.url)}` : '';
+    await sendTelegram(
+      `⚠️ <b>No se ha podido mandar el recordatorio de llamada</b>\n👤 ${clean(lead.name)}${lead.phone ? ` · ${clean(lead.phone)}` : ''}\n🗓 ${day} a las ${time}${meet}\n📝 ${clean([wa && !wa.ok ? `WhatsApp: ${wa.error}` : '', mail?.error].filter(Boolean).join('. ')).slice(0, 300)}\nAvísale tú antes de la llamada.`,
+      { label: 'Abrir en el panel', url: `${siteOrigin.replace(/\/$/, '')}/portal/calls?open=${lead.id}` },
+    ).catch(() => false);
   }
   return sent;
 }

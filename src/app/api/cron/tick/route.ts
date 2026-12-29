@@ -5,7 +5,8 @@ import { runCallReminders, runFollowups, runPendingFirstContacts, setterEnabled 
 import { weeklyLearning } from '@/lib/setter/lessons';
 import { sendTelegram } from '@/lib/telegram';
 import { runInstallmentNotices } from '@/lib/installmentsServer';
-import { TOMAS_CHATS } from '@/lib/conversation';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
+import { runDocReminders } from '@/lib/docReminders';
 import { after } from 'next/server';
 
 /**
@@ -33,13 +34,15 @@ async function run(req: NextRequest) {
   const { data: owner } = await supabaseAdmin.from('profiles').select('id').order('created_at', { ascending: true }).limit(1).maybeSingle();
   if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+  const cfg = await loadGisella(owner.id);
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
   // Un solo aviso a quien dejó sus datos y no ha reservado
   const notices = await runPendingFirstContacts(supabaseAdmin, owner.id).catch((e) => (console.error('tick: notices', e), 0));
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: followups', e), 0));
   const installments = await runInstallmentNotices(siteOrigin).catch((e) => (console.error('tick: installments', e), { sent: 0, closed: 0 }));
+  const docs = await runDocReminders(owner.id, siteOrigin).catch((e) => (console.error('tick: docs', e), 0));
   // Una vez por semana Gisella repasa sus conversaciones y propone qué mejorar; el equipo lo aprueba en el CRM
-  if (TOMAS_CHATS && setterEnabled()) {
+  if (cfg.chat && setterEnabled()) {
     after(async () => {
       const r = await weeklyLearning(supabaseAdmin, owner.id).catch((e) => (console.error('tick: learning', e), null));
       if (r?.ok && r.proposed) {
@@ -47,7 +50,7 @@ async function run(req: NextRequest) {
       }
     });
   }
-  return NextResponse.json({ reminders, notices, followups, installments });
+  return NextResponse.json({ reminders, notices, followups, installments, docs });
 }
 
 export const POST = run;

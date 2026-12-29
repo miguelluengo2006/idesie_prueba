@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { sendTelegram, telegramConfigured } from '@/lib/telegram';
 import { buildDailyReport, type MetaDay } from '@/lib/dailyReport';
 import { runAutoDiscard } from '@/lib/autoDiscard';
+import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { runCallReminders, runFollowups, runPendingFirstContacts } from '@/lib/setter/engine';
 
 /**
@@ -43,8 +44,9 @@ export async function GET(req: NextRequest) {
   const { data: owner } = await supabaseAdmin.from('profiles').select('id').order('created_at', { ascending: true }).limit(1).maybeSingle();
   if (!owner) return NextResponse.json({ error: 'No owner' }, { status: 503 });
 
+  await loadGisella(owner.id);
   const discarded = await runAutoDiscard(supabaseAdmin, owner.id);
-  // Setter con IA: un seguimiento por WhatsApp a quien no ha contestado y descarte a los 3 días (también cada hora en /api/cron/tick)
+  // Lo que Gisella tenga activado en sus ajustes (también cada hora en /api/cron/tick)
   const firstContacts = await runPendingFirstContacts(supabaseAdmin, owner.id).catch(() => 0);
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const followups = await runFollowups(supabaseAdmin, owner.id, siteOrigin).catch(() => 0);

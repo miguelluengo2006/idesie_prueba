@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/AuthContext';
 import { LeadsContext, type Lead } from '@/app/portal/leads/context';
+import { applySettings } from '@/lib/gisellaSettings';
 import type { Cohort } from '@/lib/admissions';
 
 const POLL_MS = 45000;
@@ -31,6 +32,7 @@ export default function LeadsProvider({ enabled, children }: { enabled: boolean;
       if (!res.ok) return;
       const data = await res.json();
       const next: Lead[] = data.leads || [];
+      applySettings(data.gisella);
       // Las convocatorias son un extra: si falla (p. ej. la migración aún no se ha ejecutado) los leads siguen funcionando
       if (cohortsRes?.ok) {
         const cohortData = await cohortsRes.json().catch(() => null);

@@ -11,7 +11,7 @@
  *  - WHATSAPP_TEMPLATE_LANG    idioma de las plantillas (por defecto «es»)
  * Sin WHATSAPP_TOKEN y WHATSAPP_PHONE_NUMBER_ID no se envía nada.
  */
-import { WA_TEMPLATES } from '@/lib/conversation';
+import { paidOn } from '@/lib/conversation';
 import crypto from 'crypto';
 
 const GRAPH = 'https://graph.facebook.com/v25.0';
@@ -64,7 +64,7 @@ export function sendText(to: string, body: string): Promise<SendResult> {
 /** `urlButton`: la parte variable de la URL del primer botón (por ejemplo el código de la sala de Meet). */
 export function sendTemplate(to: string, name: string, params: string[] = [], urlButton?: string): Promise<SendResult> {
   // Único punto de salida de plantillas: apagadas, no sale ninguna desde ningún sitio
-  if (!WA_TEMPLATES) return Promise.resolve({ ok: false, error: 'Las plantillas de WhatsApp están apagadas.' });
+  if (!paidOn()) return Promise.resolve({ ok: false, error: 'Las plantillas de WhatsApp están apagadas.' });
   const components: any[] = [];
   if (params.length) components.push({ type: 'body', parameters: params.map((text) => ({ type: 'text', text: text.slice(0, 60) })) });
   if (urlButton) components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: urlButton.slice(0, 200) }] });

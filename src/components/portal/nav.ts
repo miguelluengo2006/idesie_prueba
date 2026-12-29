@@ -22,7 +22,7 @@ export const MAIN_SECTIONS: NavSection[] = [
   { id: 'hoy', label: 'Hoy', icon: ListTodo, pages: [{ label: 'Hoy', href: '/portal' }] },
   { id: 'leads', label: 'Leads', icon: Users, pages: [{ label: 'Leads', href: '/portal/leads' }] },
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, pages: [{ label: 'Llamadas', href: '/portal/calls' }, { label: 'Mi horario', href: '/portal/calls/horario' }] },
-  { id: 'chats', label: 'Chats', icon: MessagesSquare, pages: [{ label: 'Conversaciones', href: '/portal/conversaciones' }] },
+  { id: 'chats', label: 'Chats', icon: MessagesSquare, pages: [{ label: 'Conversaciones', href: '/portal/conversaciones' }, { label: 'Ajustes de Gisella', href: '/portal/gisella' }] },
   { id: 'alumnos', label: 'Alumnos', icon: GraduationCap, pages: [{ label: 'Alumnos', href: '/portal/solicitudes' }, { label: 'Cuotas', href: '/portal/cuotas' }, { label: 'Pedidos', href: '/portal/orders' }] },
 ];
 
