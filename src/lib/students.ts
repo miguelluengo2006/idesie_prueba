@@ -32,23 +32,25 @@ export const programOf = (m: Modality) => (m === 'online' ? ONLINE_PROGRAM : DEF
  * Los documentos que se piden en esa solicitud. Si el equipo los ha elegido para esa persona (doc_ids), exactamente esos
  * y en ese orden; si no, los de la lista general de su modalidad.
  */
-export function reqsFor<T extends { id: string; modality?: string; active?: boolean; application_id?: string | null }>(all: T[], app: { program: string; doc_ids?: string[] | null }): T[] {
-  if (app.doc_ids) return app.doc_ids.map((id) => all.find((r) => r.id === id)).filter((r): r is T => !!r).map((r) => ({ ...r, active: true }));
-  return all.filter((r) => r.active !== false && !r.application_id && (!r.modality || r.modality === 'all' || r.modality === modalityOf(app.program)));
+export function reqsFor<T extends { id: string; required?: boolean; modality?: string; active?: boolean; application_id?: string | null }>(all: T[], app: { program: string; doc_ids?: string[] | null; required_ids?: string[] | null }): T[] {
+  // Obligatorio u opcional también se puede decidir para esa persona
+  const own = (r: T): T => (app.required_ids ? { ...r, required: app.required_ids.includes(r.id) } : r);
+  if (app.doc_ids) return app.doc_ids.map((id) => all.find((r) => r.id === id)).filter((r): r is T => !!r).map((r) => own({ ...r, active: true }));
+  return all.filter((r) => r.active !== false && !r.application_id && (!r.modality || r.modality === 'all' || r.modality === modalityOf(app.program))).map(own);
 }
 
 /** La lista que manda el CRM: documentos existentes (id) o nuevos (texto), sin repetir. null si no es una lista. */
-export function cleanDocChoices(input: unknown): { id: string | null; label: string }[] | null {
+export function cleanDocChoices(input: unknown): { id: string | null; label: string; required: boolean }[] | null {
   if (!Array.isArray(input)) return null;
   const seen = new Set<string>();
-  const out: { id: string | null; label: string }[] = [];
+  const out: { id: string | null; label: string; required: boolean }[] = [];
   for (const d of input.slice(0, 40)) {
     const id = isUuid(d?.id) ? d.id : null;
     const label = String(d?.label ?? '').trim().slice(0, 120);
     const key = id || label.toLowerCase();
     if ((!id && label.length < 2) || seen.has(key)) continue;
     seen.add(key);
-    out.push({ id, label });
+    out.push({ id, label, required: d?.required !== false });
   }
   return out;
 }
@@ -176,7 +178,7 @@ export function docsProgress(reqs: DocRequirement[], docs: StudentDocument[]): D
       missing.push(r);
     }
   }
-  return { required: required.length, uploaded, approved, rejected, missing, complete: required.length > 0 && missing.length === 0 };
+  return { required: required.length, uploaded, approved, rejected, missing, complete: reqs.some((r) => r.active) && missing.length === 0 };
 }
 
 /** Puede enviarla a revisión: está completando o corrigiendo y no le falta nada obligatorio. */
@@ -195,7 +197,7 @@ export function applicationSteps(status: ApplicationStatus, docs: DocsProgress, 
   if (status === 'withdrawn') return [];
   const step = (label: string, state: ApplicationStep['state'], text: string) => ({ label, state, text });
   if (status === 'draft' || status === 'needs_changes') {
-    const text = status === 'needs_changes' ? 'Tienes algo que corregir' : noDocs || docs.complete ? 'Falta que la envíes' : docs.required ? `${docs.uploaded} de ${docs.required} subidos` : 'Preparando la lista';
+    const text = status === 'needs_changes' ? 'Tienes algo que corregir' : noDocs || docs.complete ? 'Falta que la envíes' : docs.required ? `${docs.uploaded} de ${docs.required} obligatorios` : 'Preparando la lista';
     return [step('Documentación', 'now', text), step('Revisión', 'todo', 'Cuando la envíes'), step('Decisión', 'todo', 'Te avisamos por email')];
   }
   const sent = step('Documentación', 'done', 'Enviada');

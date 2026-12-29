@@ -136,7 +136,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
             </div>
             {picking ? (
               <div className="rounded-2xl border border-[var(--portal-line)] p-4 grid gap-3">
-                <p className="text-sm text-white/60">Lo ve en su espacio al momento. Lo que ya haya subido se conserva.</p>
+                <p className="text-sm text-white/60">Marca qué le pides y si es obligatorio para enviar la solicitud. Lo ve en su espacio al momento. Lo que ya haya subido se conserva.</p>
                 <DocPicker catalog={d.catalog} value={picking} onChange={setPicking} />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setPicking(null)} className="pn-btn-ghost">Cancelar</button>
@@ -144,7 +144,7 @@ export default function AdmissionDetail({ id, token, cohorts, onClose, onChanged
                 </div>
               </div>
             ) : (
-              <button type="button" onClick={() => setPicking(d.requirements)} className="pn-btn-ghost justify-self-start">Elegir qué se le pide</button>
+              <button type="button" onClick={() => setPicking(d.requirements)} className="pn-btn-ghost justify-self-start">Elegir qué se le pide y qué es obligatorio</button>
             )}
             {d.requirements.length === 0 && !picking && <p className="text-sm text-white/50">Ahora no se le pide ningún documento.</p>}
             <ul className="grid gap-3 md:grid-cols-2 items-start">

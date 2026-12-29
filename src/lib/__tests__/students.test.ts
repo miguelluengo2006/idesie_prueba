@@ -139,7 +139,7 @@ describe('presencial y online en el mismo espacio', () => {
     // Lo elegido para esa persona manda, en su orden y aunque ya no esté en la lista general
     expect(reqsFor(reqs, { program, doc_ids: ['f', 'b', 'x'] }).map((r) => r.id)).toEqual(['f', 'b']);
     expect(reqsFor(reqs, { program, doc_ids: [] })).toEqual([]);
-    expect(cleanDocChoices([{ label: ' Visado ' }, { label: 'visado' }, { label: 'x' }, { id: base0, label: 'DNI' }, { id: base0 }])).toEqual([{ id: null, label: 'Visado' }, { id: base0, label: 'DNI' }]);
+    expect(cleanDocChoices([{ label: ' Visado ' }, { label: 'visado' }, { label: 'x' }, { id: base0, label: 'DNI' }, { id: base0 }])).toEqual([{ id: null, label: 'Visado', required: true }, { id: base0, label: 'DNI', required: true }]);
     expect(cleanDocChoices('no')).toBeNull();
     const base = { name: 'Ana Gómez', email: 'ana@example.com', phone: '+34 600 000 000', cohortId: '11111111-1111-4111-8111-111111111111' };
     expect(validateApplicationForm({ ...base, modality: 'online' })).toMatchObject({ values: { modality: 'online', cohortId: null } });
@@ -159,5 +159,23 @@ describe('estado de la candidatura', () => {
     expect(applicationSteps('rejected', none)[2].text).toBe('Solicitud cerrada');
     expect(applicationSteps('withdrawn', none)).toEqual([]);
     expect(JSON.stringify(applicationSteps('draft', none))).not.toContain('Pago');
+  });
+});
+
+import { cleanDocChoices as choices, reqsFor as forPerson } from '../students';
+describe('obligatorio según la persona', () => {
+  const r = (id: string, required: boolean) => ({ id, label: id, help: '', required, position: 0, active: true });
+  const list = [r('sol', true), r('cv', false), r('foto', false)];
+  const doc = { id: 'd', requirement_id: 'sol', label: '', file_name: '', mime: '', size_bytes: 1, status: 'pending' as const, review_note: '', created_at: '2026-12-29', reviewed_at: null };
+  const ready = (app: object, docs = [doc]) => canSubmit('draft', docsProgress(forPerson(list, { program: '', ...app }), docs));
+  it('lo elegido en su ficha manda sobre la lista general', () => {
+    expect(ready({})).toBe(true);
+    expect(ready({}, [])).toBe(false);
+    expect(ready({ doc_ids: ['sol', 'cv'], required_ids: ['sol', 'cv'] })).toBe(false);
+    expect(ready({ doc_ids: ['cv', 'foto'], required_ids: [] }, [])).toBe(true);
+    expect(forPerson(list, { program: '', doc_ids: ['cv'] })[0].required).toBe(false);
+  });
+  it('lo que manda el CRM conserva si es obligatorio', () => {
+    expect(choices([{ label: 'Visado', required: false }, { label: 'Carta' }])!.map((d) => d.required)).toEqual([false, true]);
   });
 });

@@ -6,7 +6,7 @@ import { loadAllRequirements } from '@/lib/studentsServer';
 export async function listAdmissions(ownerId: string) {
   const { data: apps, error } = await supabaseAdmin
     .from('student_applications')
-    .select('id, status, source, program, doc_ids, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone, last_login_at)')
+    .select('id, status, source, program, doc_ids, required_ids, cohort_id, lead_id, country, created_at, updated_at, submitted_at, students!inner(name, email, phone, last_login_at)')
     .eq('owner_id', ownerId)
     .order('updated_at', { ascending: false })
     .limit(500);

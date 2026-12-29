@@ -57,7 +57,7 @@ export default function StudentDashboard(p: DashboardProps) {
   const steps = applicationSteps(p.status, prog, p.noDocs);
   const when = [p.submittedAt, null, p.decidedAt];
   const headline: Record<ApplicationStatus, string> = {
-    draft: p.noDocs ? 'Tu espacio está listo' : prog.required ? ready ? 'Ya tienes todos los documentos' : `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
+    draft: p.noDocs ? 'Tu espacio está listo' : ready ? prog.required ? 'Ya tienes lo obligatorio' : 'Tu espacio está listo' : prog.required ? `Te ${prog.missing.length === 1 ? 'falta' : 'faltan'} ${prog.missing.length} de ${prog.required} documentos` : 'Estamos preparando la lista de documentos',
     needs_changes: 'Hay documentos que tienes que cambiar',
     submitted: 'Estamos revisando tu solicitud',
     accepted: p.access === 'open' || p.payment === 'done' ? 'Tu plaza está confirmada' : 'Tu solicitud está aceptada',
@@ -65,7 +65,7 @@ export default function StudentDashboard(p: DashboardProps) {
     withdrawn: 'Has retirado tu solicitud',
   };
   const sub: Record<ApplicationStatus, string> = {
-    draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Solo queda enviar la solicitud para que la revisemos.' : 'Cuando los tengas todos, envía la solicitud a revisión.',
+    draft: p.noDocs ? 'No necesitamos ningún documento tuyo. Envía la solicitud para que la revisemos.' : ready ? 'Ya puedes enviar la solicitud para que la revisemos. Si tienes algún documento opcional, súbelo antes.' : 'Cuando los tengas, envía la solicitud a revisión.',
     needs_changes: 'Mira las notas en rojo, sube el documento corregido y vuelve a enviarla.',
     submitted: 'Te escribimos en cuanto la revisemos. Si hace falta cambiar algo, lo verás aquí.',
     accepted: p.access === 'open' ? 'Ya tienes acceso al curso.' : p.payment === 'pending' ? 'Para reservar tu plaza queda el pago. Lo tienes en el apartado Pagos.' : 'Admisiones te indicará los siguientes pasos.',
@@ -150,7 +150,7 @@ export default function StudentDashboard(p: DashboardProps) {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-[#0a1f44]">{r.label}</p>
-                      {!r.required && <span className="text-xs text-[#0d1522]/65">Opcional</span>}
+                      {!r.required && <span className="text-xs text-[#0d1522]/65">Opcional, no hace falta para enviarla</span>}
                       {d ? (
                         <StatusPill tone={d.status === 'approved' ? 'ok' : d.status === 'rejected' ? 'warn' : 'wait'}>
                           {d.status === 'approved' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : d.status === 'rejected' ? <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> : <Clock className="w-3.5 h-3.5" aria-hidden="true" />}

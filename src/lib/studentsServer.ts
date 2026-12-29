@@ -58,7 +58,7 @@ export interface ApplicationRow {
   doc_ids: string[] | null;
 }
 
-export const APP_FIELDS = 'doc_ids, id, owner_id, student_id, lead_id, cohort_id, program, country, status, source, team_notes, submitted_at, decided_at, created_at, updated_at';
+export const APP_FIELDS = 'doc_ids, required_ids, id, owner_id, student_id, lead_id, cohort_id, program, country, status, source, team_notes, submitted_at, decided_at, created_at, updated_at';
 export const DOC_FIELDS = 'id, requirement_id, label, file_name, mime, size_bytes, status, review_note, created_at, reviewed_at';
 export const PAY_FIELDS = 'id, concept, amount_cents, due_date, reference, status, method, receipt_name, paid_at, created_at';
 const plain = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
@@ -241,21 +241,24 @@ export async function loadAllRequirements(ownerId: string): Promise<DocRequireme
 export const requirementsOf = async (app: ApplicationRow) => reqsFor(await loadAllRequirements(app.owner_id), app);
 
 /** Guarda qué documentos se piden a esta persona; los escritos a mano se crean solo para ella. */
-export async function setDocsForApplication(ownerId: string, appId: string, docs: { id: string | null; label: string }[]): Promise<boolean> {
+export async function setDocsForApplication(ownerId: string, appId: string, docs: { id: string | null; label: string; required: boolean }[]): Promise<boolean> {
   const all = await loadAllRequirements(ownerId);
   const ids: string[] = [];
+  const must: string[] = [];
   for (const [i, d] of docs.entries()) {
     if (d.id) {
       // Solo de la lista general o de esta misma solicitud
       const r = all.find((x) => x.id === d.id && (!x.application_id || x.application_id === appId));
       if (r) ids.push(r.id);
+      if (r && d.required) must.push(r.id);
       continue;
     }
-    const { data, error } = await supabaseAdmin.from('student_doc_requirements').insert({ owner_id: ownerId, application_id: appId, label: d.label, position: 100 + i }).select('id').single();
+    const { data, error } = await supabaseAdmin.from('student_doc_requirements').insert({ owner_id: ownerId, application_id: appId, label: d.label, required: d.required, position: 100 + i }).select('id').single();
     if (error || !data) return false;
     ids.push(data.id);
+    if (d.required) must.push(data.id);
   }
-  const { error } = await supabaseAdmin.from('student_applications').update({ doc_ids: ids, updated_at: new Date().toISOString() }).eq('id', appId).eq('owner_id', ownerId);
+  const { error } = await supabaseAdmin.from('student_applications').update({ doc_ids: ids, required_ids: must, updated_at: new Date().toISOString() }).eq('id', appId).eq('owner_id', ownerId);
   return !error;
 }
 

@@ -62,7 +62,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
           <section className="grid gap-3">
             <div>
               <h3 className="text-sm font-semibold">Documentos que se piden</h3>
-              <p className="text-xs text-white/50 mt-1">El alumno los ve en este orden. Si quitas uno, los archivos ya subidos se conservan.</p>
+              <p className="text-xs text-white/50 mt-1">El alumno los ve en este orden. Si quitas uno, los archivos ya subidos se conservan. Lo obligatorio de aquí se puede cambiar para cada persona en su ficha.</p>
             </div>
             {reqs.length === 0 && <p className="text-sm text-white/50">Aún no hay ninguno. Añade el primero, por ejemplo «DNI o pasaporte».</p>}
             <ol className="grid gap-2">
@@ -94,7 +94,7 @@ export default function AdmissionSettings({ token, onClose }: { token?: string; 
                 </li>
               ))}
             </ol>
-            <button type="button" onClick={() => setReqs((rs) => [...rs!, { label: '', help: '', required: true, modality: 'all' }])} className="pn-btn-ghost justify-self-start">
+            <button type="button" onClick={() => setReqs((rs) => [...rs!, { label: '', help: '', required: false, modality: 'all' }])} className="pn-btn-ghost justify-self-start">
               <Plus className="w-4 h-4" aria-hidden="true" /> Añadir documento
             </button>
           </section>
