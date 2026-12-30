@@ -21,7 +21,7 @@ export default function ProgramButton({ program, place, className = '', children
         target?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
         history.replaceState(null, '', '#inscripcion');
         // El foco va al formulario con ratón o teclado; en pantallas táctiles no, para que no salte el teclado antes de leer
-        if (window.matchMedia('(pointer: fine)').matches || e.detail === 0) setTimeout(() => target?.querySelector<HTMLElement>('form h3')?.focus({ preventScroll: true }), reduce ? 0 : 650);
+        if (window.matchMedia('(pointer: fine)').matches || e.detail === 0) setTimeout(() => target?.querySelector<HTMLInputElement>('form input[type="text"]')?.focus({ preventScroll: true }), reduce ? 0 : 650);
       }}
     >
       {children}

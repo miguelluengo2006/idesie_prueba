@@ -1,16 +1,11 @@
 import { DEFAULT_SETTINGS, applySettings } from '@/lib/gisellaSettings';
 import { describe, expect, it } from 'vitest';
-import { CANT_MOVE, EXPLORING, FIRST_JOB, KEEP_JOB, NO_DEGREE, PART_TIME, QUESTIONS, guideQuestions, outcomeFor, quizSummary, recommend, sanitizeQuiz, type Quiz } from '../enroll';
+import { CANT_MOVE, EXPLORING, FIRST_JOB, KEEP_JOB, NO_DEGREE, PART_TIME, QUESTIONS, quizSummary, recommend, sanitizeQuiz, type Quiz } from '../enroll';
 import { NOTICE_AFTER_MIN, noticeDue } from '../setter/engine';
 
 const FULL = QUESTIONS.time.options[0];
 
 describe('recomendación de modalidad', () => {
-  it('no pregunta lo que ya no cambia nada', () => {
-    expect(guideQuestions({})).toEqual(['goal', 'madrid', 'time']);
-    expect(guideQuestions({ goal: KEEP_JOB })).toEqual(['goal']);
-    expect(guideQuestions({ goal: FIRST_JOB, madrid: CANT_MOVE })).toEqual(['goal', 'madrid']);
-  });
   it('nunca recomienda el presencial a quien no puede hacerlo', () => {
     for (const goal of QUESTIONS.goal.options) for (const madrid of QUESTIONS.madrid.options) for (const time of QUESTIONS.time.options) {
       const q: Quiz = { goal, madrid, time };
@@ -29,12 +24,6 @@ describe('recomendación de modalidad', () => {
     expect(quizSummary('presencial', { goal: KEEP_JOB })).toBe('Busca: Crecer sin dejar mi trabajo · Le encajaba más el online, ha preferido el presencial');
     expect(quizSummary('online', { goal: KEEP_JOB })).toBe('Busca: Crecer sin dejar mi trabajo');
     expect(quizSummary('online', { timeline: EXPLORING })).toBe(`Empezar: ${EXPLORING}`);
-  });
-  it('cada modalidad tiene su final', () => {
-    expect(outcomeFor('presencial', { studies: 'Arquitectura o ingeniería' })).toBe('call');
-    expect(outcomeFor('presencial', { studies: NO_DEGREE })).toBe('degree');
-    expect(outcomeFor('online', { timeline: 'Lo antes posible' })).toBe('buy');
-    expect(outcomeFor('online', { timeline: EXPLORING })).toBe('explore');
   });
   it('descarta lo que no es de la lista', () => {
     expect(sanitizeQuiz({ studies: NO_DEGREE, madrid: 'x', goal: 3 })).toEqual({ studies: NO_DEGREE });

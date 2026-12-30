@@ -27,15 +27,6 @@ const KEYS = Object.keys(QUESTIONS) as QuizKey[];
 
 export const programFromInterest = (interest: string): EnrollProgram => (/online/i.test(interest) ? 'online' : 'presencial');
 
-/** Lo que falta saber de cada modalidad una vez elegida. */
-export const lastQuestion = (p: EnrollProgram): QuizKey => (p === 'online' ? 'timeline' : 'studies');
-
-/** Preguntas para decidir. Se corta en cuanto está claro: lo que ya no cambia la recomendación no se pregunta. */
-export function guideQuestions(quiz: Quiz): QuizKey[] {
-  if (quiz.goal === KEEP_JOB) return ['goal'];
-  return quiz.madrid === CANT_MOVE ? ['goal', 'madrid'] : ['goal', 'madrid', 'time'];
-}
-
 export interface Fit { program: EnrollProgram; presencial: number; online: number; reasons: string[]; note: string | null }
 
 /** Cuánto encaja cada modalidad (0 a 6) y por qué. El presencial queda descartado si no puede venir o no tiene el día libre. */
@@ -83,18 +74,6 @@ export function quizSummary(program: EnrollProgram, quiz: Quiz): string {
     if (best !== program) parts.push(`Le encajaba más el ${best}, ha preferido el ${program}`);
   }
   return parts.join(' · ');
-}
-
-/**
- * Todos terminan eligiendo su llamada; cambia lo que se le cuenta al lado:
- *  - call: presencial que encaja
- *  - degree: el presencial pide titulación, se ve en la llamada
- *  - buy: online, con el precio a mano por si quiere reservar ya
- *  - explore: aún está mirando, con el programa a mano
- */
-export function outcomeFor(program: EnrollProgram, quiz: Quiz): 'call' | 'degree' | 'buy' | 'explore' {
-  if (program === 'online') return quiz.timeline === EXPLORING ? 'explore' : 'buy';
-  return quiz.studies === NO_DEGREE ? 'degree' : 'call';
 }
 
 /** Comparación honesta que se enseña junto a la recomendación. Sale de los catálogos. */

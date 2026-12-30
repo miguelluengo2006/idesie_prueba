@@ -257,9 +257,31 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 5 · Inscripción guiada: ayuda a decidir modalidad (a mitad de página: quien llega de un anuncio no tiene que leerlo todo) */}
+        {/* 5 · Inscripción: un cupón para recortar (a mitad de página: quien llega de un anuncio no tiene que leerlo todo) */}
         <section id="inscripcion" aria-labelledby="ins-title" className="mx-auto max-w-[1440px] px-4 md:px-8 pt-20 md:pt-48 scroll-mt-4">
-          <EnrollForm />
+          <div className="coupon grid lg:grid-cols-[46%_54%] lg:min-h-[36rem]">
+            <span className="perforation hidden lg:block" aria-hidden="true" />
+            <div className="p-7 md:p-12 flex flex-col justify-between gap-8">
+              <h2 id="ins-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)]">
+                Reserva tu plaza
+              </h2>
+              <div>
+                <p className="text-[17px] leading-relaxed text-white max-w-[36ch]">Elige modalidad y déjanos tus datos. Así sigue:</p>
+                <ul className="mt-5 space-y-3 text-[17px] leading-snug text-white">
+                  {['Hablas con admisiones por WhatsApp o reservas una llamada de 30 minutos.', 'Vemos tu perfil y resolvemos tus dudas, sin compromiso.', 'Si encajas, reservas tu plaza en la próxima convocatoria.'].map((t) => (
+                    <li key={t} className="flex gap-3">
+                      <SlabBullet className="w-4 h-4 mt-1 shrink-0" />
+                      <span>{t}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <span className="perforation-row lg:hidden" aria-hidden="true" />
+            <div className="p-7 md:p-12 lg:pl-14">
+              <EnrollForm />
+            </div>
+          </div>
         </section>
 
         {/* 6 · Las dos modalidades, cada una en su campo de color (tras el formulario: el anuncio ya vende el presencial y el formulario tiene su selector) */}
