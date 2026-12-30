@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { ArrowUp, TriangleAlert } from 'lucide-react';
 import { useAuth } from '@/components/AuthContext';
 import { crm } from '@/components/portal/crmApi';
+import TemplateLibrary from '@/components/portal/TemplateLibrary';
 import { LessonsPanel } from '@/components/portal/TomasLessons';
 import { Page, Panel, Skeleton } from '@/components/portal/ui';
 import { useLeadsContext } from '@/app/portal/leads/context';
@@ -222,6 +223,7 @@ export default function GisellaPage() {
         </Panel>
         <TryIt token={token} settings={s} />
       </div>
+      {token && <Panel title="Plantillas para cada situación"><TemplateLibrary token={token} /></Panel>}
       {token && <Panel title="Lo que aprende de sus conversaciones"><LessonsPanel token={token} /></Panel>}
     </Page>
   );

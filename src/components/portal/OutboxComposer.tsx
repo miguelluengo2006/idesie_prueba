@@ -5,21 +5,34 @@ import { ArrowUpRight, Send } from 'lucide-react';
 import { crm } from '@/components/portal/crmApi';
 import { KIND_LABEL, type ChannelId, type OutboxItem } from '@/lib/outbox';
 import { cn } from '@/lib/utils';
+import { LIBRARY, libraryByName } from '@/lib/waLibrary';
 import { fillTemplate, type WaTemplate } from '@/lib/waTemplates';
+
+const DATA = { name: 'Nombre', interest: 'Qué le interesa', day: 'Día de la llamada', time: 'Hora de la llamada', ask: 'Fecha' } as const;
+const dataLabel = (t: WaTemplate, v: string, i: number) => { const k = libraryByName(t.name)?.vars[i]?.key; return k ? DATA[k] : `Dato ${t.named ? v.replace(/_/g, ' ') : i + 1}`; };
 
 /** Un mensaje preparado: se elige por dónde, se retoca el texto y sale al pulsar «Enviar». */
 export function OutboxComposer({ item, templates, token, onSent, onSkip, children }: { item: OutboxItem; templates: WaTemplate[]; token?: string; onSent: () => void | Promise<void>; onSkip?: () => void | Promise<void>; children?: React.ReactNode }) {
   const id = useId();
-  // Un botón de videollamada solo sirve si la llamada tiene enlace
-  const usable = item.template ? templates.filter((t) => !t.link?.url.includes('meet.google.com') || item.template!.meetCode) : [];
+  // Los botones de videollamada o de cambiar la hora solo sirven si tiene una llamada próxima
+  const isManage = (t?: WaTemplate) => !!t?.link && /\/llamada\/\{\{/.test(t.link.url);
+  const usable = item.template ? templates.filter((t) => (!t.link?.url.includes('meet.google.com') || item.template!.meetCode) && (!isManage(t) || item.template!.manage)) : [];
+  const order = item.template?.order ?? (item.template?.suggested ? [item.template.suggested] : []);
+  const best = order.map((n) => usable.find((t) => t.name === n)).find(Boolean);
+  const label = (t: WaTemplate) => `${libraryByName(t.name)?.label ?? t.name}${usable.some((o) => o !== t && o.name === t.name) ? ` (${t.language})` : ''}`;
+  const groups = [
+    { title: 'Para este momento', list: usable.filter((t) => order.includes(t.name)) },
+    ...[...new Set(LIBRARY.map((t) => t.group))].map((title) => ({ title: title as string, list: usable.filter((t) => !order.includes(t.name) && libraryByName(t.name)?.group === title) })),
+    { title: 'Otras', list: usable.filter((t) => !order.includes(t.name) && !libraryByName(t.name)) },
+  ].filter((g) => g.list.length);
   const channels = item.channels.filter((c) => c.id !== 'template' || usable.length > 0);
   // Sin plantilla propuesta para este caso, mejor empezar por lo que ya está listo
-  const ready = usable.some((t) => t.name === item.template?.suggested);
+  const ready = !!best;
   const [channel, setChannel] = useState<ChannelId | undefined>((ready ? channels[0] : channels.find((c) => c.id !== 'template') ?? channels[0])?.id);
   const keyOf = (t: WaTemplate) => `${t.name}|${t.language}`;
-  const pickValues = (t?: WaTemplate) => (t?.vars || []).map((_, i) => item.template?.values[i] || '');
-  const linkFor = (t?: WaTemplate) => (t?.link?.url.includes('meet.google.com') && item.template?.meetCode) || '';
-  const first = usable.find((t) => t.name === item.template?.suggested) ?? usable[0];
+  const pickValues = (t?: WaTemplate) => (t?.vars || []).map((_, i) => (item.template?.fills?.[t!.name] ?? item.template?.values)?.[i] || '');
+  const linkFor = (t?: WaTemplate) => (t?.link?.url.includes('meet.google.com') && item.template?.meetCode) || (isManage(t) && item.template?.manage) || '';
+  const first = best ?? usable[0];
   const [tplKey, setTplKey] = useState(first ? keyOf(first) : '');
   const tpl = usable.find((t) => keyOf(t) === tplKey);
   const [values, setValues] = useState(() => pickValues(first));
@@ -63,7 +76,7 @@ export function OutboxComposer({ item, templates, token, onSent, onSkip, childre
         <>
           <label className="grid gap-1.5"><span className="font-semibold">Plantilla</span>
             <select value={tplKey} disabled={busy} onChange={(e) => { const t = usable.find((x) => keyOf(x) === e.target.value); setTplKey(e.target.value); setValues(pickValues(t)); setLink(linkFor(t)); }} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3">
-              {usable.map((t) => <option key={keyOf(t)} value={keyOf(t)}>{t.name}{usable.some((o) => o !== t && o.name === t.name) ? ` (${t.language})` : ''}</option>)}
+              {groups.map((g) => <optgroup key={g.title} label={g.title}>{g.list.map((t) => <option key={keyOf(t)} value={keyOf(t)}>{label(t)}</option>)}</optgroup>)}
             </select>
           </label>
           {tpl && (
@@ -75,7 +88,7 @@ export function OutboxComposer({ item, templates, token, onSent, onSkip, childre
               </div>
               {(tpl.vars.length > 0 || tpl.link) && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {tpl.vars.map((v, i) => <label key={`${tplKey}-${v}`} className="grid gap-1.5"><span className="font-semibold">Dato {tpl.named ? v.replace(/_/g, ' ') : i + 1}</span><input value={values[i] || ''} maxLength={300} disabled={busy} onChange={(e) => setValues(values.map((x, j) => (j === i ? e.target.value : x)))} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>)}
+                  {tpl.vars.map((v, i) => <label key={`${tplKey}-${v}`} className="grid gap-1.5"><span className="font-semibold">{dataLabel(tpl, v, i)}</span><input value={values[i] || ''} maxLength={300} disabled={busy} onChange={(e) => setValues(values.map((x, j) => (j === i ? e.target.value : x)))} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>)}
                   {tpl.link && !linkFor(tpl) && <label className="grid gap-1.5"><span className="font-semibold">Final del enlace del botón</span><input value={link} maxLength={300} disabled={busy} onChange={(e) => setLink(e.target.value)} className="h-11 w-full rounded-xl border border-[var(--portal-line-strong)] px-3" /></label>}
                 </div>
               )}

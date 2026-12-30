@@ -24,7 +24,15 @@ export interface OutboxItem {
   /** La primera es la que sale elegida. Vacío si no hay forma de escribirle. */
   channels: OutboxChannel[];
   /** Plantilla de Meta propuesta y con qué rellenar sus huecos */
-  template: { suggested: string | null; values: string[]; meetCode: string | null } | null;
+  template: {
+    suggested: string | null; values: string[]; meetCode: string | null;
+    /** Las que mejor le van ahora, por orden. Sale elegida la primera que Meta tenga aprobada */
+    order?: string[];
+    /** Los huecos de cada plantilla de la biblioteca, ya con sus datos */
+    fills?: Record<string, string[]>;
+    /** Final del enlace para cambiar su llamada; null si no tiene ninguna próxima */
+    manage?: string | null;
+  } | null;
   /** Enlace para abrirlo en el WhatsApp de quien envía (sin el texto) */
   waUrl: string | null;
   /** Cambia si ya se le ha enviado o ha escrito mientras tanto: evita mandar dos veces lo mismo */

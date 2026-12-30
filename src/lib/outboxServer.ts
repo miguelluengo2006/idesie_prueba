@@ -14,6 +14,8 @@ import { firstName, followupDue, inConversation, isQuietHour, localHour, meetCod
 import { leadTimeZone } from '@/lib/setter/slots';
 import { EXPLORING } from '@/lib/enroll';
 import { isValidEmail, isValidUUID } from '@/lib/validation';
+import { leadToken } from '@/lib/metaCapi';
+import { libraryFills } from '@/lib/waLibrary';
 import { cleanValue, fillTemplate } from '@/lib/waTemplates';
 import { loadTemplates, sendChosenTemplate } from '@/lib/waTemplatesServer';
 import { sendText, whatsappConfigured, withinServiceWindow } from '@/lib/whatsappCloud';
@@ -70,6 +72,26 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'fi
   return followupDue(l, now, FOLLOWUP_STEPS) ? 'followup' : null;
 }
 
+/** Las plantillas que mejor le van según en qué punto está. `before` gana a la elegida en los ajustes; `after` es por si no hay ninguna. */
+export function situation(l: any, kind: LeadKind, now = Date.now()): { before: string[]; after: string[] } {
+  const next = upcoming(l, now);
+  const called = !!l.call_at && !next && now - Date.parse(l.call_at) < 14 * DAY;
+  if (kind === 'reminder') {
+    const { tz } = leadTimeZone(l);
+    const dayOf = (at: number | string) => new Date(at).toLocaleDateString('en-CA', { timeZone: tz });
+    return { before: [...(meetCode(l.answers?.meet?.url) ? ['idesie_llamada_video'] : []), ...(dayOf(l.call_at) === dayOf(now) ? ['idesie_llamada_hoy'] : [])], after: ['idesie_llamada_recordatorio'] };
+  }
+  if (kind === 'missed') return { before: called ? ['idesie_no_asistio'] : [], after: ['idesie_no_contesto'] };
+  if (kind === 'first') return { before: [], after: ['idesie_primer_contacto'] };
+  // Con la llamada reservada no se le vuelve a ofrecer una
+  if (next) return { before: ['idesie_llamada_confirmada', 'idesie_llamada_recordatorio'], after: [] };
+  if (unanswered(l, now)) return { before: ['idesie_sin_respuesta'], after: ['idesie_seguimiento'] };
+  if (l.status === 'admission') return { before: ['idesie_acceso_portal', 'idesie_documentos'], after: ['idesie_seguimiento'] };
+  if (called) return { before: ['idesie_despues_llamada'], after: ['idesie_seguimiento'] };
+  if (now - Date.parse(l.last_contact_at || l.created_at) > 30 * DAY) return { before: ['idesie_retomar'], after: [] };
+  return { before: (l.setter_followups || 0) >= FOLLOWUP_STEPS.length - 1 ? ['idesie_ultimo_mensaje'] : [], after: ['idesie_seguimiento'] };
+}
+
 const TEMPLATE: OutboxChannel = { id: 'template', label: 'Plantilla de Meta', note: 'Sale desde el WhatsApp de admisiones. La cobra Meta.' };
 
 /** El mensaje preparado: texto, asunto y por dónde se le puede mandar. */
@@ -121,7 +143,7 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   const to = waRecipient(l.phone);
   const api = WA_API && whatsappConfigured() && !!to;
   const open = withinServiceWindow(l.wa_last_inbound_at, now);
-  const code = kind === 'reminder' ? meetCode(l.answers?.meet?.url) : null;
+  const code = upcoming(l, now) ? meetCode(l.answers?.meet?.url) : null;
   const meetTemplate = templateName(cfg.templateReminderMeet, process.env.WHATSAPP_TEMPLATE_REMINDER_MEET);
   const channels = [
     api && open && { id: 'wa', label: 'WhatsApp de admisiones', note: 'Gratis: os ha escrito en las últimas 24 horas.' },
@@ -133,10 +155,18 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
   ].filter(Boolean) as OutboxChannel[];
 
   const tz = leadTimeZone(l).tz;
+  const suggested = (kind === 'reminder' && code && meetTemplate) || template || null;
+  const fit = situation(l, kind, now);
+  const [, day, time] = l.call_at ? reminderParams(l) : [];
   return {
     id: `${kind}:${l.id}`, kind, name: l.name || l.phone || 'Sin nombre', leadId: l.id, why, subject, text, channels,
     warn: inConversation(l, now) ? 'Gisella está hablando con esta persona. No hace falta que le escribas.' : isQuietHour(tz, now) ? `En su país son las ${localHour(tz, now)} h. Mejor por email o más tarde.` : null,
-    template: api ? { suggested: (code && meetTemplate) || template || null, values: params, meetCode: code } : null,
+    template: api ? {
+      suggested, values: params, meetCode: code,
+      order: [...fit.before, ...(suggested ? [suggested] : []), ...fit.after],
+      fills: libraryFills({ name: name || 'qué tal', interest, day, time }),
+      manage: upcoming(l, now) ? `${l.id}?t=${leadToken(l.id)}` : null,
+    } : null,
     waUrl: to ? `https://wa.me/${to}` : null,
     rev: [l.last_contact_at, l.wa_last_inbound_at, l.call_at, l.answers?.call_reminder_day, l.answers?.call_reminder].map((x) => x || '').join('|'),
   };

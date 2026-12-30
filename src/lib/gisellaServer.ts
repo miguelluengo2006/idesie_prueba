@@ -23,6 +23,7 @@ import { PROGRAMS, cleanDocChoices, reqsFor, validateApplicationForm } from '@/l
 import { loadAllRequirements, setDocsForApplication } from '@/lib/studentsServer';
 import { KIND_LABEL, type LeadKind, type OutboxItem } from '@/lib/outbox';
 import { leadMessages, listOutbox } from '@/lib/outboxServer';
+import { libraryByName } from '@/lib/waLibrary';
 import { fillTemplate, matchTemplates, type WaTemplate } from '@/lib/waTemplates';
 import { loadTemplates } from '@/lib/waTemplatesServer';
 import { dueToday, handoffs } from '@/lib/todayWork';
@@ -69,7 +70,7 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
     const names = (hits.length ? hits : templates).map((t) => `«${t.name}»`).join(', ') || 'ninguna';
     if (hits.length !== 1) throw new Error(`${hits.length ? 'Hay varias que encajan' : `No hay ninguna plantilla aprobada que se llame así${error ? ` (Meta no deja leer la lista: ${error})` : ''}. Hay`}: ${names}. Si no queda claro cuál quieren, pregunta.`);
     const t = hits[0];
-    const usual = items?.find((i) => i.kind !== 'free' && i.template?.suggested === t.name) ?? (/record|remind/i.test(t.name) ? items?.find((i) => i.kind === 'reminder') : undefined) ?? items?.find((i) => i.kind === 'free');
+    const usual = items?.find((i) => i.kind !== 'free' && i.template?.suggested === t.name) ?? (/record|remind|llamada_(hoy|video)/i.test(t.name) ? items?.find((i) => i.kind === 'reminder') : undefined) ?? items?.find((i) => i.kind === 'free');
     if (!usual) throw new Error('No se encuentra a esta persona.');
     return { t, item: usual, templates };
   };
@@ -135,7 +136,7 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       inputSchema: { type: 'object', properties: {}, additionalProperties: false } as const,
       run: async () => {
         const { templates, error } = await loadTemplates();
-        return out({ ...(error ? { aviso: `No se ha podido leer la lista de Meta (${error}). Estas son las que hay puestas en los ajustes.` } : {}), plantillas: templates.map((t) => ({ nombre: t.name, texto: t.body || 'no se puede leer', huecos: t.vars, enlace_variable: !!t.link })) });
+        return out({ ...(error ? { aviso: `No se ha podido leer la lista de Meta (${error}). Estas son las que hay puestas en los ajustes.` } : {}), plantillas: templates.map((t) => ({ nombre: t.name, cuando: libraryByName(t.name)?.when, texto: t.body || 'no se puede leer', huecos: t.vars, enlace_variable: !!t.link })) });
       },
     }),
     ...(opts.canWrite === false ? [] : [
@@ -149,14 +150,17 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
         const { t, item, templates } = await pickTemplate(l, input.plantilla);
         if (!item.template) throw new Error(`No se le puede mandar una plantilla a ${l.name}: ${l.phone ? 'su teléfono no tiene prefijo de país' : 'no tenemos su teléfono'} o WhatsApp no está conectado.`);
         if (t.link?.url.includes('meet.google.com') && !item.template.meetCode) throw new Error(`«${t.name}» lleva el botón de la videollamada y ${l.name} no tiene ninguna. Usa otra.`);
+        const manage = !!t.link && /\/llamada\/\{\{/.test(t.link.url);
+        if (manage && !item.template.manage) throw new Error(`«${t.name}» lleva el botón de cambiar la llamada y ${l.name} no tiene ninguna próxima. Usa otra.`);
+        const auto = item.template.fills?.[t.name] ?? item.template.values;
         const given = (input.datos || []) as readonly string[];
-        const values = t.vars.map((_, i) => (given[i] || '').trim() || item.template!.values[i] || '');
+        const values = t.vars.map((_, i) => (given[i] || '').trim() || auto[i] || '');
         const empty = t.vars.filter((_, i) => !values[i]);
         const { data: just } = await supabaseAdmin.from('wa_messages').select('id').eq('owner_id', ownerId).eq('lead_id', l.id).eq('direction', 'out').ilike('body', `%plantilla «${t.name}»%`).gte('created_at', new Date(Date.now() - 24 * 3600000).toISOString()).limit(1);
         const warn = [just?.length && 'Ya se le ha mandado esta plantilla en las últimas 24 horas.', item.warn].filter(Boolean).join(' ') || null;
         cards.push({
           kind: 'send', templates: [t, ...templates.filter((x) => x !== t)],
-          item: { ...item, warn, channels: [...item.channels].sort((a, b) => Number(b.id === 'template') - Number(a.id === 'template')), template: { ...item.template, suggested: t.name, values } },
+          item: { ...item, warn, channels: [...item.channels].sort((a, b) => Number(b.id === 'template') - Number(a.id === 'template')), template: { ...item.template, suggested: t.name, values, order: [t.name], fills: { ...item.template.fills, [t.name]: values } } },
         });
         return `«${t.name}» lista para ${l.name}${t.body ? `: «${fillTemplate(t, values)}»` : ''}. Falta que el equipo pulse «Enviar plantilla».${empty.length ? ` Quedan huecos por rellenar: ${empty.map((v) => `{{${v}}}`).join(', ')}. Si los sabes con certeza, vuelve a prepararla con «datos»; si no, dile al equipo que los rellene en la tarjeta.` : ''}${warn ? ` Aviso: ${warn}` : ''}`;
       },
