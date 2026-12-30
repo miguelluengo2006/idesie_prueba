@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Estos tests describen la web con el máster online abierto; cerrado, en onlineStatus.test.ts
+vi.mock('@/lib/onlineStatus', async (o) => ({ ...(await o<object>()), ONLINE_OPEN: true, onWaitlist: () => false }));
 import { applySettings } from '../gisellaSettings';
 import { situation, leadItem } from '../outboxServer';
 import { LIBRARY, footerOf, libraryByName, libraryFills, metaPayload, statusOf } from '../waLibrary';

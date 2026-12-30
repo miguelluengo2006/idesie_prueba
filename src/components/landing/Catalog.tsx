@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import FloorPicker from './FloorPicker';
 import ProgramButton from './ProgramButton';
 import { PROGRAMS, PROGRAM_EVENT, type ProgramKey } from './EnrollForm';
@@ -43,7 +44,7 @@ export default function Catalog() {
       <div className="grid lg:grid-cols-12 gap-x-8 gap-y-7 lg:items-end">
         <div className="lg:col-span-8">
           <h2 id="temario-title" className="display text-[clamp(1.9rem,3.6vw,3.4rem)] max-w-[18ch] text-balance">El programa, planta por planta</h2>
-          <p className="mt-5 text-[17px] md:text-[21px] leading-relaxed text-[var(--muted)] max-w-[52ch]">{c.intro}</p>
+          <p className="mt-5 text-[17px] md:text-[21px] leading-relaxed text-[var(--muted)] max-w-[52ch]">{c.intro}{program === 'online' && !ONLINE_OPEN && <strong className="block mt-3 text-[var(--ink)]">Todavía no está abierto: abre próximamente.</strong>}</p>
         </div>
         <fieldset className="lg:col-span-4">
           <legend className="sr-only">Modalidad del programa</legend>
@@ -141,7 +142,7 @@ export default function Catalog() {
       </div>
 
       <ProgramButton program={program} place={`catalogo-${program}`} className="btn-slab mt-14 min-h-14 text-[17px]">
-        {program === 'online' ? 'Inscribirme al online' : 'Inscribirme al presencial'}
+        {program === 'online' ? ONLINE_OPEN ? 'Inscribirme al online' : 'Avísame cuando abra el online' : 'Inscribirme al presencial'}
       </ProgramButton>
     </>
   );

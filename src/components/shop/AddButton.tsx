@@ -6,7 +6,8 @@ import { ArrowRight, Check, ShoppingBag } from 'lucide-react';
 import { BookCallButton } from '@/components/home/BookCall';
 import { useShopCart } from '@/lib/shopCart';
 import { metaTrack } from '@/lib/metaPixel';
-import type { ShopProduct } from '@/lib/shop';
+import { WAITLIST_HREF } from '@/lib/onlineStatus';
+import { isComingSoon, type ShopProduct } from '@/lib/shop';
 
 /** Botón de compra de un producto según su precio: con precio, gratis o a consultar. */
 export default function AddButton({ product, tone = 'blue', block = false }: { product: ShopProduct; tone?: 'blue' | 'ghost'; block?: boolean }) {
@@ -14,6 +15,9 @@ export default function AddButton({ product, tone = 'blue', block = false }: { p
   const { add, has } = useShopCart();
   const cls = `btn ${tone === 'blue' ? 'btn-blue' : 'btn-ghost'} ${block ? 'w-full justify-center' : ''}`;
 
+  if (isComingSoon(product)) {
+    return <Link href={WAITLIST_HREF} className={cls}>Avísame cuando abra <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>;
+  }
   if (product.priceEur === null) {
     return (
       <BookCallButton pack={product.name} className={cls}>

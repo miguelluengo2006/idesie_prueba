@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight, Plus } from 'lucide-react';
@@ -148,7 +149,7 @@ export default async function ProfilePage({ params }: { params: Promise<Params> 
                 </div>
 
                 <div className="ui-card p-6">
-                  <h3 className="font-kinetic font-semibold text-base">Máster BIM online</h3>
+                  <h3 className="font-kinetic font-semibold text-base">Máster BIM online{ONLINE_OPEN ? '' : ' (próximamente)'}</h3>
                   <p className="text-sm text-white/60 leading-relaxed mt-2">
                     Las {TOTAL_MICROS} microcredenciales y el simulador profesional como proyecto fin de máster, a tu ritmo.
                   </p>

@@ -4,6 +4,7 @@ import PhoneField from '@/components/PhoneField';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { STUDENT_APP_PATH, type ProgramId } from '@/lib/students';
+import { ONLINE_OPEN, WAITLIST_HREF } from '@/lib/onlineStatus';
 import { PasswordInput } from './StudentPassword';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
@@ -47,7 +48,7 @@ function Sent({ message, onBack }: { message: string; onBack: () => void }) {
 /** Puerta del espacio de alumnos: solicitar plaza (crea el espacio) o entrar con el email si ya lo tiene. */
 export default function StudentAccess({ cohorts, initialTab = 'apply', initialModality = 'presencial' }: { cohorts: Cohort[]; initialTab?: 'apply' | 'login'; initialModality?: 'presencial' | 'online' }) {
   const [tab, setTab] = useState<'apply' | 'login'>(initialTab);
-  const [program, setProgram] = useState<ProgramId>(initialModality === 'online' ? 'mbim-online' : 'mbim');
+  const [program, setProgram] = useState<ProgramId>(initialModality === 'online' && ONLINE_OPEN ? 'mbim-online' : 'mbim');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -140,13 +141,14 @@ export default function StudentAccess({ cohorts, initialTab = 'apply', initialMo
           <fieldset>
             <legend className="text-sm font-semibold text-[#0a1f44] mb-2">Máster</legend>
             <div className="grid gap-2">
-              {OPTIONS.map(([m, title, where]) => (
+              {OPTIONS.filter(([m]) => ONLINE_OPEN || m !== 'mbim-online').map(([m, title, where]) => (
                 <label key={m} className={`min-h-12 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-3 text-sm font-semibold cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#0063e6] ${program === m ? 'bg-[#0a1f44] text-[#fff]' : 'bg-[#fff] text-[#0a1f44] ring-1 ring-[#0a1f44]/20'}`}>
                   <input type="radio" name="program" value={m} checked={program === m} onChange={() => setProgram(m)} className="sr-only" />
                   <span>{title}</span><span className="font-normal">{where}</span>
                 </label>
               ))}
             </div>
+            {!ONLINE_OPEN && <p className="mt-3 text-sm text-[#0d1522]/75">El Máster BIM Online abre próximamente. <Link href={WAITLIST_HREF} className="font-semibold text-[#0052cc] underline underline-offset-2">Avísame cuando abra</Link></p>}
           </fieldset>
           <label className={labelCls}>
             Nombre y apellidos

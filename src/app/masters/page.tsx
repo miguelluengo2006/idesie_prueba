@@ -9,6 +9,8 @@ import { MASTERS } from '@/lib/masters';
 import { OG_IMAGES } from '@/lib/seo';
 import { CONTACT } from '@/lib/bim';
 
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
+
 const TITLE = 'Másteres BIM: presencial y online | IDESIE';
 const DESCRIPTION = 'Máster BIM, Máster BIM & Building Engineering y Máster BIM Online: compara duración, metodología, prácticas y salidas, y descubre cómo enseñamos la IA dentro de cada máster.';
 
@@ -32,7 +34,7 @@ const COMPARE = [
 const GUIDE = [
   { when: 'Eres recién graduado y quieres experiencia laboral', slug: 'mbim', text: 'Los másteres presenciales incluyen prácticas remuneradas en empresa.' },
   { when: 'Te interesan las instalaciones MEP', slug: 'mbbe', text: 'El MBBE se especializa en BIM aplicado a instalaciones de edificación.' },
-  { when: 'Trabajas y necesitas flexibilidad', slug: 'mbim-online', text: 'El MBIM Online te permite estudiar a tu ritmo sin dejar tu trabajo actual.' },
+  { when: 'Trabajas y necesitas flexibilidad', slug: 'mbim-online', text: `El MBIM Online te permite estudiar a tu ritmo sin dejar tu trabajo actual.${ONLINE_OPEN ? '' : ' Abre próximamente.'}` },
 ] as const;
 
 export default function MastersPage() {
@@ -64,7 +66,7 @@ export default function MastersPage() {
                 href={`/masters/${m.slug}`}
                 className="group ui-card h-full p-7 md:p-8 flex flex-col gap-3 hover:bg-[#0a1f44] hover:text-[#fff] transition-colors"
               >
-                <span className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70">{m.mode}</span>
+                <span className="text-xs font-semibold tracking-[0.2em] uppercase opacity-70">{m.mode}{m.mode === 'Online' && !ONLINE_OPEN ? ' · Próximamente' : ''}</span>
                 <h3 className="font-kinetic font-bold text-2xl leading-tight">{m.name}</h3>
                 <p className="font-semibold leading-snug">
                   {m.headline.pre} {m.headline.mark}.
@@ -102,7 +104,7 @@ export default function MastersPage() {
                 <th scope="col" className="sr-only">Característica</th>
                 {(['mbim', 'mbbe', 'mbim-online'] as const).map((s) => (
                   <th key={s} scope="col" className="bg-[#0a1f44] text-[#fff] font-kinetic font-semibold px-5 py-4 first:rounded-tl-2xl last:rounded-tr-2xl">
-                    {MASTERS[s].code}
+                    {MASTERS[s].code}{s === 'mbim-online' && !ONLINE_OPEN ? ' (próximamente)' : ''}
                   </th>
                 ))}
               </tr>

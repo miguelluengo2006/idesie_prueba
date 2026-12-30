@@ -350,6 +350,7 @@ export default function LeadDetailModal({ lead, onClose, accessToken, onChange, 
                     <div>
                       <dt className="text-xs text-white/40 mb-1.5">Necesita</dt>
                       <dd className="flex flex-wrap gap-1.5">
+                        {lead.answers.waitlist === 'online' && <span className="px-2.5 py-0.5 rounded-full bg-[var(--signal)] text-[var(--signal-ink)] text-xs font-semibold">Lista de espera del online</span>}
                         {lead.answers.needs?.length ? (
                           lead.answers.needs.map((n) => <span key={n} className="px-2.5 py-0.5 rounded-full border border-white/15 text-xs text-white/70">{n}</span>)
                         ) : (

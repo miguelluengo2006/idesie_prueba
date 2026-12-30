@@ -229,8 +229,35 @@ describe('POST /api/public/contact — landing lead', () => {
       budget: '',
       timeline: '',
       utm: { utm_source: 'facebook', utm_campaign: 'otoño', fbclid: 'abc123' },
+      waitlist: 'online',
     });
     expect(state.inserted.message).toBe('Inscripción desde la landing: Máster BIM Online.\n\nOrigen: /landing');
+  });
+
+  // El máster online aún no está abierto (onlineStatus.ts)
+  it('quien pide el online entra en la lista de espera, sin tarea para hoy; el presencial, como siempre', async () => {
+    await post({ ...lead(), interest: 'Máster BIM Online' });
+    expect(state.inserted).toMatchObject({ status: 'followup', next_action_at: null });
+    await post({ ...lead(), interest: 'Máster BIM Presencial (Madrid)' });
+    expect(state.inserted.status).toBeUndefined();
+    expect(state.inserted.next_action_at).toBeTruthy();
+    expect(state.inserted.answers.waitlist).toBeUndefined();
+  });
+  it('si ya hablaba del presencial, apuntarse al online no le saca de su seguimiento', async () => {
+    const before = { id: 'x', email: 'ana@tienda.es', phone: null, notes: null, status: 'contacted' };
+    state.existing = [{ ...before, answers: { needs: ['Máster BIM Presencial (Madrid)'] } }];
+    await post({ ...lead(), email: 'ana@tienda.es', interest: 'Máster BIM Online' });
+    expect(state.updated.notes).toContain('lista de espera del online');
+    expect(state.updated.answers?.waitlist).toBeUndefined();
+    state.existing = [{ ...before, answers: { needs: ['Máster BIM Online'] } }];
+    await post({ ...lead(), email: 'ana@tienda.es', interest: 'Máster BIM Online' });
+    expect(state.updated.answers.waitlist).toBe('online');
+    // Y si luego pide el presencial, sale de la lista
+    state.existing = [{ ...before, status: 'followup', answers: { needs: ['Máster BIM Online'], waitlist: 'online' } }];
+    await post({ ...lead(), email: 'ana@tienda.es', interest: 'Máster BIM Presencial (Madrid)' });
+    expect(state.updated).toMatchObject({ status: 'new', answers: { needs: ['Máster BIM Presencial (Madrid)'] } });
+    expect(state.updated.answers.waitlist).toBeUndefined();
+    state.existing = [];
   });
 
   it('formulario por pasos: guarda solo respuestas de la lista', async () => {

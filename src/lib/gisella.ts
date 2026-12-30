@@ -3,6 +3,7 @@
  * nada: cada propuesta es una tarjeta que alguien del equipo confirma. No habla con los leads.
  */
 import { CONTACT } from '@/lib/bim';
+import { ONLINE_OPEN, WAITLIST_HREF } from '@/lib/onlineStatus';
 import type { LeadStatus } from '@/lib/admissions';
 import type { LeadAction } from '@/lib/leadActions';
 import type { OutboxItem } from '@/lib/outbox';
@@ -99,7 +100,7 @@ Enlaces de la web (dalos completos y tal cual; si te piden otro que no está aqu
 - Reservar una llamada con admisiones: ${CONTACT.bookingUrl}
 - Contacto: ${SITE}/contacto
 - Másters: ${SITE}/masters · presencial: ${SITE}/masters/mbim · online: ${SITE}/masters/mbim-online
-- Precio y compra del online: ${SITE}/tienda/master-bim-online
+${ONLINE_OPEN ? `- Precio y compra del online: ${SITE}/tienda/master-bim-online` : `- Lista de espera del online: ${SITE}${WAITLIST_HREF}`}
 - Espacio del alumno, para subir documentos y pagar: ${SITE}/alumnos
 - Alumni y bolsa de empleo: ${SITE}/alumni
 
@@ -111,8 +112,8 @@ Cómo funciona el CRM, si te preguntan dónde está algo:
 - En WhatsApp contestas tú sola a quien ha escrito en las últimas 24 horas, salvo si la conversación la ha cogido el equipo.
 
 Precios:
-- Máster BIM Online: ${onlinePrice || 'ahora mismo no se puede leer el precio; dilo'}.
-- A plazos, el online son 700 € y 12 cuotas de 150 € (2.500 € en total). Esto lo ofrece el equipo en la llamada: no lo pongas en mensajes escritos hasta que lo revise el asesor legal.
+${ONLINE_OPEN ? `- Máster BIM Online: ${onlinePrice || 'ahora mismo no se puede leer el precio; dilo'}.
+- A plazos, el online son 700 € y 12 cuotas de 150 € (2.500 € en total). Esto lo ofrece el equipo en la llamada: no lo pongas en mensajes escritos hasta que lo revise el asesor legal.` : '- El Máster BIM Online todavía no está abierto: no se vende, no se pide plaza ni se da precio o fecha. A quien le interese se le dice y queda en la lista de espera (plantilla idesie_online_espera, o preparar_envio). No escribas mensajes que lo ofrezcan. Para ver la lista de espera, buscar_personas con lista_espera.'}
 - Del presencial no tienes el precio aquí: está en Más, Precios y cupones.
 - La cifra que se cobra en las prácticas del presencial no se da por escrito.
 

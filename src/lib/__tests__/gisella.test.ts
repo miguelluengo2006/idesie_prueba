@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Estos tests describen la web con el máster online abierto; cerrado, en onlineStatus.test.ts
+vi.mock('@/lib/onlineStatus', async (o) => ({ ...(await o<object>()), ONLINE_OPEN: true, onWaitlist: () => false }));
+
 const h = vi.hoisted(() => ({ leads: [] as any[], notified: [] as any[], saved: [] as any[], wa: [] as any[], waOk: true, msgs: [] as any[], templates: [] as any[] }));
 const lead = (id: string, name: string, o: object = {}) => ({ id, owner_id: 'o', name, email: `${id}@example.com`, phone: '+34600000000', status: 'contacted', notes: 'Le frena el precio', message: '', answers: { needs: ['Máster BIM Online'] }, created_at: '2026-12-27T10:00:00Z', updated_at: '2026-12-27T10:00:00Z', call_at: null, next_action_at: null, last_contact_at: '2026-12-27T10:00:00Z', contact_attempts: 1, setter_followups: 0, setter_mode: 'ai', wa_last_inbound_at: null, wa_last: { direction: 'in', author: 'lead', body: '¿Cuánto cuesta?', created_at: '2026-12-28T10:00:00Z' }, wa_count: 1, ...o });
 const SLOT = '2027-01-04T10:00:00.000Z';

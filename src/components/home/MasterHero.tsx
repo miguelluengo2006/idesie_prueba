@@ -7,6 +7,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion
 import { ArrowUpRight } from 'lucide-react';
 import { BookCallButton } from './BookCall';
 import { PHOTOS } from '@/lib/content';
+import { ONLINE_OPEN, WAITLIST_HREF } from '@/lib/onlineStatus';
 import type { Master } from '@/lib/masters';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -16,6 +17,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
  * foto enmarcada con paralaje suave y dos tarjetas de cristal. Sin amarillo: solo la paleta azul de marca.
  */
 export default function MasterHero({ master }: { master: Master }) {
+  const soon = master.mode === 'Online' && !ONLINE_OPEN;
   const reduce = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
@@ -48,14 +50,15 @@ export default function MasterHero({ master }: { master: Master }) {
           </motion.h1>
           <motion.p {...rise(0.2)} className="text-lg md:text-xl text-[#c9d9f0] leading-relaxed mt-7 max-w-xl">
             {master.lead}
+            {soon && <strong className="block mt-4 text-[#fff]">Todavía no está abierto. Apúntate y te avisamos en cuanto abra.</strong>}
           </motion.p>
           <motion.div {...rise(0.35)} className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4">
-            <BookCallButton pack={master.name} className="btn btn-blue">
+            {soon ? <Link href={WAITLIST_HREF} className="btn btn-blue">Avísame cuando abra<span className="btn-dot bg-[#fff]/20"><ArrowUpRight className="w-4 h-4" aria-hidden="true" /></span></Link> : <BookCallButton pack={master.name} className="btn btn-blue">
               {master.extras?.hero?.cta ?? 'Solicitar información'}
               <span className="btn-dot bg-[#fff]/20">
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
               </span>
-            </BookCallButton>
+            </BookCallButton>}
             <Link href={master.extras?.hero?.secondary.href ?? '#recorrido'} className="font-semibold underline underline-offset-[6px] decoration-2 decoration-[#7db4ff] hover:decoration-[#fff] transition-colors">
               {master.extras?.hero?.secondary.label ?? 'Ver el recorrido'}
             </Link>
@@ -78,7 +81,7 @@ export default function MasterHero({ master }: { master: Master }) {
             <p className="text-sm text-[#f4f8ff] leading-snug mt-1">{master.facts[0].label}</p>
           </div>
           <div className="hero-float-b absolute right-3 md:-right-6 top-10 rounded-2xl bg-[#0063e6] px-5 py-3 font-kinetic font-bold text-lg shadow-[0_20px_40px_-16px_rgba(0,99,230,0.9)]">
-            {master.mode}
+            {soon ? 'Online, próximamente' : master.mode}
           </div>
         </motion.div>
       </div>

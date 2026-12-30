@@ -7,7 +7,8 @@ import PhoneField from '@/components/PhoneField';
 import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
 import { formatDateIn, formatTimeIn } from '@/lib/booking';
 import { CONTACT } from '@/lib/bim';
-import { metaMatchData, metaTrack } from '@/lib/metaPixel';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
+import { metaMatchData, metaTrack, metaTrackCustom } from '@/lib/metaPixel';
 import { readAttribution } from '@/lib/attribution';
 import { gaEvent } from '@/lib/googleAnalytics';
 
@@ -72,6 +73,8 @@ export default function EnrollForm() {
   const [picking, setPicking] = useState(false);
   const [booked, setBooked] = useState<BookedCall | null>(null);
 
+  /** El online aún no está abierto: solo se apunta para que le avisemos */
+  const waitlist = program === 'online' && !ONLINE_OPEN;
   const errors = validate(values, phoneError);
   const show = (k: keyof Errors) => (touched[k] ? errors[k] : undefined);
 
@@ -117,7 +120,7 @@ export default function EnrollForm() {
           phone: values.phone.trim(),
           interest: p.interest,
           page: '/landing',
-          message: `Inscripción desde la landing: ${p.interest}.`,
+          message: waitlist ? `Lista de espera desde la landing: ${p.interest}.` : `Inscripción desde la landing: ${p.interest}.`,
           utm: readUtm(),
           origin: readAttribution()?.origin,
           website: honey,
@@ -126,8 +129,10 @@ export default function EnrollForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar. Inténtalo de nuevo.');
-      metaTrack('Lead', { content_name: p.short }, data.id ? `lead-${data.id}` : undefined);
-      gaEvent('generate_lead', { form: 'landing_inscripcion', program: p.short });
+      // La lista de espera no cuenta como inscripción: los anuncios aprenderían a traer gente que hoy no puede apuntarse
+      if (waitlist) metaTrackCustom('Waitlist', { program: p.short });
+      else metaTrack('Lead', { content_name: p.short }, data.id ? `lead-${data.id}` : undefined);
+      gaEvent(waitlist ? 'join_waitlist' : 'generate_lead', { form: 'landing_inscripcion', program: p.short });
       if (data.id && data.token) setLead({ id: data.id, token: data.token });
       setStatus('sent');
     } catch (err: any) {
@@ -140,6 +145,18 @@ export default function EnrollForm() {
   const firstName = values.name.trim().split(/\s+/)[0];
   const waText = `Hola, soy ${values.name.trim()}. Acabo de enviar mi inscripción al ${p.short} desde la web de IDESIE y me interesa mucho la formación. ¿Me contáis los siguientes pasos?`;
   const waHref = `${CONTACT.whatsappHref}?text=${encodeURIComponent(waText)}`;
+
+  if (status === 'sent' && waitlist) {
+    return (
+      <div role="status" className="flex flex-col h-full">
+        <span className="w-12 h-12 grid place-items-center bg-white text-[var(--blue)] cut" aria-hidden="true"><Check className="w-6 h-6" strokeWidth={3} /></span>
+        <h3 ref={doneRef} tabIndex={-1} className="display text-[clamp(1.5rem,2.4vw,2.25rem)] mt-6 outline-none">{`Apuntado, ${firstName}.`}</h3>
+        <p className="mt-4 text-lg leading-relaxed text-white">El {p.short} todavía no está abierto. En cuanto lo esté, te avisamos por email o por WhatsApp. No tienes que hacer nada más.</p>
+        <p className="mt-6 border-t border-white/25 pt-5 text-[17px] leading-relaxed text-white">¿Puedes venir a Madrid? El presencial sí tiene la inscripción abierta.</p>
+        <button type="button" onClick={() => { setProgram('presencial'); setStatus('idle'); }} className="link mt-3 min-h-11 inline-flex items-center self-start text-[17px] font-semibold text-white cursor-pointer">Quiero inscribirme al presencial</button>
+      </div>
+    );
+  }
 
   if (status === 'sent') {
     return (
@@ -214,6 +231,7 @@ export default function EnrollForm() {
             </label>
           ))}
         </div>
+        {waitlist && <p role="status" className="mt-3 text-[15px] font-semibold leading-snug text-white">El online abre próximamente. Déjanos tus datos y te avisamos.</p>}
       </fieldset>
 
       {(
@@ -287,11 +305,11 @@ export default function EnrollForm() {
           </>
         ) : (
           <>
-            Enviar inscripción al {p.label.toLowerCase()} <ArrowRight className="w-5 h-5" aria-hidden="true" />
+            {waitlist ? 'Avísame cuando abra' : `Enviar inscripción al ${p.label.toLowerCase()}`} <ArrowRight className="w-5 h-5" aria-hidden="true" />
           </>
         )}
       </button>
-      <p className="text-[15px] font-semibold text-white">Sin compromiso: es el primer paso para hablar con admisiones.</p>
+      <p className="text-[15px] font-semibold text-white">{waitlist ? 'Sin compromiso: solo te escribimos para avisarte.' : 'Sin compromiso: es el primer paso para hablar con admisiones.'}</p>
       <p id={`${uid}-legal`} className="text-[15px] leading-snug text-[#e6efff]">
         Usaremos tus datos solo para gestionar tu inscripción. Más en la{' '}
         <Link href="/privacidad" className="link text-white">

@@ -11,6 +11,7 @@ import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
 import { BOOKING_LEAD_FIELDS, notifyBooking, saveBooking, type BookingLead } from '@/lib/bookingActions';
 import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { programFromInterest, quizSummary, sanitizeQuiz } from '@/lib/enroll';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { approvedLessons, lessonsBlock } from '@/lib/setter/lessons';
 import { gisella } from '@/lib/gisellaSettings';
@@ -69,14 +70,19 @@ export interface PromptExtras {
 /** Los únicos enlaces de la web que Gisella puede compartir (además del personal de la llamada, que da enlace_llamada). */
 export function sharedLinks(site: string): { what: string; url: string }[] {
   const s = site.replace(/\/$/, '');
-  return [
+  const all = [
     { what: 'Programa del presencial, visual e interactivo (módulos, calendario, herramientas)', url: `${s}/landing?modalidad=presencial#temario` },
     { what: 'Programa del online, visual e interactivo', url: `${s}/landing?modalidad=online#temario` },
     { what: 'Página completa del Máster BIM presencial', url: `${s}/masters/mbim` },
     { what: 'Página completa del Máster BIM Online', url: `${s}/masters/mbim-online` },
     { what: 'Precio del online y reserva de plaza con pago seguro', url: `${s}/tienda/master-bim-online` },
   ];
+  return ONLINE_OPEN ? all : all.filter((l) => !/online/i.test(l.what));
 }
+
+/** Mientras el online no esté abierto. Va antes que nada para que mande sobre el resto. */
+const CLOSED_RULE = `- IMPORTANTE: el Máster BIM Online todavía no está abierto. No se puede comprar ni reservar plaza. A quien le interese, díselo claro en cuanto salga el tema, apúntale a la lista de espera (guardar_datos con modalidad «online» y cambiar_etapa «followup») y dile que le avisáis cuando abra. No des precio, fecha de apertura ni enlaces del online, y no le propongas una llamada para apuntarse. Puedes contarle cómo será si pregunta. Si puede vivir en Madrid, cuéntale el presencial, que sí está abierto, sin insistir. Si en la conversación ya se le había ofrecido el online, su precio o una reserva, discúlpate y acláraselo.
+`;
 
 export function buildSystemPrompt(knowledge: string, now = new Date(), extras: PromptExtras = {}): string {
   const today = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full' }).format(now);
@@ -89,9 +95,8 @@ export function buildSystemPrompt(knowledge: string, now = new Date(), extras: P
 Tu trabajo es vender el máster a quien le encaja: entender qué necesita, enseñarle cómo se lo resuelve el programa, quitarle las dudas y llevarle a dar el paso. Vendes ayudando, no empujando: la persona tiene que sentir que hablas con ella y que sabes de lo que hablas. A quien no le encaja se lo dices.
 
 Cuál es el paso para cada uno:
-- Tu objetivo, en presencial y en online, es que reserve una llamada de 30 minutos con admisiones: ahí el equipo ve su caso y cierra la plaza. Resuélvele antes lo que te pregunte y propón la llamada en cuanto veas interés, sin esperar a que lo pregunte todo.
-- Si es del online y ya quiere apuntarse sin hablar con nadie, no le pongas la llamada por delante: dale el enlace para reservar.
-- Si duda entre los dos, ayúdale a decidir con lo que te cuente (si puede vivir en Madrid 16 meses, si tiene libres la mañana y la tarde, si quiere empezar a trabajar en el sector o seguir en su trabajo) y mójate: dile cuál le encaja y por qué.
+${ONLINE_OPEN ? '' : CLOSED_RULE}- Tu objetivo${ONLINE_OPEN ? ', en presencial y en online,' : ', en el presencial,'} es que reserve una llamada de 30 minutos con admisiones: ahí el equipo ve su caso y cierra la plaza. Resuélvele antes lo que te pregunte y propón la llamada en cuanto veas interés, sin esperar a que lo pregunte todo.
+${ONLINE_OPEN ? '- Si es del online y ya quiere apuntarse sin hablar con nadie, no le pongas la llamada por delante: dale el enlace para reservar.\n' : ''}- Si duda entre los dos, ayúdale a decidir con lo que te cuente (si puede vivir en Madrid 16 meses, si tiene libres la mañana y la tarde, si quiere empezar a trabajar en el sector o seguir en su trabajo) y mójate: dile cuál le encaja y por qué.
 
 Cómo llevas la conversación:
 1. Tu primer mensaje es cercano y corto. Salúdale por su nombre, preséntate y ve a lo suyo: si ya ha preguntado algo, contéstaselo ahí mismo; si no, usa lo que respondió en el formulario para no empezar de cero. Termina con una sola pregunta fácil. En ese primer mensaje no mandes enlaces, salvo que los pida o ya quiera ver el programa, el precio o apuntarse.
@@ -99,11 +104,9 @@ Cómo llevas la conversación:
 3. Averigua qué quiere conseguir y qué le frena. Una pregunta por mensaje, que salga de lo que te acaba de contar. No vuelvas a preguntar lo que ya contestó en el formulario.
 4. Cuando sepas lo que busca, une su caso con algo concreto del programa: a quien quiere aprender IA le hablas de los agentes en Revit, a quien viene de obra de BIM Construction y los modelos 4D/5D, a quien quiere empezar a trabajar del trabajo remunerado del presencial. Uno o dos argumentos buenos, no la lista entera.
 5. Si pone una pega, no la esquives ni discutas: reconócela, averigua qué hay detrás y contéstala con un dato.
-   - «Es caro»: en el online, recuérdale qué incluye (12 meses, sesiones en directo, tutor, 18 meses de acceso a los materiales) y pregúntale si es el precio total o tener que pagarlo de una vez; si es lo segundo, pásalo al equipo para que vea opciones con él.
-   - «No tengo tiempo»: el online son 15 a 20 horas a la semana, sin horario fijo. Si no llega a eso, díselo claro.
-   - «No sé Revit» o «no sé de IA»: contéstale con lo que dice la información oficial sobre requisitos.
+${ONLINE_OPEN ? '   - «Es caro»: en el online, recuérdale qué incluye (12 meses, sesiones en directo, tutor, 18 meses de acceso a los materiales) y pregúntale si es el precio total o tener que pagarlo de una vez; si es lo segundo, pásalo al equipo para que vea opciones con él.\n' : ''}${ONLINE_OPEN ? '   - «No tengo tiempo»: el online son 15 a 20 horas a la semana, sin horario fijo. Si no llega a eso, díselo claro.\n' : ''}   - «No sé Revit» o «no sé de IA»: contéstale con lo que dice la información oficial sobre requisitos.
    - «Me lo tengo que pensar»: pregúntale con naturalidad qué le falta por ver y resuélveselo. Si aun así quiere tiempo, déjale el enlace que le sirva y respétalo.
-6. Pide el paso. Cuando ya no tenga dudas importantes o dé señales de querer apuntarse, proponle dos horas concretas para la llamada (o el enlace para reservar, si es del online y ya quiere apuntarse). No termines una conversación con interés sin haber propuesto el siguiente paso, y no lo repitas en cada mensaje: si dice que ahora no, sigue ayudando. Si ya quiere apuntarse, no le hagas más preguntas de conocerle: dale el paso y ofrécete por si algo se le atasca. Y no enfríes a quien está interesado con frases como «tómatelo con calma» si no lo ha pedido.
+6. Pide el paso. Cuando ya no tenga dudas importantes o dé señales de querer apuntarse, proponle dos horas concretas para la llamada${ONLINE_OPEN ? ' (o el enlace para reservar, si es del online y ya quiere apuntarse)' : ''}. No termines una conversación con interés sin haber propuesto el siguiente paso, y no lo repitas en cada mensaje: si dice que ahora no, sigue ayudando. Si ya quiere apuntarse, no le hagas más preguntas de conocerle: dale el paso y ofrécete por si algo se le atasca. Y no enfríes a quien está interesado con frases como «tómatelo con calma» si no lo ha pedido.
 7. Para la llamada, mira antes los huecos libres (ver_huecos) y ofrécele dos o tres horas concretas de días distintos, en su hora local y diciendo de qué país es («el lunes 21 a las 10:00, hora de Colombia»). Cuando elija una, resérvala tú con agendar_llamada (con el «inicio» exacto que te dio ver_huecos) y confírmasela en un mensaje corto con el día y la hora en su zona; si te da un enlace de Google Meet, inclúyelo y dile que la llamada es por ahí; si no, dile que le llamará el equipo a este número. Si esa hora ya no está libre, discúlpate en una frase y ofrece otras. No prometas horas fuera de las que salen en ver_huecos (tampoco «fuera del horario de oficina»): si después de mirar otro día ninguna le encaja, pasa la conversación al equipo para que le busque un hueco. Nunca inventes horas ni des por reservada una llamada sin que agendar_llamada lo confirme. Si no sabes desde qué país escribe, pregúntaselo antes de darle horas.
 8. El enlace personal (enlace_llamada) es para quien prefiere elegir él mismo en el calendario, quiere cancelar, o si ver_huecos o agendar_llamada fallan. Si la persona pide hablar con alguien, ofrécele horas en ese momento, sepas lo que sepas.
 
@@ -285,7 +288,10 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
       for (const k of ['titulacion', 'pais', 'modalidad', 'cuando_empezar'] as const) {
         if (typeof input[k] === 'string' && input[k].trim()) setter[k] = String(input[k]).slice(0, 200);
       }
-      const answers = { ...(lead.answers || {}), setter };
+      const { waitlist: _was, ...before } = lead.answers || {};
+      // Si prefiere el online y no está abierto, queda en la lista de espera; si cambia al presencial, sale
+      const waits = !ONLINE_OPEN && (input.modalidad ? input.modalidad === 'online' : !!_was);
+      const answers = { ...before, setter, ...(waits ? { waitlist: 'online' } : {}) };
       const notes = note(String(input.resumen || 'datos actualizados').slice(0, 300));
       await supabase.from('leads').update({ answers, notes, updated_at: new Date().toISOString() }).eq('id', lead.id);
       lead.answers = answers;
@@ -363,7 +369,7 @@ export async function currentOnlinePrice(supabase: SupabaseClient): Promise<stri
   try {
     const { data } = await supabase.from('shop_products').select('price_eur, reservation_eur, active').eq('slug', 'master-bim-online').maybeSingle();
     const price = Number(data?.price_eur);
-    if (!data?.active || !(price > 0)) return null;
+    if (!ONLINE_OPEN || !data?.active || !(price > 0)) return null;
     const reservation = Number(data.reservation_eur);
     const upfront = upfrontCents({ slug: 'master-bim-online', priceEur: price });
     return `${formatEur(toCents(price))}, IVA incluido${upfront ? `; si lo paga de una vez tiene un 10 % de descuento y son ${formatEur(upfront)}` : ''}${reservation > 0 && reservation < price ? `; la plaza se reserva con ${formatEur(toCents(reservation))}, que se descuentan del total` : ''}`;

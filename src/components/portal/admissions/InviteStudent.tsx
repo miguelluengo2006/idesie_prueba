@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { Loader2 } from 'lucide-react';
 import Modal from '@/components/portal/Modal';
 import { crm } from '@/components/portal/crmApi';
@@ -73,7 +74,7 @@ export default function InviteStudent({
         <div>
           <label className={lblCls} htmlFor="inv-mod">Máster</label>
           <select id="inv-mod" className={inputCls} value={f.program} onChange={set('program')}>
-            {Object.entries(PROGRAMS).map(([k, x]) => <option key={k} value={k}>{x.short}</option>)}
+            {Object.entries(PROGRAMS).map(([k, x]) => <option key={k} value={k}>{x.short}{k === 'mbim-online' && !ONLINE_OPEN ? ' (aún sin abrir)' : ''}</option>)}
           </select>
         </div>
         {f.program === 'mbim' && cohorts.length > 0 && (

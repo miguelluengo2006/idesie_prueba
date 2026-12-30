@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react';
@@ -40,7 +41,7 @@ const MASTERS_PRESENCIALES: NavLink[] = [
   { href: '/masters/mbbe', label: 'MBBE' },
 ];
 const MASTERS_ONLINE: NavLink[] = [
-  { href: '/masters/mbim-online', label: 'MBIM' },
+  { href: '/masters/mbim-online', label: ONLINE_OPEN ? 'MBIM' : 'MBIM (próximamente)' },
   { href: '/masters#mbbe-online', label: 'MBBE' },
 ];
 const AREAS: NavLink[] = ['Ingeniería', 'Arquitectura', 'Construcción', 'Gestión de Proyectos', 'Operación y Mantenimiento'].map((label) => ({

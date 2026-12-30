@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { ArrowRight } from 'lucide-react';
 import Reveal, { SectionHead } from './Reveal';
 import Section from './Section';
@@ -62,7 +63,7 @@ export default function Programs() {
             <Item href="/masters/mbbe">MBBE · Building Engineering</Item>
           </Group>
           <Group title="Programas online">
-            <Item href="/masters/mbim-online">MBIM Online</Item>
+            <Item href="/masters/mbim-online">MBIM Online{ONLINE_OPEN ? '' : ' (próximamente)'}</Item>
           </Group>
           <p className="text-sm text-white/60 mt-auto">Learning by Working: en el presencial trabajas en empresa desde el primer día.</p>
         </Tile>

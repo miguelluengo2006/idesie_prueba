@@ -5,7 +5,7 @@ import { MASTER_SLUGS, getMaster } from '@/lib/masters';
 import { CONTACT } from '@/lib/bim';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbJsonLd, courseJsonLd, faqJsonLd, OG_IMAGES } from '@/lib/seo';
-import { SEED_PRODUCTS } from '@/lib/shop';
+import { SEED_PRODUCTS, isComingSoon } from '@/lib/shop';
 
 // Cada máster y la ficha de su matrícula en la tienda
 const PRODUCT_OF: Record<string, string> = { mbim: 'master-bim-full-time', mbbe: 'master-bim-building-engineering', 'mbim-online': 'master-bim-online' };
@@ -42,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             description: master.lead,
             path: `/masters/${master.slug}`,
             online: master.mode === 'Online',
-            priceEur: product?.priceEur ?? null,
+            priceEur: product && !isComingSoon(product) ? product.priceEur : null,
             credential: product?.certification ?? null,
             duration: product?.duration ?? null,
           }),

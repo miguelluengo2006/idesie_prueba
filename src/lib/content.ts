@@ -6,6 +6,7 @@
  * lo muestra como «Próximamente». Nunca se rellena con un valor inventado.
  */
 import { MASTER_ECTS, PRICE_PER_ECTS, SIMULATOR_ECTS, TOTAL_MICROS } from './bim';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 
 /** Cifras de la escuela, en un solo sitio para que toda la web diga lo mismo. */
 export const FACTS = {
@@ -87,7 +88,7 @@ export const AUDIENCES: Audience[] = [
     subtitle: 'Tienes trabajo y quieres seguir avanzando',
     text: 'Compatibiliza la formación con tu trabajo y suma las competencias que te piden para crecer.',
     recommendations: [
-      { title: 'Máster online', text: `${MASTER_ECTS} ECTS a tu ritmo.`, href: '/masters/mbim-online' },
+      { title: ONLINE_OPEN ? 'Máster online' : 'Máster online (próximamente)', text: `${MASTER_ECTS} ECTS a tu ritmo.`, href: '/masters/mbim-online' },
       { title: 'Perfiles profesionales', text: 'Tu ruta hacia el siguiente puesto.', href: '/perfiles' },
       { title: 'Microcredenciales', text: `Solo las competencias que te faltan · ${PRICE_PER_ECTS} € por ECTS.`, href: '/microcredenciales' },
     ],
@@ -98,7 +99,7 @@ export const AUDIENCES: Audience[] = [
     subtitle: 'Más de 30 años, a por tu siguiente paso',
     text: 'Acredita lo que ya sabes hacer y completa las competencias para crecer en tu empresa o dar un salto profesional.',
     recommendations: [
-      { title: 'Máster online', text: `${MASTER_ECTS} ECTS a tu ritmo.`, href: '/masters/mbim-online' },
+      { title: ONLINE_OPEN ? 'Máster online' : 'Máster online (próximamente)', text: `${MASTER_ECTS} ECTS a tu ritmo.`, href: '/masters/mbim-online' },
       { title: 'Perfiles profesionales', text: 'Camino hacia la certificación profesional.', href: '/perfiles' },
       { title: 'Microcredenciales', text: `Formación a medida · ${PRICE_PER_ECTS} € por ECTS.`, href: '/microcredenciales' },
     ],

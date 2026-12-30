@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import Image from 'next/image';
 import Link from 'next/link';
 import IdesieLogo from '@/components/home/IdesieLogo';
@@ -18,7 +19,7 @@ import { OG_IMAGES } from '@/lib/seo';
 import { MASTERS } from '@/lib/masters';
 import './landing.css';
 
-const TITLE = 'Máster BIM con IA, presencial u online: sal con experiencia real';
+const TITLE = ONLINE_OPEN ? 'Máster BIM con IA, presencial u online: sal con experiencia real' : 'Máster BIM con IA en Madrid: sal con experiencia real';
 const DESCRIPTION =
   'Máster BIM de IDESIE en Madrid o desde casa. En el presencial trabajas en una empresa del sector con trabajo remunerado desde el primer mes. Inscríbete en la próxima convocatoria.';
 
@@ -65,7 +66,7 @@ const FAQS = [
   {
     topic: 'Modalidades',
     q: '¿Qué cambia entre el presencial y el online?',
-    a: 'Los dos comparten temario e IA aplicada. El presencial es en Madrid: por la mañana trabajas en una empresa del sector, con trabajo remunerado, y por la tarde vienes a clase; incluye la certificación Cualificam. El online es totalmente a distancia, a tu ritmo y con tutoría personal, sin trabajo remunerado durante el programa y con acceso a la bolsa de empleo al terminar.',
+    a: 'Los dos comparten temario e IA aplicada. El presencial es en Madrid: por la mañana trabajas en una empresa del sector, con trabajo remunerado, y por la tarde vienes a clase; incluye la certificación Cualificam. El online es totalmente a distancia, a tu ritmo y con tutoría personal, sin trabajo remunerado durante el programa y con acceso a la bolsa de empleo al terminar.' + (ONLINE_OPEN ? '' : ' El online todavía no está abierto: puedes apuntarte y te avisamos.'),
   },
   {
     topic: 'Trabajo',
@@ -85,12 +86,12 @@ const FAQS = [
   {
     topic: 'Requisitos',
     q: '¿Qué necesito para entrar?',
-    a: 'Titulación universitaria en arquitectura, ingeniería o equivalente. Para el presencial, poder vivir en Madrid durante el programa; si vienes de fuera de la UE, te ayudamos con el visado de estudiante. Para el online, unas horas a la semana compatibles con tu trabajo.',
+    a: 'Titulación universitaria en arquitectura, ingeniería o equivalente. Para el presencial, poder vivir en Madrid durante el programa; si vienes de fuera de la UE, te ayudamos con el visado de estudiante. Para el online, unas horas a la semana compatibles con tu trabajo.' + (ONLINE_OPEN ? '' : ' El online abre próximamente.'),
   },
   {
     topic: 'Admisión',
     q: '¿Qué pasa después de inscribirme?',
-    a: 'El formulario te hace unas preguntas, te dice qué modalidad te encaja y eliges día y hora para una llamada de 30 minutos con admisiones. Vemos tu perfil, resolvemos tus dudas y, si encajas, te explicamos cómo reservar tu plaza.',
+    a: 'Hablas con admisiones por WhatsApp o reservas una llamada de 30 minutos, lo que prefieras. Vemos tu perfil, resolvemos tus dudas y, si encajas, te explicamos cómo reservar tu plaza.',
   },
 ];
 
@@ -104,8 +105,8 @@ const HERO_FACTS = [
 const LATAM_POINTS = [
   { title: 'Te acompañamos con el visado', text: 'Si vienes de fuera de la UE, admisiones te guía con el visado de estudiante: qué papeles hacen falta y cuándo empezar a pedirlos para llegar a tiempo.' },
   { title: 'La empresa la pone IDESIE', text: 'No tienes que buscar trabajo desde tu país: te asignamos la empresa del sector desde el primer mes, según tu perfil y tus preferencias.' },
-  { title: 'La llamada, a tu hora', text: 'Al inscribirte eliges el día y la hora de tu llamada con admisiones, en la hora de tu país. Y si tienes una duda, nos escribes por WhatsApp.' },
-  { title: 'Sin mudarte, en online', text: 'Si ahora no puedes venir a Madrid, el máster online es 100 % a distancia, con el mismo temario y la misma IA.' },
+  { title: 'La llamada, a tu hora', text: 'Al inscribirte puedes elegir el día y la hora de tu llamada con admisiones, en la hora de tu país. Y si tienes una duda, nos escribes por WhatsApp.' },
+  { title: ONLINE_OPEN ? 'Sin mudarte, en online' : 'Próximamente, también online', text: `Si ahora no puedes venir a Madrid, el máster online ${ONLINE_OPEN ? 'es' : 'será'} 100 % a distancia, con el mismo temario y la misma IA.${ONLINE_OPEN ? '' : ' Apúntate y te avisamos cuando abra.'}` },
 ];
 
 const NAV = [
@@ -153,7 +154,7 @@ export default function LandingPage() {
                 Cobras por la mañana. Aprendes por la tarde.
               </h1>
               <p className="mt-8 text-[17px] md:text-[21px] leading-[1.5] text-[var(--ink)] max-w-[44ch] rise" style={{ ['--d' as string]: '90ms' }}>
-                Máster BIM con IA en Madrid: por la mañana trabajas en una empresa del sector, con nómina desde el primer mes; por la tarde, clase con profesionales en activo. Sales BIM Manager. También online, desde donde estés.
+                Máster BIM con IA en Madrid: por la mañana trabajas en una empresa del sector, con nómina desde el primer mes; por la tarde, clase con profesionales en activo. Sales BIM Manager. {ONLINE_OPEN ? 'También online, desde donde estés.' : 'Próximamente, también online.'}
               </p>
               <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4 rise" style={{ ['--d' as string]: '180ms' }}>
                 <ProgramButton place="hero" className="btn-slab min-h-14 px-7 text-[17px]">
@@ -208,7 +209,7 @@ export default function LandingPage() {
               La experiencia no se estudia. Se gana.
             </h2>
             <p className="lg:col-span-5 lg:row-start-1 lg:self-start text-[17px] md:text-[21px] leading-relaxed text-[var(--ink)] mb-8 lg:mb-0 rise">
-              En el presencial la ganas dentro de una empresa y de un proyecto real. En el online, con un proyecto completo que defiendes ante tribunal y que se queda en tu portfolio.
+              {ONLINE_OPEN ? 'En el presencial la ganas dentro de una empresa y de un proyecto real. En el online, con un proyecto completo que defiendes ante tribunal y que se queda en tu portfolio.' : 'La ganas dentro de una empresa y de un proyecto real, que se queda en tu portfolio.'}
             </p>
             {STAGES.map((s, i) => (
               <div key={s.name} className={`${s.span} lg:row-start-2 rise`} style={{ ['--d' as string]: `${i * 90}ms` }}>
@@ -328,6 +329,7 @@ export default function LandingPage() {
 
             <article aria-labelledby="online-title" className="lg:col-span-5 bg-[var(--paper)] text-[var(--paper-ink)] px-4 md:px-10 lg:pr-[max(2rem,calc((100vw-1440px)/2+2rem))] py-14 md:py-16 flex flex-col">
               <h3 id="online-title" className="display text-[clamp(2.6rem,5.6vw,5.25rem)]">Online</h3>
+              {!ONLINE_OPEN && <p className="mt-4 self-start cut bg-[var(--navy)] text-[#fff] px-4 min-h-10 inline-flex items-center font-semibold">Próximamente</p>}
               <p className="mt-4 text-[21px] leading-snug max-w-[26ch] font-medium">Para quien necesita formarse desde donde está, sin dejar su trabajo.</p>
               <div className="mt-10 relative aspect-[16/10] overflow-hidden cut-lg bg-[var(--paper-ink)]">
                 <Image src={PHOTOS.tableta.src} alt={PHOTOS.tableta.alt} width={PHOTOS.tableta.width} height={PHOTOS.tableta.height} sizes="(min-width:1024px) 38vw, 100vw" className="drift absolute inset-0 w-full h-full object-cover" />
@@ -348,7 +350,7 @@ export default function LandingPage() {
               </ul>
               <div className="mt-10 lg:mt-auto lg:pt-10">
                 <ProgramButton program="online" place="modalidad-online" className="btn-slab on-paper min-h-14">
-                  Inscribirme al online
+                  {ONLINE_OPEN ? 'Inscribirme al online' : 'Avísame cuando abra'}
                 </ProgramButton>
               </div>
             </article>

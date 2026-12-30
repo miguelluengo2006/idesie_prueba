@@ -7,7 +7,7 @@ import Section from '@/components/home/Section';
 import Reveal from '@/components/home/Reveal';
 import AddButton from '@/components/shop/AddButton';
 import { getCatalog } from '@/lib/shopServer';
-import { formatEur, priceLabel, reservationLabel, upfrontCents } from '@/lib/shop';
+import { formatEur, isComingSoon, priceLabel, reservationLabel, upfrontCents } from '@/lib/shop';
 import { CONTACT } from '@/lib/bim';
 import JsonLd from '@/components/JsonLd';
 import { OG_IMAGES, breadcrumbJsonLd, courseJsonLd } from '@/lib/seo';
@@ -32,7 +32,8 @@ export default async function Page({ params }: Props) {
   const { slug } = await params;
   const p = (await getCatalog()).find((x) => x.slug === slug);
   if (!p) notFound();
-  const reserve = reservationLabel(p);
+  const soon = isComingSoon(p);
+  const reserve = soon ? null : reservationLabel(p);
   const facts = [
     ['Duración', p.duration],
     ['Modalidad', p.modality],
@@ -43,7 +44,7 @@ export default async function Page({ params }: Props) {
     <SubPageShell>
       <JsonLd
         data={[
-          courseJsonLd({ name: p.name, description: p.summary, path: `/tienda/${p.slug}`, online: /online/i.test(p.modality ?? ''), priceEur: p.priceEur, credential: p.certification, duration: p.duration }),
+          courseJsonLd({ name: p.name, description: p.summary, path: `/tienda/${p.slug}`, online: /online/i.test(p.modality ?? ''), priceEur: soon ? null : p.priceEur, credential: p.certification, duration: p.duration }),
           breadcrumbJsonLd([{ name: 'Inicio', path: '/' }, { name: 'Tienda', path: '/tienda' }, { name: p.name, path: `/tienda/${p.slug}` }]),
         ]}
       />
@@ -55,13 +56,13 @@ export default async function Page({ params }: Props) {
             <p className="text-lg md:text-xl text-[#c9d9f0] leading-relaxed mt-6 max-w-2xl">{p.summary}</p>
           </Reveal>
           <Reveal delay={0.1} className="rounded-3xl bg-[#fff] text-[#0a1f44] p-7 md:p-8">
-            <p className="font-kinetic font-bold text-4xl tabular-nums">{priceLabel(p.priceEur)}</p>
-            {p.priceEur !== null && p.priceEur > 0 && <p className="text-sm text-[#0a1f44]/65 mt-1">IVA incluido</p>}
-            {upfrontCents(p) !== null && <p className="mt-3 font-semibold">{formatEur(upfrontCents(p)!)} si lo pagas de una vez</p>}
+            <p className="font-kinetic font-bold text-4xl tabular-nums">{soon ? 'Próximamente' : priceLabel(p.priceEur)}</p>
+            {!soon && p.priceEur !== null && p.priceEur > 0 && <p className="text-sm text-[#0a1f44]/65 mt-1">IVA incluido</p>}
+            {!soon && upfrontCents(p) !== null && <p className="mt-3 font-semibold">{formatEur(upfrontCents(p)!)} si lo pagas de una vez</p>}
             {reserve && <p className="mt-3 rounded-xl bg-[#e9f0fc] px-4 py-3 text-sm font-semibold text-[#0a1f44]">Reserva tu plaza hoy con {reserve}. El resto del importe lo acuerdas con admisiones.</p>}
             <div className="mt-6"><AddButton product={p} block /></div>
             <p className="text-sm text-[#0a1f44]/70 mt-4 leading-relaxed">
-              {p.priceEur === null
+              {soon ? 'Todavía no está abierto. Déjanos tus datos y te avisamos en cuanto abra.' : p.priceEur === null
                 ? 'Este programa se matricula con una conversación previa con admisiones.'
                 : p.priceEur === 0
                   ? 'Inscripción gratuita: no hace falta tarjeta.'
@@ -83,11 +84,11 @@ export default async function Page({ params }: Props) {
             </div>
           ))}
         </dl>
-        <ul className="mt-8 grid gap-3 max-w-2xl">
+        {!soon && <ul className="mt-8 grid gap-3 max-w-2xl">
           {['Matrícula y confirmación por email al instante', 'El equipo de admisiones te contacta para los siguientes pasos', 'Factura con IVA incluido'].map((t) => (
             <li key={t} className="flex gap-3"><Check className="w-5 h-5 mt-0.5 text-[#0063e6] shrink-0" aria-hidden="true" />{t}</li>
           ))}
-        </ul>
+        </ul>}
         {p.programHref && (
           <Link href={p.programHref} className="mt-10 inline-flex items-center gap-2 font-semibold underline underline-offset-4">
             Ver el programa completo <ArrowRight className="w-4 h-4" aria-hidden="true" />

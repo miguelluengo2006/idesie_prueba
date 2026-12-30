@@ -13,6 +13,7 @@ import AiLab from './AiLab';
 import { AiProof, Endorsements, Faculty, Legacy, Profile, RealProject } from './MasterSections';
 import { PHOTOS } from '@/lib/content';
 import { MASTERS, MASTER_SLUGS, type Master } from '@/lib/masters';
+import { ONLINE_OPEN, WAITLIST_HREF } from '@/lib/onlineStatus';
 import { guideBookForMaster } from '@/lib/guides';
 import TeachingGuides from './TeachingGuides';
 
@@ -20,6 +21,7 @@ import TeachingGuides from './TeachingGuides';
 export default function MasterPage({ master }: { master: Master }) {
   const others = MASTER_SLUGS.filter((s) => s !== master.slug).map((s) => MASTERS[s]);
   const online = master.mode === 'Online';
+  const soon = online && !ONLINE_OPEN;
   const x = master.extras ?? {};
   const guideBook = guideBookForMaster(master.slug);
 
@@ -231,12 +233,12 @@ export default function MasterPage({ master }: { master: Master }) {
                 </li>
               ))}
             </ul>
-            <BookCallButton pack={`${master.name} · admisión`} className="btn btn-blue mt-9 w-fit">
+            {soon ? <Link href={WAITLIST_HREF} className="btn btn-blue mt-9 w-fit">Apuntarme a la lista</Link> : <BookCallButton pack={`${master.name} · admisión`} className="btn btn-blue mt-9 w-fit">
               Solicitar admisión
               <span className="btn-dot bg-[#fff]/20">
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
               </span>
-            </BookCallButton>
+            </BookCallButton>}
           </Reveal>
 
           <div className="space-y-2.5">
@@ -264,17 +266,17 @@ export default function MasterPage({ master }: { master: Master }) {
                 {x.cta.post}
               </>
             ) : (
-              <>¿Listo para el {master.code}? Te decimos con franqueza si encaja contigo.</>
+              soon ? <>El {master.code} abre pronto. Te avisamos en cuanto puedas apuntarte.</> : <>¿Listo para el {master.code}? Te decimos con franqueza si encaja contigo.</>
             )}
           </h2>
           {x.cta && <p className="text-lg text-[#c9d9f0] leading-relaxed mt-5 max-w-2xl">{x.cta.text}</p>}
-          <BookCallButton
+          {soon ? <Link href={WAITLIST_HREF} className="group mt-8 inline-flex items-center gap-4 md:gap-6 font-kinetic font-bold text-[clamp(3.25rem,13vw,10rem)] leading-none text-[#fff] hover:text-[#7db4ff] transition-colors">Avísame <ArrowRight className="w-[0.6em] h-[0.6em]" aria-hidden="true" /></Link> : <BookCallButton
             pack={master.name}
             className="group mt-8 inline-flex items-center gap-4 md:gap-6 font-kinetic font-bold text-[clamp(3.25rem,13vw,10rem)] leading-none text-[#fff] hover:text-[#7db4ff] transition-colors cursor-pointer text-left"
           >
             Empezar
             <ArrowRight className="w-[0.6em] h-[0.6em] transition-transform duration-300 group-hover:translate-x-2" aria-hidden="true" />
-          </BookCallButton>
+          </BookCallButton>}
           <p className="mt-12 text-[#c9d9f0]">
             Otros másteres:{' '}
             {others.map((o, i) => (

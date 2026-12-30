@@ -1,6 +1,6 @@
 import { gisella } from '@/lib/gisellaSettings';
 import { templateName } from '@/lib/setter/engine';
-import { LIBRARY, metaPayload } from '@/lib/waLibrary';
+import { LIBRARY, RETIRED, metaPayload } from '@/lib/waLibrary';
 import { parseTemplate, templateComponents, type WaTemplate } from '@/lib/waTemplates';
 import { GRAPH, send, whatsappConfigured } from '@/lib/whatsappCloud';
 
@@ -55,7 +55,7 @@ export async function loadTemplates(now = Date.now()): Promise<TemplateList> {
   if (cache && cache.key === key && now - cache.at < 300000) return cache.list;
   try {
     const { data } = await get(`${await accountId()}/message_templates?fields=name,status,rejected_reason,category,language,parameter_format,components&limit=200`);
-    const templates = ((data || []) as unknown[]).map(parseTemplate).filter((t): t is WaTemplate => !!t).sort((a, b) => a.name.localeCompare(b.name));
+    const templates = ((data || []) as unknown[]).map(parseTemplate).filter((t): t is WaTemplate => !!t && !RETIRED.includes(t.name)).sort((a, b) => a.name.localeCompare(b.name));
     const statuses: NonNullable<TemplateList['statuses']> = {};
     for (const t of (data || []) as any[]) if (typeof t?.name === 'string' && statuses[t.name]?.status !== 'APPROVED') statuses[t.name] = { status: String(t.status || ''), reason: t.rejected_reason && t.rejected_reason !== 'NONE' ? String(t.rejected_reason) : null };
     cache = { key, at: now, list: { templates, error: null, statuses } };

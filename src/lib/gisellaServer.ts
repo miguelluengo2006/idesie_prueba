@@ -17,6 +17,7 @@ import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize } from 
 import { approvedLessons } from '@/lib/setter/lessons';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCards';
+import { ONLINE_OPEN, onWaitlist } from '@/lib/onlineStatus';
 import { addPrefix, lacksPrefix, phoneCountryByName, phoneProblem, splitPhone } from '@/lib/phoneCountries';
 import { countryFromText, leadTimeZone, slotMenu } from '@/lib/setter/slots';
 import { PROGRAMS, cleanDocChoices, reqsFor, validateApplicationForm } from '@/lib/students';
@@ -36,7 +37,7 @@ const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').repl
 const interest = (l: any) => l.answers?.needs?.filter(Boolean).join(', ') || null;
 
 const brief = (l: any) => ({
-  id: l.id, nombre: l.name, etapa: STAGE[l.status] || l.status, interes: interest(l), pais: phoneCountry(l.phone)?.name ?? null, entro: when(l.created_at),
+  id: l.id, nombre: l.name, etapa: STAGE[l.status] || l.status, interes: interest(l), ...(onWaitlist(l) ? { lista_espera_online: true } : {}), pais: phoneCountry(l.phone)?.name ?? null, entro: when(l.created_at),
   llamada: when(l.call_at), proximo_contacto: when(l.next_action_at), intentos: l.contact_attempts || 0,
   ultimo_mensaje: l.wa_last ? `${l.wa_last.direction === 'in' ? 'Suyo' : 'Nuestro'} (${when(l.wa_last.created_at)}): ${l.wa_last.body}` : null,
 });
@@ -99,12 +100,12 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       description: 'Busca leads por nombre, teléfono, email, interés o texto de sus notas, y por etapa. Devuelve el total y hasta 15 personas con su id, las más recientes primero.',
       inputSchema: {
         type: 'object',
-        properties: { texto: { type: 'string', description: 'Lo que se busca; vacío para no filtrar por texto' }, etapa: { type: 'string', enum: [...PIPELINE.map((p) => p.status), 'lost'], description: 'new nuevo, contacted contactado, call llamada, admission admisión, followup lo está pensando, enrolled matriculado, paid pagado, lost descartado' }, sin_prefijo: { type: 'boolean', description: 'true: solo quien tiene el teléfono sin prefijo de país (hasta 30)' } },
+        properties: { texto: { type: 'string', description: 'Lo que se busca; vacío para no filtrar por texto' }, etapa: { type: 'string', enum: [...PIPELINE.map((p) => p.status), 'lost'], description: 'new nuevo, contacted contactado, call llamada, admission admisión, followup lo está pensando, enrolled matriculado, paid pagado, lost descartado' }, sin_prefijo: { type: 'boolean', description: 'true: solo quien tiene el teléfono sin prefijo de país (hasta 30)' }, lista_espera: { type: 'boolean', description: 'true: solo quien está en la lista de espera del máster online' } },
         additionalProperties: false,
       } as const,
       run: async (input) => {
         const q = norm(input.texto).trim();
-        const hits = (await leads()).filter((l) => (!input.sin_prefijo || lacksPrefix(l.phone)) && (!input.etapa || l.status === (input.etapa as LeadStatus)) && (!q || [l.name, l.email, l.phone, l.notes, l.message, interest(l)].some((v) => norm(v).includes(q))));
+        const hits = (await leads()).filter((l) => (!input.sin_prefijo || lacksPrefix(l.phone)) && (!input.lista_espera || onWaitlist(l)) && (!input.etapa || l.status === (input.etapa as LeadStatus)) && (!q || [l.name, l.email, l.phone, l.notes, l.message, interest(l)].some((v) => norm(v).includes(q))));
         return out({ total: hits.length, personas: hits.slice(0, input.sin_prefijo ? 30 : 15).map((l) => (input.sin_prefijo ? { ...brief(l), telefono: l.phone } : brief(l))) });
       },
     }),
@@ -299,6 +300,7 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, master: { type: 'string', enum: Object.keys(PROGRAMS), description: 'mbim: Máster BIM presencial; mbbe: BIM & Building Engineering presencial; mbim-online: Máster BIM online' } }, required: ['id', 'master'], additionalProperties: false } as const,
       run: async (input) => {
         const l = await find(input.id);
+        if (input.master === 'mbim-online' && !ONLINE_OPEN) throw new Error('El máster online todavía no está abierto: no se puede invitar a nadie.');
         const body = { leadId: l.id, name: l.name, email: l.email || '', phone: l.phone || '', program: input.master, cohortId: l.cohort_id ?? null };
         const v = validateApplicationForm(body);
         if ('error' in v) throw new Error(`Falta un dato de ${l.name} para invitarle: ${v.error}`);

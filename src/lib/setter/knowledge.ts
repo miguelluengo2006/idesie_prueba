@@ -3,6 +3,7 @@
  * frecuentes). Si algo no está aquí, el setter no lo afirma y lo deja para la llamada con admisiones.
  */
 import { CONTACT } from '@/lib/bim';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { FACTS } from '@/lib/content';
 import { MASTERS } from '@/lib/masters';
 import { SEED_PRODUCTS } from '@/lib/shop';
@@ -26,6 +27,7 @@ export function setterKnowledge(): string {
   for (const m of Object.values(MASTERS)) {
     const p = SEED_PRODUCTS.find((x) => x.slug === PRODUCT_OF[m.slug]);
     lines.push(`## ${m.name} (${m.code}) · ${m.mode}`);
+    if (m.slug === 'mbim-online' && !ONLINE_OPEN) lines.push('TODAVÍA NO ESTÁ ABIERTO: no se puede comprar ni pedir plaza. Hay lista de espera. Lo que sigue es cómo será.');
     lines.push(m.lead);
     if (p?.duration) lines.push(`Duración: ${p.duration}.`);
     if (p?.certification) lines.push(`Titulación: ${p.certification}.`);

@@ -519,3 +519,24 @@ export function callBookedEmail(d: CallBookedData): RenderedEmail {
 
   return { subject, html, text };
 }
+
+/** Confirmación a quien se apunta a la lista de espera: qué ha pasado y qué no tiene que hacer. */
+export function waitlistEmail(d: { name: string; interest: string; siteUrl: string; brand?: string }): RenderedEmail {
+  const brand = d.brand || 'IDESIE';
+  const first = d.name.trim().split(/\s+/)[0] || '';
+  const hello = first ? `Hola ${first},` : 'Hola,';
+  const subject = `Te avisaremos cuando abra el ${d.interest}`;
+  const url = `${d.siteUrl.replace(/\/$/, '')}/masters/mbim`;
+  const p1 = `Te hemos apuntado a la lista del ${d.interest}. Todavía no está abierto. En cuanto lo esté, te avisamos: no tienes que hacer nada más.`;
+  const p2 = 'Si puedes venir a Madrid, el Máster BIM presencial sí tiene la inscripción abierta: trabajas por la mañana en una empresa del sector y vas a clase por la tarde.';
+  const html = customerShell(
+    brand,
+    `<h1 style="margin:0;font:800 26px/1.15 ${FONT};letter-spacing:-.02em;color:${C.ink};">Ya estás en la lista</h1>
+      <p style="margin:12px 0 0;font:400 16px/1.6 ${FONT};color:${C.ink};">${esc(hello)} ${esc(p1.charAt(0).toLowerCase() + p1.slice(1))}</p>
+      <p style="margin:16px 0 0;font:400 16px/1.6 ${FONT};color:${C.ink};">${esc(p2)}</p>
+      <div style="margin:22px 0 8px;">${button(url, 'Ver el presencial', true)}</div>
+      <p style="margin:14px 0 0;font:400 13px/1.6 ${FONT};color:${C.muted};">Puedes responder a este correo con cualquier duda o para que te quitemos de la lista.</p>`,
+    subject
+  );
+  return { subject, html, text: [`${hello} ${p1.charAt(0).toLowerCase() + p1.slice(1)}`, '', p2, url, '', 'Puedes responder a este correo con cualquier duda o para que te quitemos de la lista.'].join('\n') };
+}

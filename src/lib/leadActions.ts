@@ -3,6 +3,7 @@
  * la etapa, la nota y cuándo toca volver a contactar, para que nadie tenga que hacerlo a mano.
  * Es lógica pura (sin base de datos) para poder probarla.
  */
+import { onWaitlist } from '@/lib/onlineStatus';
 import type { LeadStatus } from '@/lib/admissions';
 
 export const LEAD_ACTIONS = ['whatsapp', 'call', 'email', 'no_answer', 'interested', 'booked', 'not_fit', 'snooze', 'enrolled'] as const;
@@ -184,6 +185,7 @@ export interface DiscardCheck {
   call_at?: string | null;
   /** Intentos de contacto apuntados (WhatsApp, llamada, «No contesta»…) */
   contact_attempts?: number | null;
+  answers?: any;
 }
 
 /** Última vez que pasó algo con el lead (alta, cambio, nota o contacto), con el arranque de la regla como suelo. */
@@ -199,6 +201,8 @@ export function lastActivity(l: DiscardCheck): number {
 /** Días que le quedan antes de descartarse solo (null si no aplica: cerrado, pospuesto o con llamada por delante). */
 export function daysUntilDiscard(l: DiscardCheck, now = Date.now()): number | null {
   if (!OPEN.includes(l.status)) return null;
+  // En la lista de espera del online: espera a que abramos nosotros
+  if (onWaitlist(l)) return null;
   // Pospuesto a propósito o con una llamada futura: no está abandonado
   if (l.next_action_at && new Date(l.next_action_at).getTime() > now) return null;
   if (l.call_at && new Date(l.call_at).getTime() > now) return null;

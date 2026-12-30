@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Estos tests describen la web con el máster online abierto; cerrado, en onlineStatus.test.ts
+vi.mock('@/lib/onlineStatus', async (o) => ({ ...(await o<object>()), ONLINE_OPEN: true, onWaitlist: () => false }));
 import { SEED_PRODUCTS, applyCoupon, buildQuote, describeCoupon, formatEur, priceLabel, upfrontCents, validateCouponInput, type ShopCoupon } from '../shop';
 import { buildFlywireUrl, flywireDigest, orderStatusFromFlywire, parseFlywireEvent, verifyFlywireDigest } from '../flywire';
 import { ONLINE_PLAN } from '../installments';

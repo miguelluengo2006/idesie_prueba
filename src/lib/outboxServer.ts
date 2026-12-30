@@ -13,8 +13,10 @@ import { waRecipient } from '@/lib/phone';
 import { firstName, followupDue, inConversation, isQuietHour, localHour, meetCode, reminderParams, reminderText, templateName } from '@/lib/setter/engine';
 import { leadTimeZone } from '@/lib/setter/slots';
 import { EXPLORING } from '@/lib/enroll';
+import { ONLINE_OPEN, onWaitlist, wantsOnline } from '@/lib/onlineStatus';
 import { isValidEmail, isValidUUID } from '@/lib/validation';
 import { leadToken } from '@/lib/metaCapi';
+import { SITE_URL } from '@/lib/seo';
 import { libraryFills } from '@/lib/waLibrary';
 import { cleanValue, fillTemplate } from '@/lib/waTemplates';
 import { loadTemplates, sendChosenTemplate } from '@/lib/waTemplatesServer';
@@ -56,6 +58,8 @@ export function dueKind(l: any, now = Date.now()): 'reminder' | 'followup' | 'fi
     return left <= 30 * H && !sent('call_reminder_day') && !sent('call_reminder') ? 'reminder' : null;
   }
   if (inConversation(l, now)) return null;
+  // Ya sabe que el online no está abierto: no se le insiste (si ha preguntado algo, sí se le contesta)
+  if (onWaitlist(l) && !unanswered(l, now)) return null;
   if (!['new', 'contacted', 'followup'].includes(l.status)) return null;
   // Lead nuevo sin contactar: se le dejan 20 minutos por si reserva solo. Quien dijo que solo mira no entra aquí
   if (l.status === 'new' && !l.last_contact_at && !l.call_at && !l.wa_last_inbound_at) {
@@ -81,6 +85,7 @@ export function situation(l: any, kind: LeadKind, now = Date.now()): { before: s
     const dayOf = (at: number | string) => new Date(at).toLocaleDateString('en-CA', { timeZone: tz });
     return { before: [...(meetCode(l.answers?.meet?.url) ? ['idesie_llamada_video'] : []), ...(dayOf(l.call_at) === dayOf(now) ? ['idesie_llamada_hoy'] : [])], after: ['idesie_llamada_recordatorio'] };
   }
+  if (!ONLINE_OPEN && wantsOnline(l) && !next && kind !== 'missed') return { before: ['idesie_online_espera'], after: [] };
   if (kind === 'missed') return { before: called ? ['idesie_no_asistio'] : [], after: ['idesie_no_contesto'] };
   if (kind === 'first') return { before: [], after: ['idesie_primer_contacto'] };
   // Con la llamada reservada no se le vuelve a ofrecer una
@@ -138,6 +143,14 @@ export function leadItem(l: any, kind: LeadKind, now = Date.now()): OutboxItem {
     text = `${hi}, te hemos llamado de admisiones de IDESIE y no hemos podido hablar contigo. ¿Cuándo te viene bien? También puedes elegir tú otra hora aquí: ${link}`;
     why = 'Le habéis llamado y no contestó';
     template = cfg.templateMissed;
+  }
+
+  // Le interesa el online y aún no está abierto: se le dice, en vez de ofrecerle una llamada para apuntarse
+  if (!ONLINE_OPEN && wantsOnline(l) && (kind === 'first' || kind === 'followup')) {
+    subject = 'Sobre el Máster BIM Online · IDESIE';
+    text = `${hi}, te escribo de admisiones de IDESIE por el Máster BIM Online. Todavía no está abierto. Te apuntamos en la lista y te avisamos en cuanto abra. Si puedes venir a Madrid, el presencial sí tiene la inscripción abierta: ${SITE_URL}/masters/mbim`;
+    why = `${why}. Le interesa el online, que aún no está abierto`;
+    template = '';
   }
 
   const to = waRecipient(l.phone);
@@ -263,6 +276,8 @@ export async function runOutbox(ownerId: string, a: OutboxAction, site: string, 
     const line = `[${new Date(now).toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' })}] ${KIND_LABEL[item.kind]}: enviado por ${channel.id === 'email' ? 'email' : 'WhatsApp desde el móvil'}`;
     change.notes = l.notes ? `${l.notes}\n${line}` : line;
   }
+  // Avisado de que el online no está abierto: queda en la lista de espera
+  if (!a.skip && !ONLINE_OPEN && wantsOnline(l) && (kind === 'first' || kind === 'followup')) Object.assign(change, { answers: { ...(l.answers || {}), waitlist: 'online' }, next_action_at: null });
   const { data: mine } = await supabaseAdmin.from('leads').update(change).eq('id', l.id).eq('updated_at', l.updated_at).select('id');
   if (!mine?.length) return no(CHANGED);
   if (a.skip || a.channel === 'phone') return { ok: true };

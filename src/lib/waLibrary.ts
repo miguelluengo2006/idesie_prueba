@@ -3,6 +3,7 @@
  * Meta tiene que aprobar cada una antes de poder usarla; se le piden desde los ajustes de Gisella.
  * Si se cambia un texto ya aprobado hay que darle otro nombre: Meta no deja reutilizarlo.
  */
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { SITE_URL } from '@/lib/seo';
 
 /** Lo que el CRM sabe rellenar solo. «ask» lo escribe quien envía. */
@@ -22,6 +23,8 @@ export interface LibraryTemplate {
   vars: { key: FillKey; example: string }[];
   /** `url` puede acabar en {{1}}: el enlace propio de la videollamada o el de cambiar la llamada */
   button?: { text: string; url: string; example?: string };
+  /** Solo tiene sentido con el máster online abierto (true) o cerrado (false) */
+  onlineOpen?: boolean;
 }
 
 const NAME = { key: 'name', example: 'Laura' } as const;
@@ -33,12 +36,14 @@ const PORTAL = { text: 'Entrar en mi espacio', url: `${SITE_URL}/alumnos?entrar=
 const MANAGE = { text: 'Cambiar o cancelar', url: `${SITE_URL}/llamada/{{1}}`, example: `${SITE_URL}/llamada/ejemplo` };
 export const NO_MORE = 'Si no quieres más mensajes, dínoslo';
 
-export const LIBRARY: LibraryTemplate[] = [
+const ALL: LibraryTemplate[] = [
   { name: 'idesie_primer_contacto', label: 'Primer mensaje', when: 'Dejó sus datos y aún no habéis hablado', group: 'Primer contacto', category: 'UTILITY', vars: [NAME, INTEREST], button: BOOK,
     body: 'Hola {{1}}, te escribimos de admisiones de IDESIE. Hemos recibido tu solicitud de información sobre {{2}}. ¿Qué te gustaría saber? Puedes contestar aquí o elegir el día y la hora de una llamada.' },
   { name: 'idesie_info_presencial', label: 'Cómo es el máster presencial', when: 'Pidió información del presencial', group: 'Primer contacto', category: 'MARKETING', vars: [NAME], button: { text: 'Ver el máster', url: `${SITE_URL}/masters/mbim` },
     body: 'Hola {{1}}, te cuento cómo es el Máster BIM presencial de IDESIE: 16 meses en Madrid, con prácticas remuneradas en una empresa por la mañana y clase por la tarde. ¿Qué te gustaría que te explicáramos primero?' },
-  { name: 'idesie_info_online', label: 'Cómo es el máster online', when: 'Pidió información del online', group: 'Primer contacto', category: 'MARKETING', vars: [NAME], button: { text: 'Ver el máster', url: `${SITE_URL}/masters/mbim-online` },
+  { name: 'idesie_online_espera', onlineOpen: false, label: 'El online aún no está abierto', when: 'Pregunta por el online. Queda en la lista de espera', group: 'Primer contacto', category: 'UTILITY', vars: [NAME], button: { text: 'Ver el presencial', url: `${SITE_URL}/masters/mbim` },
+    body: 'Hola {{1}}, gracias por preguntar por el Máster BIM Online de IDESIE. Todavía no está abierto. Te apuntamos en la lista y te avisamos por aquí en cuanto abra. Si puedes venir a Madrid, el presencial sí tiene la inscripción abierta.' },
+  { name: 'idesie_info_online', onlineOpen: true, label: 'Cómo es el máster online', when: 'Pidió información del online', group: 'Primer contacto', category: 'MARKETING', vars: [NAME], button: { text: 'Ver el máster', url: `${SITE_URL}/masters/mbim-online` },
     body: 'Hola {{1}}, te cuento cómo es el Máster BIM Online de IDESIE: 12 meses, a tu ritmo, con sesiones en directo y de 15 a 20 horas a la semana. ¿Qué te gustaría que te explicáramos primero?' },
 
   { name: 'idesie_llamada_confirmada', label: 'Llamada confirmada', when: 'Acaba de reservar la llamada', group: 'Con la llamada reservada', category: 'UTILITY', vars: [NAME, DAY, TIME], button: MANAGE,
@@ -81,6 +86,10 @@ export const LIBRARY: LibraryTemplate[] = [
   { name: 'idesie_pago_pendiente', label: 'Pago pendiente', when: 'Está admitido y le falta pagar', group: 'Admisión y alumnos', category: 'UTILITY', vars: [NAME], button: PORTAL,
     body: 'Hola {{1}}, tienes un pago pendiente en tu espacio de alumno de IDESIE, en el apartado Pagos. Si ya lo has hecho o necesitas ayuda, contéstanos aquí.' },
 ];
+
+export const LIBRARY = ALL.filter((t) => t.onlineOpen === undefined || t.onlineOpen === ONLINE_OPEN);
+/** Las que ahora no se deben enviar, aunque Meta las tenga aprobadas. */
+export const RETIRED = ALL.filter((t) => !LIBRARY.includes(t)).map((t) => t.name);
 
 export const libraryByName = (name: string) => LIBRARY.find((t) => t.name === name);
 export const footerOf = (t: LibraryTemplate) => (t.category === 'MARKETING' ? NO_MORE : 'Admisiones de IDESIE');

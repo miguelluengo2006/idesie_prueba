@@ -4,9 +4,10 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { checkRateLimit, isValidEmail, sanitizeString } from '@/lib/validation';
 import { mailerFor, resolveLeadMailer, sendLeadMail } from '@/lib/leadMailer';
 import { leadAlertText, sendTelegram } from '@/lib/telegram';
-import { leadAckEmail, leadEmail } from '@/lib/emailTemplates';
+import { leadAckEmail, waitlistEmail, leadEmail } from '@/lib/emailTemplates';
 import { VAT_LABEL, WELCOME_PACK, welcomeSpots } from '@/lib/packs';
 import { sanitizeAnswers } from '@/lib/booking';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { programFromInterest, quizSummary, sanitizeQuiz, type Quiz } from '@/lib/enroll';
 import { upsertContacts } from '@/lib/crmServer';
 import { leadToken, sendCapiEvent } from '@/lib/metaCapi';
@@ -137,8 +138,11 @@ export async function POST(req: NextRequest) {
     // La landing de anuncios también lo manda (Máster BIM presencial u online), junto a la atribución del anuncio.
     let landingNeeds: string[] | null = null;
     let quiz: Quiz = {};
+    // El online aún no está abierto: se guarda en la lista de espera, sin llamada ni seguimientos
+    let waitlist = false;
     if (kind === 'proposal') {
       const interest = sanitizeString(body.interest || '', 120);
+      waitlist = !ONLINE_OPEN && !!interest && programFromInterest(interest) === 'online';
       const page = typeof body.page === 'string' && /^\/[\w\-/]{0,119}$/.test(body.page) ? body.page : '';
       if (source === 'website') {
         if (interest) answers = { needs: [interest], budget: '', timeline: '' };
@@ -183,8 +187,8 @@ export async function POST(req: NextRequest) {
               }
             : null);
     const fullAnswers =
-      utm || origin
-        ? { ...((answersValue as any) || {}), ...(utm && !(answersValue as any)?.utm ? { utm } : {}), ...(origin ? { origin } : {}) }
+      utm || origin || waitlist
+        ? { ...((answersValue as any) || {}), ...(utm && !(answersValue as any)?.utm ? { utm } : {}), ...(origin ? { origin } : {}), ...(waitlist ? { waitlist: 'online' } : {}) }
         : answersValue;
 
     // ¿Ya la tenemos? Misma persona (email o teléfono) con un lead abierto en los últimos 60 días:
@@ -210,19 +214,25 @@ export async function POST(req: NextRequest) {
     let insertError: unknown = null;
     if (duplicateOf) {
       const stampNow = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      const what = kind === 'call' ? 'Ha vuelto a pedir una llamada' : 'Se ha vuelto a inscribir';
+      const what = waitlist ? 'Se ha apuntado a la lista de espera del online' : kind === 'call' ? 'Ha vuelto a pedir una llamada' : 'Se ha vuelto a inscribir';
       const line = `[${stampNow}] ${what} (${source === 'landing' ? 'landing' : 'web'}): ${message.replace(/\s+/g, ' ').slice(0, 300)}`;
       const prevAnswers = duplicateOf.answers || {};
+      // Quien ya está hablando del presencial sigue igual: solo queda apuntado en sus notas
+      const listed = waitlist && (!prevAnswers.needs?.length || programFromInterest(prevAnswers.needs[0]) === 'online');
+      // Estaba esperando al online y ahora pide otro programa: sale de la lista y vuelve a ser un lead por atender
+      const leaves = !waitlist && !!landingNeeds && prevAnswers.waitlist === 'online';
+      const { waitlist: _was, ...kept } = prevAnswers;
       const { error } = await supabaseAdmin
         .from('leads')
         .update({
+          ...(leaves ? { status: 'new' } : {}),
           notes: duplicateOf.notes ? `${duplicateOf.notes}\n${line}` : line,
-          next_action_at: new Date().toISOString(),
+          ...(waitlist ? {} : { next_action_at: new Date().toISOString() }),
           updated_at: new Date().toISOString(),
           // Se conserva la atribución de la primera vez; si no tenía, se guarda la de ahora
           // Las respuestas del formulario sí se actualizan: valen las últimas
-          ...((utm && !prevAnswers.utm) || (origin && !prevAnswers.origin) || Object.keys(quiz).length
-            ? { answers: { ...prevAnswers, ...(Object.keys(quiz).length ? { needs: landingNeeds, quiz, ...(quiz.timeline ? { timeline: quiz.timeline } : {}) } : {}), ...(utm && !prevAnswers.utm ? { utm } : {}), ...(origin && !prevAnswers.origin ? { origin } : {}) } }
+          ...((utm && !prevAnswers.utm) || (origin && !prevAnswers.origin) || Object.keys(quiz).length || listed || leaves
+            ? { answers: { ...(leaves ? { ...kept, needs: landingNeeds } : prevAnswers), ...(listed ? { waitlist: 'online' } : {}), ...(Object.keys(quiz).length ? { needs: landingNeeds, quiz, ...(quiz.timeline ? { timeline: quiz.timeline } : {}) } : {}), ...(utm && !prevAnswers.utm ? { utm } : {}), ...(origin && !prevAnswers.origin ? { origin } : {}) } }
             : {}),
         })
         .eq('id', duplicateOf.id);
@@ -241,7 +251,7 @@ export async function POST(req: NextRequest) {
           source,
           kind,
           answers: fullAnswers,
-          next_action_at: new Date().toISOString(),
+          ...(waitlist ? { status: 'followup', next_action_at: null } : { next_action_at: new Date().toISOString() }),
         })
         .select('id')
         .single();
@@ -272,7 +282,7 @@ export async function POST(req: NextRequest) {
     // Solo con consentimiento de publicidad, que el navegador nos indica.
     const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
     const pagePath = typeof body.page === 'string' && /^\/[\w\-/]{0,119}$/.test(body.page) ? body.page : source === 'landing' ? '/landing' : '/';
-    if (lead?.id && body.consent?.marketing === true) {
+    if (lead?.id && !waitlist && body.consent?.marketing === true) {
       await sendCapiEvent({
         eventName: 'Lead',
         eventId: `lead-${lead.id}`,
@@ -321,7 +331,7 @@ export async function POST(req: NextRequest) {
         try {
           const interest = landingNeeds?.[0] || 'Máster BIM';
           const waText = `Hola, soy ${name}. Acabo de inscribirme al ${interest} en la web de IDESIE. ¿Me contáis los siguientes pasos?`;
-          const ack = leadAckEmail({
+          const ack = waitlist ? waitlistEmail({ name, interest, siteUrl: siteOrigin, brand: owner.business_name || undefined }) : leadAckEmail({
             name,
             interest,
             bookingUrl: manageCallUrl(siteOrigin, lead.id, leadToken(lead.id)),

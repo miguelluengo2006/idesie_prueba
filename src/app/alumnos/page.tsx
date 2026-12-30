@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   alternates: { canonical: '/alumnos' },
   title: 'Portal del alumno · Entra o solicita tu plaza',
-  description: 'Solicita tu plaza en el Máster BIM de IDESIE, presencial u online, sube tu documentación y sigue tu admisión y tus pagos en un solo sitio.',
+  description: 'Solicita tu plaza en el Máster BIM de IDESIE, sube tu documentación y sigue tu admisión y tus pagos en un solo sitio.',
   robots: { index: false, follow: true },
 };
 

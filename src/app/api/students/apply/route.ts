@@ -5,6 +5,7 @@ import { guardJobBoardPost, linkOrigin } from '@/lib/jobBoardServer';
 import { agencyOwner } from '@/lib/bookingServer';
 import { validateApplicationForm } from '@/lib/students';
 import { createApplication, createStudentLoginLink, mailStudent, notifyTeam, openCohorts, studentLoginEmail, upsertStudent } from '@/lib/studentsServer';
+import { ONLINE_OPEN } from '@/lib/onlineStatus';
 import { siteOf } from '@/lib/studentRoute';
 
 const ANSWER = { ok: true, message: 'Te hemos enviado un email con el enlace para entrar en tu espacio y completar la solicitud. Revisa tu bandeja (y el correo no deseado).' };
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
   }
   const v = validateApplicationForm(body);
   if ('error' in v) return NextResponse.json({ error: v.error }, { status: 400 });
+  if (v.values.program === 'mbim-online' && !ONLINE_OPEN) return NextResponse.json({ error: 'El Máster BIM Online todavía no está abierto. Apúntate a la lista en idesie.com/landing y te avisamos.' }, { status: 400 });
   if (body?.privacy !== true) return NextResponse.json({ error: 'Acepta la política de privacidad para continuar.' }, { status: 400 });
   const owner = await agencyOwner();
   if (!owner) return NextResponse.json({ error: 'No disponible' }, { status: 503 });

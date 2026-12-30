@@ -3,6 +3,11 @@
  * Lo usan tanto el servidor (que decide el importe real) como el navegador (que solo lo enseña).
  */
 
+import { ONLINE_OPEN } from './onlineStatus';
+
+/** Se enseña, pero todavía no se vende: sin precio y con lista de espera. */
+export const isComingSoon = (p: { slug: string }): boolean => !ONLINE_OPEN && p.slug === 'master-bim-online';
+
 export type ProductKind = 'master' | 'curso';
 
 export interface ShopProduct {
@@ -285,6 +290,7 @@ export function buildQuote(products: ShopProduct[], slugs: string[], coupon?: Co
   for (const slug of unique) {
     const p = products.find((x) => x.slug === slug);
     if (!p || !p.active) return { ...empty, error: 'Un producto de tu carrito ya no está disponible. Quítalo para continuar.' };
+    if (isComingSoon(p)) return { ...empty, error: `«${p.name}» todavía no está abierto. Quítalo del carrito para continuar.` };
     if (p.priceEur === null) return { ...empty, error: `«${p.name}» no se compra online: solicita información y te asesoramos.` };
     const full = toCents(p.priceEur);
     const reserve = p.reservationEur ? Math.min(toCents(p.reservationEur), full) : null;

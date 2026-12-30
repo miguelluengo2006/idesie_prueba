@@ -1,4 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
+
+// Estos tests describen la web con el máster online abierto; cerrado, en onlineStatus.test.ts
+vi.mock('@/lib/onlineStatus', async (o) => ({ ...(await o<object>()), ONLINE_OPEN: true, onWaitlist: () => false }));
 import crypto from 'crypto';
 import { parseInbound, validSignature, waRecipient, withinServiceWindow } from '@/lib/whatsappCloud';
 import { bookedCall, buildSystemPrompt, crmNotes, setterTurn, toModelMessages } from '@/lib/setter/brain';
