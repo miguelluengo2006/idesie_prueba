@@ -1955,3 +1955,67 @@ select {
   transition: border-color 0.15s;
 }
 .portal-ui .pn-top-search:hover { border-color: var(--signal); }
+
+/* ── Chats: lista en azul marino, conversación sobre fondo suave y tarjeta de la persona ── */
+.portal-ui .ch-list {
+  --portal-ink: #ffffff;
+  --portal-muted: #b9cbe8;
+  --portal-line: rgba(255, 255, 255, 0.1);
+  --portal-line-strong: rgba(255, 255, 255, 0.24);
+  --signal: #8ebcff;
+  --ch-soon: #ffc63d;
+  --ch-late: #ff9a8b;
+  color-scheme: dark;
+  background: #0a1f44;
+  color: var(--portal-ink);
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.portal-ui[data-theme='dark'] .ch-list { background: #08152e; }
+.portal-ui .ch-list .ch-search { background: rgba(255, 255, 255, 0.1); border: 0; color: #fff; }
+.portal-ui .ch-list .ch-search::placeholder { color: var(--portal-muted); opacity: 1; }
+.portal-ui .ch-list .ch-search:focus { background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 2px var(--signal); }
+.portal-ui .ch-list :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.portal-ui .ch-tab { flex: 1 1 auto; min-height: 40px; padding: 0 12px; border-radius: 11px; font-size: 14px; font-weight: 600; color: var(--portal-muted); white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.portal-ui .ch-tab:hover { color: #fff; }
+.portal-ui .ch-tab[aria-pressed='true'] { background: #fff; color: #0a1f44; }
+.portal-ui .ch-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 12px; border-radius: 16px; text-align: left; cursor: pointer; transition: background 0.15s; }
+.portal-ui .ch-row:hover { background: rgba(255, 255, 255, 0.07); }
+.portal-ui .ch-row[aria-current='true'] { background: rgba(255, 255, 255, 0.15); }
+.portal-ui .ch-tag { flex-shrink: 0; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Foto con iniciales: el color ayuda a reconocer a cada persona de un vistazo */
+.portal-ui .ch-avatar { position: relative; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; color: #fff; font-weight: 700; letter-spacing: 0.01em; }
+/* El anillo es el plazo de 24 horas para contestarle: se va gastando */
+.portal-ui .ch-ring { padding: 4px; border-radius: 999px; flex-shrink: 0; background: conic-gradient(var(--ring) calc(var(--left) * 1turn), rgba(255, 255, 255, 0.2) 0); }
+.portal-ui .ch-ring > .ch-avatar { box-shadow: 0 0 0 1.5px #0a1f44; }
+.portal-ui[data-theme='dark'] .ch-ring > .ch-avatar { box-shadow: 0 0 0 1.5px #08152e; }
+
+.portal-ui .ch-canvas { background: #e6edf9; }
+.portal-ui[data-theme='dark'] .ch-canvas { background: #0b1426; }
+.portal-ui .ch-canvas .pn-bubble { max-width: min(80%, 600px); padding: 10px 15px 8px; border: 0; border-radius: 20px; font-size: 15.5px; box-shadow: 0 1px 2px rgba(10, 31, 68, 0.09); }
+.portal-ui .ch-canvas .pn-bubble-in { background: #fff; border-bottom-left-radius: 5px; }
+.portal-ui .ch-canvas .pn-bubble-ai { background: #c9dcfb; color: #0a1f44; border-bottom-right-radius: 5px; }
+.portal-ui .ch-canvas .pn-bubble-ai .pn-bubble-author { color: #0a4bb3; }
+.portal-ui .ch-canvas .pn-bubble-ai .pn-bubble-time { color: #3c537c; }
+.portal-ui .ch-canvas .pn-bubble-ai .pn-read { color: #0063e6; }
+.portal-ui .ch-canvas .pn-bubble-team { background: #0063e6; color: #fff; border-bottom-right-radius: 5px; }
+.portal-ui .ch-canvas .pn-bubble-team .pn-bubble-time { opacity: 0.88; }
+.portal-ui .ch-canvas .pn-bubble-failed, .portal-ui[data-theme='dark'] .ch-canvas .pn-bubble-failed { outline: 0; background: var(--portal-surface); color: var(--portal-ink); box-shadow: inset 0 0 0 1.5px var(--danger); }
+.portal-ui[data-theme='dark'] .ch-canvas .pn-bubble-in { background: #1b2942; }
+.portal-ui[data-theme='dark'] .ch-canvas .pn-bubble-ai { background: #24406f; color: #eaf1ff; }
+.portal-ui[data-theme='dark'] .ch-canvas .pn-bubble-ai :is(.pn-bubble-author, .pn-bubble-time, .pn-read) { color: #b9d2ff; }
+.portal-ui .ch-day { align-self: center; margin: 14px 0 8px; padding: 5px 14px; border-radius: 999px; background: var(--portal-surface); color: var(--portal-muted); font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(10, 31, 68, 0.07); }
+.portal-ui .ch-day::first-letter { text-transform: uppercase; }
+.portal-ui .ch-box { border-radius: 24px; background: var(--portal-surface); box-shadow: 0 10px 30px -12px rgba(10, 31, 68, 0.32), 0 1px 3px rgba(10, 31, 68, 0.08); }
+.portal-ui[data-theme='dark'] :is(.ch-box, .ch-day) { background: #16233c; }
+.portal-ui .ch-box:has(textarea.ch-text:focus-visible) { box-shadow: 0 0 0 2px var(--signal), 0 10px 30px -12px rgba(10, 31, 68, 0.32); }
+.portal-ui .ch-box .ch-text, .portal-ui .ch-box .ch-text:focus { background: transparent; border: 0; box-shadow: none; outline: none; }
+.portal-ui .ch-tool { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 15px; border-radius: 999px; background: var(--portal-surface-3); font-size: 14.5px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+.portal-ui .ch-tool:hover { background: color-mix(in srgb, var(--signal) 15%, var(--portal-surface)); }
+.portal-ui .ch-tool:disabled { opacity: 0.6; cursor: default; }
+.portal-ui .ch-pick { position: relative; }
+.portal-ui .ch-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.portal-ui .ch-pick:focus-within { outline: 2px solid var(--signal); outline-offset: 2px; }
+.portal-ui .ch-act { display: grid; justify-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.portal-ui .ch-act > span { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 999px; background: color-mix(in srgb, var(--signal) 11%, var(--portal-surface)); color: var(--signal); transition: background 0.15s, color 0.15s; }
+.portal-ui .ch-act:hover > span { background: var(--signal); color: var(--signal-ink); }

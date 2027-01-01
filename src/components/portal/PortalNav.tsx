@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { ExternalLink, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -137,13 +137,12 @@ function MoreNav({ current }: { current?: string }) {
   );
 }
 
-/** Pestañas de la sección actual. En el móvil se quitan con un chat abierto, para dejarle el sitio. */
+/** Pestañas de la sección actual. En los chats no salen: ocupan toda la pantalla y llevan los ajustes de Gisella en su cabecera. */
 export function SectionTabs() {
   const at = locate(usePathname());
-  const chatOpen = !!useSearchParams()?.get('lead');
-  if (!at || at.section.pages.length < 2) return null;
+  if (!at || at.section.pages.length < 2 || at.page.href === '/portal/conversaciones') return null;
   return (
-    <nav aria-label={`Dentro de ${at.section.label}`} className={cn('shrink-0 border-b border-[var(--portal-line)] px-4 md:px-8 overflow-x-auto scrollbar-hide', chatOpen && 'hidden md:block')}>
+    <nav aria-label={`Dentro de ${at.section.label}`} className={cn('shrink-0 border-b border-[var(--portal-line)] px-4 md:px-8 overflow-x-auto scrollbar-hide')}>
       <div className="mx-auto max-w-[1280px] flex gap-6">
         {at.section.pages.map((p) => (
           <Link key={p.href} href={p.href} aria-current={p.href === at.page.href ? 'page' : undefined} className="pn-sub-link">
