@@ -25,7 +25,7 @@ export interface ConversationLead {
   created_at: string;
   wa_last?: WaLast | null;
   wa_count?: number | null;
-  answers?: { setter?: Record<string, string>; timeline?: string } | null;
+  answers?: { setter?: Record<string, string>; timeline?: string; wa_done?: string } | null;
 }
 
 /**
@@ -75,7 +75,9 @@ export function conversationState(l: ConversationLead, now = Date.now(), chats =
   const teamTurn = gisella().replyWhen === 'offhours' && l.wa_last?.direction === 'in' && teamOnDuty(now);
   if (chats && l.setter_mode === 'ai' && !teamTurn) return 'tomas';
   // Un «no enviado» de Gisella también es un mensaje sin contestar
-  if (api && (l.wa_last?.direction === 'in' || l.wa_last?.status === 'failed') && OPEN.includes(l.status)) return 'needs_team';
+  // El equipo ya ha dicho que a eso no hace falta contestar (un «vale, gracias»)
+  const done = !!l.answers?.wa_done && !!l.wa_last && Date.parse(l.answers.wa_done) >= Date.parse(l.wa_last.created_at);
+  if (api && !done && (l.wa_last?.direction === 'in' || l.wa_last?.status === 'failed') && OPEN.includes(l.status)) return 'needs_team';
   return 'team';
 }
 

@@ -93,6 +93,28 @@ export interface InboundMessage {
 }
 
 /** Saca los mensajes de texto entrantes del aviso de Meta (ignora estados, reacciones y adjuntos). */
+export interface DeliveryStatus { waId: string; status: 'delivered' | 'read' | 'failed'; why?: string }
+
+/** Por qué Meta no ha entregado un mensaje, dicho para el equipo. */
+const WHY: Record<number, string> = {
+  131026: 'ese número no tiene WhatsApp o no puede recibir el mensaje',
+  131047: 'han pasado más de 24 horas desde su último mensaje',
+  131049: 'Meta limita los mensajes de marketing que recibe cada persona y este no lo ha entregado. Prueba otro día o por email',
+  131050: 'esta persona ha pedido a WhatsApp no recibir mensajes de marketing',
+  131042: 'hay un problema con el pago de la cuenta de WhatsApp en Meta',
+};
+
+/** Avisos de entrega de lo que hemos enviado. «sent» no dice nada nuevo: ya lo sabemos al enviar. */
+export function parseStatuses(payload: any): DeliveryStatus[] {
+  const out: DeliveryStatus[] = [];
+  for (const entry of payload?.entry || []) for (const change of entry?.changes || []) for (const s of change?.value?.statuses || []) {
+    if (typeof s?.id !== 'string' || !['delivered', 'read', 'failed'].includes(s.status)) continue;
+    const e = s.errors?.[0];
+    out.push({ waId: s.id, status: s.status, ...(s.status === 'failed' ? { why: WHY[Number(e?.code)] || String(e?.error_data?.details || e?.title || 'Meta no lo ha entregado').slice(0, 200) } : {}) });
+  }
+  return out;
+}
+
 export function parseInbound(payload: any): InboundMessage[] {
   const out: InboundMessage[] = [];
   for (const entry of payload?.entry || []) {
@@ -104,7 +126,7 @@ export function parseInbound(payload: any): InboundMessage[] {
         if (m?.type === 'text') text = m.text?.body || '';
         else if (m?.type === 'button') text = m.button?.text || '';
         else if (m?.type === 'interactive') text = m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '';
-        else text = `[${m?.type || 'mensaje'} sin texto]`;
+        else text = `[${m?.type || 'mensaje'} sin texto]${m?.[m?.type]?.caption ? `\n${m[m.type].caption}` : ''}`;
         if (!m?.id || !m?.from) continue;
         out.push({ waId: m.id, from: String(m.from), name: names.get(m.from) || null, text: text.slice(0, 4000), timestamp: Number(m.timestamp || 0) * 1000 });
       }

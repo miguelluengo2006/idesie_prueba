@@ -7,7 +7,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { phoneKey } from '@/lib/leadActions';
-import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage } from '@/lib/whatsappCloud';
+import { sendTemplate, sendText, waRecipient, whatsappConfigured, withinServiceWindow, type InboundMessage, type DeliveryStatus } from '@/lib/whatsappCloud';
 import { setterTurn, type SetterLead, type SetterMessage } from '@/lib/setter/brain';
 import { notifyHandoff, notifyTomasFailed } from '@/lib/setter/teamRelay';
 import { leadTimeZone } from '@/lib/setter/slots';
@@ -49,6 +49,17 @@ async function saveMessage(
 ): Promise<boolean> {
   const { error } = await supabase.from('wa_messages').insert(row);
   return !error; // un wa_message_id repetido (Meta reenvía avisos) falla por la restricción única: no se duplica
+}
+
+/** Apunta si un mensaje nuestro ha llegado, se ha leído o Meta no lo ha entregado. Los avisos pueden llegar desordenados: nunca va hacia atrás. */
+export async function recordStatus(supabase: SupabaseClient, s: DeliveryStatus): Promise<void> {
+  const from = s.status === 'read' ? ['sent', 'delivered'] : ['sent'];
+  if (s.status !== 'failed') {
+    await supabase.from('wa_messages').update({ status: s.status }).eq('wa_message_id', s.waId).eq('direction', 'out').in('status', from);
+    return;
+  }
+  const { data: m } = await supabase.from('wa_messages').select('id, body').eq('wa_message_id', s.waId).eq('direction', 'out').eq('status', 'sent').maybeSingle();
+  if (m) await supabase.from('wa_messages').update({ status: 'failed', body: `${m.body}\n\n[No enviado: ${(s.why || 'Meta no lo ha entregado').replace(/[[\]]/g, '')}]` }).eq('id', m.id).eq('status', 'sent');
 }
 
 /** Deja en la conversación del CRM por qué Gisella no ha contestado, para que no falle en silencio. */
@@ -234,24 +245,6 @@ export async function sendHumanMessage(supabase: SupabaseClient, leadId: string,
   const res = await sendText(to, body);
   if (!res.ok) return { ok: false, error: res.error };
   await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body, wa_message_id: res.id, status: 'sent' });
-  await supabase.from('leads').update({ ...contactUpdate(lead), setter_mode: 'human' }).eq('id', lead.id);
-  return { ok: true };
-}
-
-/** El equipo reabre una conversación cerrada (más de 24 h) con la plantilla de seguimiento aprobada. */
-export function followupTemplateName(): string | null {
-  return templateName(gisella().templateFollowup, process.env.WHATSAPP_TEMPLATE_FOLLOWUP) || null;
-}
-export async function sendTeamTemplate(supabase: SupabaseClient, leadId: string): Promise<{ ok: boolean; error?: string }> {
-  const template = followupTemplateName();
-  if (!whatsappConfigured() || !template) return { ok: false, error: 'Todavía no hay plantilla de seguimiento aprobada en WhatsApp.' };
-  const { data: lead } = await supabase.from('leads').select(LEAD_FIELDS).eq('id', leadId).maybeSingle();
-  if (!lead) return { ok: false, error: 'Lead no encontrado' };
-  const to = waRecipient(lead.phone);
-  if (!to) return { ok: false, error: 'El teléfono no tiene prefijo de país' };
-  const res = await sendTemplate(to, template, [firstName(lead.name) || 'qué tal']);
-  if (!res.ok) return { ok: false, error: res.error };
-  await saveMessage(supabase, { owner_id: lead.owner_id, lead_id: lead.id, direction: 'out', author: 'human', body: `Plantilla de seguimiento («${template}»)`, wa_message_id: res.id, status: 'sent' });
   await supabase.from('leads').update({ ...contactUpdate(lead), setter_mode: 'human' }).eq('id', lead.id);
   return { ok: true };
 }

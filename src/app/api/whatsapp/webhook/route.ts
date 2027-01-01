@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { parseInbound, validSignature } from '@/lib/whatsappCloud';
+import { parseInbound, parseStatuses, validSignature } from '@/lib/whatsappCloud';
 import { agencyOwner } from '@/lib/bookingServer';
-import { recordInbound, replyIfAi, noteNoReply } from '@/lib/setter/engine';
+import { recordInbound, recordStatus, replyIfAi, noteNoReply } from '@/lib/setter/engine';
 import { answersNow } from '@/lib/gisellaSettings';
 import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { notifyInbound, notifyNewWhatsappLead } from '@/lib/setter/teamRelay';
@@ -35,8 +35,9 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ ok: true });
   }
+  for (const s of parseStatuses(payload)) await recordStatus(supabaseAdmin, s).catch((e) => console.error('whatsapp: estado de entrega', e));
   const messages = parseInbound(payload);
-  if (!messages.length) return NextResponse.json({ ok: true }); // estados de entrega, lecturas…
+  if (!messages.length) return NextResponse.json({ ok: true });
 
   const owner = await agencyOwner();
   if (!owner) return NextResponse.json({ ok: true });

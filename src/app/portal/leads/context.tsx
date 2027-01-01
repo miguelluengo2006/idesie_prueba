@@ -42,6 +42,8 @@ export interface LeadAnswers {
   setter?: Record<string, string>;
   /** Espera a que abra este programa */
   waitlist?: 'online';
+  /** Cuándo dijo el equipo que a lo último no hacía falta contestar */
+  wa_done?: string;
   cart?: { items: { pack_id: string; name: string; qty: number; unit_eur: number; total_eur: number }[]; total_eur: number };
 }
 

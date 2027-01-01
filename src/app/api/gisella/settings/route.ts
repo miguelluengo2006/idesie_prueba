@@ -9,7 +9,7 @@ import { whatsappConfigured } from '@/lib/whatsappCloud';
 async function state(ownerId: string) {
   const settings = await savedGisella(ownerId);
   const { data } = await supabaseAdmin
-    .from('wa_messages').select('created_at').eq('owner_id', ownerId).eq('direction', 'out').eq('status', 'sent').ilike('body', '%plantilla «%').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    .from('wa_messages').select('created_at').eq('owner_id', ownerId).eq('direction', 'out').in('status', ['sent', 'delivered', 'read']).ilike('body', '%plantilla «%').order('created_at', { ascending: false }).limit(1).maybeSingle();
   const env = (n: string) => process.env[n]?.trim() || null;
   const meta = await loadTemplates();
   return {

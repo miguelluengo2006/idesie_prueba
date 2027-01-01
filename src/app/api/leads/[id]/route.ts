@@ -33,7 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { data: existing } = await supabaseAdmin
     .from('leads')
-    .select('id, owner_id, status, notes, contact_attempts')
+    .select('id, owner_id, status, notes, contact_attempts, answers')
     .eq('id', id)
     .maybeSingle();
 
@@ -93,6 +93,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!['ai', 'human', 'off'].includes(body.setter_mode)) return NextResponse.json({ error: 'Modo no válido' }, { status: 400 });
     updates.setter_mode = body.setter_mode;
   }
+
+  // «No hace falta contestar» a su último mensaje: deja de salir como pendiente hasta que vuelva a escribir
+  if (body.wa_done === true) updates.answers = { ...(existing.answers || {}), wa_done: new Date().toISOString() };
 
   if (body.notes !== undefined) {
     updates.notes = body.notes ? sanitizeString(body.notes, 4000) : null;

@@ -33,7 +33,7 @@ vi.mock('@/lib/supabaseAdmin', () => {
 
 import { changeLabel, cleanTurns } from '@/lib/gisella';
 import { bookCall, cancelCall, undoChanges } from '@/lib/gisellaActions';
-import { askGisella } from '@/lib/gisellaServer';
+import { askGisella, draftReply } from '@/lib/gisellaServer';
 import { runOutbox } from '@/lib/outboxServer';
 
 describe('historial que llega del navegador', () => {
@@ -165,6 +165,19 @@ describe('Gisella', () => {
     delete undo[0].prev.phone;
     await undoChanges('o', undo);
     expect(h.leads[0].phone).toBe('+34600000000');
+  });
+  it('escribe un borrador para el equipo sin herramientas, sin enviar y sin presentarse', async () => {
+    h.msgs = [{ owner_id: 'o', lead_id: 'a1', author: 'lead', direction: 'in', body: '¿Cuándo empieza?', created_at: '2026-12-28T10:00:00Z', status: 'seen' }];
+    const before = structuredClone([h.leads, h.msgs]);
+    queue = [reply([{ type: 'text', text: '[Mensaje del equipo] Te lo confirmamos hoy, Ana.' }])];
+    expect(await draftReply('o', 'a1', 'https://x.es')).toBe('Te lo confirmamos hoy, Ana.');
+    expect(calls[0].tools).toBeUndefined();
+    expect(calls[0].system).toContain('No te presentes');
+    expect(calls[0].messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringContaining('¿Cuándo empieza?') });
+    expect([h.leads, h.msgs, h.wa]).toEqual([...before, []]);
+    await expect(draftReply('o', 'z9', 'https://x.es')).rejects.toThrow('No encontramos');
+    queue = [reply([{ type: 'text', text: '[SIN_RESPUESTA]' }])];
+    await expect(draftReply('o', 'a1', 'https://x.es')).rejects.toThrow('no hace falta');
   });
   it('si se corta a medias, enseña lo que ya ha hecho', async () => {
     queue = [reply([tool('cambiar_leads', { ids: ['a1'], nota: 'x' })], 'tool_use'), new Response('{"error":{"message":"no"}}', { status: 400 })];
