@@ -40,6 +40,8 @@ export interface LeadAnswers {
   /** Carrito sin pagar (posible compra) */
   /** Lo que Gisella ha averiguado por WhatsApp */
   setter?: Record<string, string>;
+  /** Cuándo dijo el equipo que a lo último no hacía falta contestar */
+  wa_done?: string;
   cart?: { items: { pack_id: string; name: string; qty: number; unit_eur: number; total_eur: number }[]; total_eur: number };
 }
 

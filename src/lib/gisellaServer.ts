@@ -4,7 +4,8 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { listAdmissions } from '@/lib/admissionsServer';
 import { PIPELINE, type LeadStatus } from '@/lib/admissions';
 import { BOOKING_TZ, callDayKey, countryShortName, formatCallDate, formatCallTime, formatTimeIn, todayInBookingTz } from '@/lib/booking';
-import { currentFreeSlots } from '@/lib/bookingServer';
+import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
+import { leadToken } from '@/lib/metaCapi';
 import { callsToLog } from '@/lib/callLog';
 import { LEAD_CHANGES, changeLabel, gisellaPrompt, type ChatTurn, type GisellaCard, type LeadChange } from '@/lib/gisella';
 import { changeLead } from '@/lib/gisellaActions';
@@ -13,7 +14,7 @@ import { phoneCountry } from '@/lib/leadActions';
 import { loadLeadsWithChat } from '@/lib/leadsServer';
 import type { GisellaSettings } from '@/lib/gisellaSettings';
 import { loadGisella } from '@/lib/gisellaSettingsServer';
-import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize } from '@/lib/setter/brain';
+import { SETTER_MODEL, buildSystemPrompt, currentOnlinePrice, naturalize, toModelMessages, type SetterMessage } from '@/lib/setter/brain';
 import { approvedLessons } from '@/lib/setter/lessons';
 import { setterKnowledge } from '@/lib/setter/knowledge';
 import { studentCards, type AdmissionRow, type PlanLite } from '@/lib/studentCards';
@@ -384,4 +385,45 @@ Esto es una prueba y ahora no tienes herramientas. Contesta igual que lo harías
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
   if (!text) throw new GisellaError('No ha contestado nada. Prueba con otro mensaje.');
   return text.includes('[SIN_RESPUESTA]') ? '[No contestaría a este mensaje]' : naturalize(text);
+}
+
+/** Borrador para que alguien del equipo conteste a un lead por WhatsApp. No envía, ni guarda, ni reserva nada. */
+export async function draftReply(ownerId: string, leadId: string, site: string, now = Date.now()): Promise<string> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new GisellaError('Falta la clave de la IA en Vercel (ANTHROPIC_API_KEY).');
+  const cfg = await loadGisella(ownerId);
+  const [{ data: lead }, { data: msgs }] = await Promise.all([
+    supabaseAdmin.from('leads').select('*').eq('id', leadId).eq('owner_id', ownerId).maybeSingle(),
+    supabaseAdmin.from('wa_messages').select('author, body, created_at, status').eq('owner_id', ownerId).eq('lead_id', leadId).order('created_at', { ascending: false }).limit(40),
+  ]);
+  if (!lead) throw new GisellaError('No encontramos a esta persona.');
+  const { tz, country, known } = leadTimeZone(lead);
+  const [price, lessons, slots] = await Promise.all([currentOnlinePrice(supabaseAdmin), approvedLessons(supabaseAdmin, ownerId), currentFreeSlots(ownerId, leadId).catch(() => [] as string[])]);
+  const system = `${buildSystemPrompt(setterKnowledge(), new Date(now), { onlinePrice: cfg.givePrice ? price : null, lessons, site, notes: cfg.notes, avoid: cfg.avoid })}
+
+# Ahora escribes un borrador para el equipo
+Una persona del equipo de admisiones va a leer, retocar y enviar tu texto con su mano. Por eso, en esta respuesta:
+- Escribe solo el mensaje, listo para enviar: sin comillas, sin explicaciones y sin notas entre corchetes.
+- No te presentes ni digas que eres Gisella o una IA: lo envía una persona. Tampoco firmes.
+- No tienes herramientas. No digas que has reservado, apuntado o pasado nada.
+- Contesta a lo último que ha dicho. Si lo último lo dijimos nosotros, escribe un mensaje corto que retome la conversación.
+- Si falta un dato que no sabes, no lo inventes: di que se lo confirmáis.
+- Si toca proponer la llamada, ofrece dos de estas horas libres o su enlace personal para elegir: ${manageCallUrl(site, leadId, leadToken(leadId))}
+Horas libres${known ? '' : ' (no sabemos desde qué país escribe: pregúntaselo antes de darle horas)'}:
+${slotMenu(slots, tz, { days: 3, perDay: 4, placeName: countryShortName(country) })}`;
+  const history = ((msgs || []) as (SetterMessage & { status?: string })[]).filter((m) => m.status !== 'failed').reverse();
+  const messages = toModelMessages(lead as any, history, new Date(now));
+  if (messages[messages.length - 1].role !== 'user') messages.push({ role: 'user', content: '[Indicación del equipo, no es un mensaje de la persona] Escribe el borrador del siguiente mensaje para retomar la conversación.' });
+  const client = new Anthropic({ timeout: 50_000, maxRetries: 1 });
+  let res;
+  try {
+    res = await client.messages.create({ model: SETTER_MODEL(), max_tokens: 4000, system, messages });
+  } catch (e) {
+    console.error('Gisella (borrador):', e instanceof Error ? e.message : e);
+    throw new GisellaError('No he podido escribir el borrador. Inténtalo otra vez.');
+  }
+  const text = res.stop_reason === 'refusal' ? '' : res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
+  if (text.includes('[SIN_RESPUESTA]')) throw new GisellaError('A su último mensaje no hace falta contestar.');
+  const clean = naturalize(text.replace(/^\[[^\]]*\]\s*/, '').replace(/^«([\s\S]*)»$/, '$1')).slice(0, 1500);
+  if (!clean) throw new GisellaError('No he podido escribir el borrador. Inténtalo otra vez.');
+  return clean;
 }

@@ -1608,9 +1608,11 @@ select {
   max-width: min(78%, 560px);
   padding: 8px 12px 6px;
   border-radius: 16px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
+.portal-ui .pn-read { color: #3ea6ff; }
+.portal-ui .pn-bubble-team .pn-read { color: inherit; }
 .portal-ui .pn-bubble-in { align-self: flex-start; background: var(--portal-surface-2); border: 1px solid var(--portal-line); border-bottom-left-radius: 6px; }
 .portal-ui .pn-bubble-ai { align-self: flex-end; background: color-mix(in srgb, var(--signal) 12%, var(--portal-surface)); border: 1px solid color-mix(in srgb, var(--signal) 22%, transparent); border-bottom-right-radius: 6px; }
 .portal-ui .pn-bubble-team { align-self: flex-end; background: var(--signal); color: var(--signal-ink); border-bottom-right-radius: 6px; }
@@ -1619,8 +1621,6 @@ select {
 .portal-ui .pn-bubble-team .pn-bubble-author { color: inherit; opacity: 0.8; }
 .portal-ui .pn-bubble-time { color: var(--portal-muted); }
 .portal-ui .pn-bubble-team .pn-bubble-time { color: inherit; opacity: 0.75; }
-.portal-ui .pn-bubble-failed .pn-bubble-time { color: var(--danger); opacity: 1; }
-.portal-ui .pn-bubble-team.pn-bubble-failed .pn-bubble-time { color: inherit; }
 /* Barra de etapas (lista de leads): una pestaña por etapa con su número; filtra la lista */
 .portal-ui .pn-stages {
   display: flex;

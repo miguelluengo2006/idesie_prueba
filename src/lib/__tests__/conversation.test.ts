@@ -79,6 +79,15 @@ describe('ayudas de la bandeja', () => {
   });
 });
 
+describe('«No hace falta contestar»', () => {
+  it('deja de esperar al equipo hasta que vuelva a escribir', () => {
+    const l = { ...base, status: 'contacted', setter_mode: 'human' as const, wa_last: msg('in', 'lead') };
+    expect(conversationState(l, now)).toBe('needs_team');
+    expect(conversationState({ ...l, answers: { wa_done: '2026-12-19T11:30:00Z' } }, now)).toBe('team');
+    expect(conversationState({ ...l, answers: { wa_done: '2026-12-19T10:30:00Z' } }, now)).toBe('needs_team');
+  });
+});
+
 describe('awaitingFirstContact (motor)', () => {
   it('coincide con la bandeja', () => {
     expect(awaitingFirstContact({ ...base, setter_mode: 'ai' }, now, true)).toBe(true);

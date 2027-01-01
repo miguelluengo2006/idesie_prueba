@@ -110,7 +110,7 @@ export function OutboxComposer({ item, templates, token, onSent, onSkip, childre
 }
 
 /** Botón que abre los mensajes que se le pueden mandar a una persona: recordatorio, seguimiento… */
-export function LeadMessages({ leadId, token, onSent }: { leadId: string; token?: string; onSent: () => void | Promise<void> }) {
+export function LeadMessages({ leadId, token, onSent, label = 'Enviar aviso', primary = false }: { leadId: string; token?: string; onSent: () => void | Promise<void>; label?: string; primary?: boolean }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<OutboxItem[] | null>(null);
@@ -132,7 +132,7 @@ export function LeadMessages({ leadId, token, onSent }: { leadId: string; token?
 
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); setMsg(''); setItems(null); }} className="pn-btn-ghost !h-11"><Send className="w-4 h-4" aria-hidden="true" /> Enviar aviso</button>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); setMsg(''); setItems(null); }} className={primary && !open ? 'inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-[15px] cursor-pointer' : 'pn-btn-ghost !h-11'}>{open ? 'Cerrar' : <><Send className="w-4 h-4" aria-hidden="true" /> {label}</>}</button>
       <p role="status" className="text-sm font-medium empty:hidden mt-3">{msg}</p>
       {open && (
         <div id={id} className="mt-4 grid gap-4 text-sm">

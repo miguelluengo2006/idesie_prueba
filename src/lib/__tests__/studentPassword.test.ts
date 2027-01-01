@@ -37,7 +37,7 @@ describe('contraseña del alumno', () => {
     for (let i = 0; i < 8; i++) expect(await checkStudentPassword('s', 'mala mala mala')).toBe(false);
     expect(await checkStudentPassword('s', 'casa azul grande')).toBe(false);
     expect(await checkStudentPassword(null, 'casa azul grande')).toBe(false);
-  });
+  }, 20_000); // once cifrados seguidos: con la máquina ocupada pasan de 5 segundos
 });
 
 describe('Mi máster', () => {
