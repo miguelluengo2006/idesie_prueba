@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { isLeadStatus } from '@/lib/admissions';
 import { BOOKING_TZ, countryByCode, countryShortName, isValidTz } from '@/lib/booking';
+import { cancelLeadInCalendly } from '@/lib/calendlyServer';
 import { BOOKING_LEAD_FIELDS, dropMeet, madridLabel, notifyBooking, saveBooking, stampNow, type BookingLead } from '@/lib/bookingActions';
 import type { LeadChange } from '@/lib/gisella';
 import { applyLeadAction } from '@/lib/leadActions';
@@ -78,6 +79,7 @@ export async function cancelCall(ownerId: string, id: string, site: string): Pro
   const { error } = await supabaseAdmin.from('leads').update({ call_at: null, notes: l.notes ? `${l.notes}\n${note}` : note, next_action_at: now, updated_at: now }).eq('id', id).eq('owner_id', ownerId);
   if (error) return { ok: false, error: 'No se ha podido cancelar. Inténtalo de nuevo.' };
   await dropMeet(l);
+  await cancelLeadInCalendly(l, 'Cancelada por el equipo de admisiones');
   const tz = isValidTz(l.answers?.booking?.tz) ? l.answers.booking.tz : BOOKING_TZ;
   await notifyBooking(site, l, 'cancelled', null, prev, tz, countryShortName(countryByCode(l.answers?.booking?.country)), 'team').catch((e) => console.error('Gisella: aviso de cancelación', e));
   return { ok: true, message: `Llamada cancelada.${l.email ? ' Le llega un email.' : ' No tenemos su email: avísale tú.'}` };

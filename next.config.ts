@@ -72,7 +72,7 @@ const nextConfig: NextConfig = {
           // Google Analytics 4: el script sale de googletagmanager y las mediciones van a *.google-analytics.com
           // Microsoft Clarity: el script sale de www.clarity.ms / scripts.clarity.ms y las grabaciones se envían a *.clarity.ms
           "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.facebook.com https://connect.facebook.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.clarity.ms https://c.bing.com",
-          "frame-src 'self'",
+          "frame-src 'self' https://calendly.com",
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",

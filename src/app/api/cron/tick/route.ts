@@ -8,6 +8,7 @@ import { runInstallmentNotices } from '@/lib/installmentsServer';
 import { loadGisella } from '@/lib/gisellaSettingsServer';
 import { runDocReminders } from '@/lib/docReminders';
 import { after } from 'next/server';
+import { calendlyConfigured, syncCalendly } from '@/lib/calendlyServer';
 
 /**
  * Tarea de cada hora: recordatorios de llamada (unas horas antes) seguimientos de Gisella y avisos de cuotas.
@@ -36,8 +37,10 @@ async function run(req: NextRequest) {
   const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
   const cfg = await loadGisella(owner.id);
   // Cada 5 minutos solo se repasa lo que ha quedado sin contestar; el resto, una vez a la hora
+  // Las reservas de Calendly también cada 5 minutos (con el plan gratuito Calendly no avisa por su cuenta)
+  const calendly = calendlyConfigured() ? await syncCalendly(owner.id, siteOrigin).catch((e) => (console.error('tick: calendly', e), null)) : null;
   if (new URL(req.url).searchParams.get('only') === 'replies') {
-    return NextResponse.json({ replies: await runUnanswered(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: replies', e), 0)) });
+    return NextResponse.json({ replies: await runUnanswered(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: replies', e), 0)), calendly });
   }
   const reminders = await runCallReminders(supabaseAdmin, owner.id, siteOrigin).catch((e) => (console.error('tick: reminders', e), 0));
   // Un solo aviso a quien dejó sus datos y no ha reservado
@@ -54,7 +57,7 @@ async function run(req: NextRequest) {
       }
     });
   }
-  return NextResponse.json({ reminders, notices, followups, installments, docs });
+  return NextResponse.json({ reminders, notices, followups, installments, docs, calendly });
 }
 
 export const POST = run;

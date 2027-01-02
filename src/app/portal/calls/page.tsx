@@ -123,7 +123,7 @@ export default function CallsPage() {
           ))}
         </div>
       </div>
-      <p className="text-sm text-white/65">Horas de Madrid. Las que se ofrecen en la web se cambian en <Link href="/portal/calls/horario" className="text-[var(--signal)] font-medium">Mi horario</Link>.</p>
+      <p className="text-sm text-white/65">Horas de Madrid. Dónde se reservan y con qué horario, en <Link href="/portal/calls/horario" className="text-[var(--signal)] font-medium">Mi horario</Link>.</p>
 
       {call && (
         <CallSheet
@@ -207,7 +207,7 @@ function CallSheet({ lead: l, now, token, onClose, onDetail, onSent, onChanged }
         </div>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
-        {l.answers?.meet?.url && <a href={l.answers.meet.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-sm"><Video className="w-4 h-4" aria-hidden="true" /> Entrar a Meet</a>}
+        {l.answers?.meet?.url && <a href={l.answers.meet.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-11 px-5 rounded-full portal-cta text-sm"><Video className="w-4 h-4" aria-hidden="true" /> {l.answers.meet.url.startsWith('https://meet.google.com/') ? 'Entrar a Meet' : 'Entrar a la videollamada'}</a>}
         {l.phone && <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} className="pn-btn-ghost !h-11"><Phone className="w-4 h-4" aria-hidden="true" /> {l.phone}</a>}
         {l.phone && <WaButton lead={l} leadId={l.id} phone={l.phone} name={l.name} className="pn-btn-ghost !h-11"><MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp</WaButton>}
         <button type="button" onClick={onDetail} className="pn-btn-ghost !h-11"><UserRound className="w-4 h-4" aria-hidden="true" /> Ficha</button>

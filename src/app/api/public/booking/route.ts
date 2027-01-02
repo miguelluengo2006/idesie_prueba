@@ -4,6 +4,7 @@ import { checkRateLimit } from '@/lib/validation';
 import { getClientIp, isBlocked, reportSuspicious } from '@/lib/security';
 import { sendCapiEvent, validLeadToken } from '@/lib/metaCapi';
 import { BOOKING_TZ, countryByCode, countryShortName, isValidTz } from '@/lib/booking';
+import { cancelLeadInCalendly } from '@/lib/calendlyServer';
 import { BOOKING_LEAD_FIELDS, dropMeet, madridLabel, notifyBooking, saveBooking, stampNow, type BookingLead } from '@/lib/bookingActions';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,6 +99,7 @@ export async function DELETE(req: NextRequest) {
   }
   const tz = isValidTz(l.answers?.booking?.tz) ? l.answers.booking.tz : BOOKING_TZ;
   await dropMeet(l);
+  await cancelLeadInCalendly(l, 'Cancelada desde su enlace de la web');
   await notifyBooking(siteOriginOf(req), l, 'cancelled', null, l.call_at, tz, countryShortName(countryByCode(l.answers?.booking?.country)));
   return NextResponse.json({ success: true });
 }

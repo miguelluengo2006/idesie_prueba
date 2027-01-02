@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarClock, Loader2, MessageCircle } from 'lucide-react';
 import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
+import CalendlyEmbed from '@/components/booking/CalendlyEmbed';
 import { BOOKING_TZ, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { CONTACT } from '@/lib/bim';
 
@@ -16,7 +17,10 @@ export default function ManageCall({
   initialAt,
   initialTz,
   initialCountryName,
+  calendly,
 }: {
+  /** La llamada se reservó en Calendly: cambiarla o cancelarla se hace en sus páginas */
+  calendly?: { reschedule_url: string | null; cancel_url: string | null } | null;
   leadId: string;
   token: string;
   name: string;
@@ -113,6 +117,19 @@ export default function ManageCall({
                 </button>
               </div>
             </div>
+          ) : calendly?.reschedule_url || calendly?.cancel_url ? (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {calendly.reschedule_url && (
+                <a href={calendly.reschedule_url} className="btn btn-cta">
+                  Cambiar día u hora
+                </a>
+              )}
+              {calendly.cancel_url && (
+                <a href={calendly.cancel_url} className="btn btn-ghost">
+                  Cancelar llamada
+                </a>
+              )}
+            </div>
           ) : (
             <div className="mt-5 flex flex-wrap gap-2">
               <button type="button" onClick={() => setChanging(true)} className="btn btn-cta">
@@ -129,7 +146,13 @@ export default function ManageCall({
           <p className="mb-4 text-[#0d1522]/75 leading-relaxed">
             Una llamada de 30 minutos para conocer tu perfil y resolver tus dudas, sin compromiso. Elige el día y la hora en el horario de tu país.
           </p>
-          <CallScheduler leadId={leadId} token={token} phone={phone || undefined} currentAt={at} onBooked={onBooked} />
+          <CalendlyEmbed
+            leadId={leadId}
+            token={token}
+            source="enlace-personal"
+            onBooked={onBooked}
+            fallback={<CallScheduler leadId={leadId} token={token} phone={phone || undefined} currentAt={at} onBooked={onBooked} />}
+          />
           {changing && (
             <button type="button" onClick={() => setChanging(false)} className="mt-4 text-[15px] underline text-[#0a1f44]/70">
               Mantener la hora que tenía

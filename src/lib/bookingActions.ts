@@ -12,6 +12,9 @@ import { callBookedEmail, leadEmail } from '@/lib/emailTemplates';
 import { CONTACT } from '@/lib/bim';
 import { deleteMeetEvent, isMeetInfo, upsertMeetEvent } from '@/lib/googleMeet';
 
+/** Marca de las videollamadas que ha creado Calendly (no son eventos de nuestra conexión con Google). */
+export const CALENDLY_MEET = 'calendly';
+
 export type BookingLead = {
   id: string;
   owner_id: string;
@@ -31,7 +34,7 @@ export type BookingLead = {
 export const BOOKING_LEAD_FIELDS = 'id, owner_id, name, email, phone, company, message, status, notes, call_at, answers, source, kind';
 
 /** Quién hace el cambio: la persona desde la web, Gisella por WhatsApp o el equipo desde el CRM. Sale en la nota y en el aviso. */
-export type BookingActor = 'web' | 'tomas' | 'team';
+export type BookingActor = 'web' | 'tomas' | 'team' | 'calendly';
 
 const plain = (v: unknown) => String(v ?? '').replace(/[<>&]/g, '');
 export const stampNow = () => new Date().toLocaleString('es-ES', { timeZone: BOOKING_TZ, dateStyle: 'short', timeStyle: 'short' });
@@ -105,6 +108,8 @@ export async function saveBooking(
 export async function dropMeet(l: BookingLead): Promise<void> {
   const meet = isMeetInfo(l.answers?.meet) ? l.answers.meet : null;
   if (!meet) return;
+  // La videollamada de una reserva de Calendly la crea y la borra Calendly
+  if (meet.event_id === CALENDLY_MEET) return;
   await deleteMeetEvent(l.owner_id, meet.event_id).catch(() => undefined);
   const answers = { ...(l.answers || {}) };
   delete answers.meet;
@@ -129,7 +134,7 @@ export async function notifyBooking(
   const interest = interestOf(l);
   const meetUrl = mode !== 'cancelled' && isMeetInfo(l.answers?.meet) ? l.answers.meet.url : null;
 
-  const by = actor === 'tomas' ? ' por Gisella' : actor === 'team' ? ' desde el CRM' : '';
+  const by = actor === 'tomas' ? ' por Gisella' : actor === 'team' ? ' desde el CRM' : actor === 'calendly' ? ' en Calendly' : '';
   const head = mode === 'cancelled' ? '❌ <b>Llamada cancelada</b>' : mode === 'moved' ? `🔁 <b>Llamada cambiada${by}</b>` : `📅 <b>Llamada reservada${by}</b>`;
   const localTime = at && tz !== BOOKING_TZ ? ` (en ${plain(countryName || tz)}: ${formatTimeIn(at, tz)})` : '';
   await sendTelegram(
@@ -163,7 +168,8 @@ export async function notifyBooking(
     }
   }
 
-  if (l.email) {
+  // Con Calendly la confirmación, el cambio y la cancelación se los manda Calendly: aquí no se repite
+  if (l.email && actor !== 'calendly') {
     try {
       const waText = `Hola, soy ${l.name}. Tengo una llamada con admisiones${at ? ` el ${formatDateIn(at, tz).toLowerCase()} a las ${formatTimeIn(at, tz)}` : ''} y quería comentaros algo.`;
       const mail = callBookedEmail({

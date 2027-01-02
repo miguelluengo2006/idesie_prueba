@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { ArrowLeft, CalendarCheck, CheckCircle2, Loader2, MessageCircle } from 'lucide-react';
 import PhoneField from '@/components/PhoneField';
 import CallScheduler from '@/components/booking/CallScheduler';
+import CalendlyEmbed from '@/components/booking/CalendlyEmbed';
 import { BOOKING_TZ, NEED_OPTIONS, countryFromPhone, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
 import { gaEvent } from '@/lib/googleAnalytics';
@@ -24,6 +25,21 @@ const label = 'block text-[14px] font-semibold text-[#0a1f44] mb-1.5';
  * (en la hora de su país) y después deja sus datos. Se usa en /agendar-llamada y en los botones «Agendar llamada».
  */
 export default function DirectBooking({ interest, source = 'agendar-llamada' }: { interest?: string; source?: string }) {
+  // Con Calendly conectado se reserva en su widget; si no, con el calendario propio de la web
+  return (
+    <CalendlyEmbed
+      source={source}
+      campaign={interest}
+      onBooked={(b) => {
+        metaTrack('Schedule', { content_name: interest || 'Llamada' }, b.leadId ? `call-${b.leadId}` : undefined);
+        gaEvent('call_booked', { form: source, via: 'calendly' });
+      }}
+      fallback={<OwnBooking interest={interest} source={source} />}
+    />
+  );
+}
+
+function OwnBooking({ interest, source }: { interest?: string; source: string }) {
   const uid = useId();
   const topRef = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState<Pick | null>(null);

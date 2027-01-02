@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarDays, Check, Loader2, MessageCircle } from 'lucide-react';
 import PhoneField from '@/components/PhoneField';
 import CallScheduler, { type BookedCall } from '@/components/booking/CallScheduler';
+import CalendlyEmbed from '@/components/booking/CalendlyEmbed';
 import { formatDateIn, formatTimeIn } from '@/lib/booking';
 import { CONTACT } from '@/lib/bim';
 import { metaMatchData, metaTrack } from '@/lib/metaPixel';
@@ -181,15 +182,29 @@ export default function EnrollForm() {
         ))}
         {!booked && picking && lead && (
           <div className="call-box mt-6 -mx-4 sm:mx-0">
-            <CallScheduler
+            <CalendlyEmbed
               leadId={lead.id}
               token={lead.token}
-              phone={values.phone}
+              source="landing"
+              campaign={p.short}
+              tone="blue"
               onBooked={(b) => {
                 metaTrack('Schedule', { content_name: p.short }, `call-${lead.id}`);
-                gaEvent('call_booked', { place: 'landing', program: p.short });
+                gaEvent('call_booked', { place: 'landing', program: p.short, via: 'calendly' });
                 setBooked(b);
               }}
+              fallback={
+                <CallScheduler
+                  leadId={lead.id}
+                  token={lead.token}
+                  phone={values.phone}
+                  onBooked={(b) => {
+                    metaTrack('Schedule', { content_name: p.short }, `call-${lead.id}`);
+                    gaEvent('call_booked', { place: 'landing', program: p.short });
+                    setBooked(b);
+                  }}
+                />
+              }
             />
           </div>
         )}

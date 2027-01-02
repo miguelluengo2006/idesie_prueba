@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
+const safeUrl = (u: unknown) => (typeof u === 'string' && u.startsWith('https://calendly.com/') ? u : null);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Enlace personal de los emails: ver, reservar, cambiar o cancelar la llamada. Sin la firma no enseña nada.
@@ -50,6 +51,7 @@ export default async function LlamadaPage({ params, searchParams }: { params: Pr
               initialAt={lead.call_at}
               initialTz={tz || BOOKING_TZ}
               initialCountryName={countryShortName(country)}
+              calendly={lead.answers?.calendly ? { reschedule_url: safeUrl(lead.answers.calendly.reschedule_url), cancel_url: safeUrl(lead.answers.calendly.cancel_url) } : null}
             />
           )}
         </div>

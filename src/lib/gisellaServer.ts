@@ -5,6 +5,7 @@ import { listAdmissions } from '@/lib/admissionsServer';
 import { PIPELINE, type LeadStatus } from '@/lib/admissions';
 import { BOOKING_TZ, callDayKey, countryShortName, formatCallDate, formatCallTime, formatTimeIn, todayInBookingTz } from '@/lib/booking';
 import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
+import { calendlyOn } from '@/lib/calendly';
 import { leadToken } from '@/lib/metaCapi';
 import { callsToLog } from '@/lib/callLog';
 import { LEAD_CHANGES, changeLabel, gisellaPrompt, type ChatTurn, type GisellaCard, type LeadChange } from '@/lib/gisella';
@@ -352,7 +353,8 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: [{ type: 'text', text: gisellaPrompt(setterKnowledge(), price), cache_control: { type: 'ephemeral' } }],
-      tools,
+      // Con Calendly las llamadas se reservan allí: el equipo manda el enlace o reserva en Calendly
+      tools: calendlyOn() ? tools.filter((t) => t.name !== 'ver_huecos' && t.name !== 'reservar_llamada') : tools,
       messages,
     }, { signal: AbortSignal.timeout(54_000) });
     if (final.stop_reason === 'refusal') throw new GisellaError('No puedo ayudarte con eso. Prueba a pedirlo de otra forma.');
@@ -375,7 +377,7 @@ export async function askGisella(ownerId: string, turns: ChatTurn[], opts: { sit
 export async function tryGisella(ownerId: string, turns: ChatTurn[], s: GisellaSettings, site: string): Promise<string> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new GisellaError('Falta la clave de la IA en Vercel (ANTHROPIC_API_KEY).');
   const [price, lessons] = await Promise.all([currentOnlinePrice(supabaseAdmin), approvedLessons(supabaseAdmin, ownerId)]);
-  const system = `${buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: s.givePrice ? price : null, lessons, site, notes: s.notes, avoid: s.avoid })}
+  const system = `${buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: s.givePrice ? price : null, lessons, site, notes: s.notes, avoid: s.avoid, calendly: calendlyOn() })}
 
 # Prueba del equipo
 Esto es una prueba y ahora no tienes herramientas. Contesta igual que lo harías. Si necesitaras mirar huecos, reservar o pasar la conversación, escribe al final entre corchetes qué harías, por ejemplo: [Miraría los huecos libres].`;
@@ -397,8 +399,8 @@ export async function draftReply(ownerId: string, leadId: string, site: string, 
   ]);
   if (!lead) throw new GisellaError('No encontramos a esta persona.');
   const { tz, country, known } = leadTimeZone(lead);
-  const [price, lessons, slots] = await Promise.all([currentOnlinePrice(supabaseAdmin), approvedLessons(supabaseAdmin, ownerId), currentFreeSlots(ownerId, leadId).catch(() => [] as string[])]);
-  const system = `${buildSystemPrompt(setterKnowledge(), new Date(now), { onlinePrice: cfg.givePrice ? price : null, lessons, site, notes: cfg.notes, avoid: cfg.avoid })}
+  const [price, lessons, slots] = await Promise.all([currentOnlinePrice(supabaseAdmin), approvedLessons(supabaseAdmin, ownerId), calendlyOn() ? Promise.resolve([] as string[]) : currentFreeSlots(ownerId, leadId).catch(() => [] as string[])]);
+  const system = `${buildSystemPrompt(setterKnowledge(), new Date(now), { onlinePrice: cfg.givePrice ? price : null, lessons, site, notes: cfg.notes, avoid: cfg.avoid, calendly: calendlyOn() })}
 
 # Ahora escribes un borrador para el equipo
 Una persona del equipo de admisiones va a leer, retocar y enviar tu texto con su mano. Por eso, en esta respuesta:
@@ -407,9 +409,9 @@ Una persona del equipo de admisiones va a leer, retocar y enviar tu texto con su
 - No tienes herramientas. No digas que has reservado, apuntado o pasado nada.
 - Contesta a lo último que ha dicho. Si lo último lo dijimos nosotros, escribe un mensaje corto que retome la conversación.
 - Si falta un dato que no sabes, no lo inventes: di que se lo confirmáis.
-- Si toca proponer la llamada, ofrece dos de estas horas libres o su enlace personal para elegir: ${manageCallUrl(site, leadId, leadToken(leadId))}
+${calendlyOn() ? `- Si toca proponer la llamada, dale su enlace personal para elegir día y hora: ${manageCallUrl(site, leadId, leadToken(leadId))}` : `- Si toca proponer la llamada, ofrece dos de estas horas libres o su enlace personal para elegir: ${manageCallUrl(site, leadId, leadToken(leadId))}
 Horas libres${known ? '' : ' (no sabemos desde qué país escribe: pregúntaselo antes de darle horas)'}:
-${slotMenu(slots, tz, { days: 3, perDay: 4, placeName: countryShortName(country) })}`;
+${slotMenu(slots, tz, { days: 3, perDay: 4, placeName: countryShortName(country) })}`}`;
   const history = ((msgs || []) as (SetterMessage & { status?: string })[]).filter((m) => m.status !== 'failed').reverse();
   const messages = toModelMessages(lead as any, history, new Date(now));
   if (messages[messages.length - 1].role !== 'user') messages.push({ role: 'user', content: '[Indicación del equipo, no es un mensaje de la persona] Escribe el borrador del siguiente mensaje para retomar la conversación.' });

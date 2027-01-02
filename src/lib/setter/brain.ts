@@ -8,6 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { leadToken } from '@/lib/metaCapi';
 import { currentFreeSlots, manageCallUrl } from '@/lib/bookingServer';
+import { calendlyOn } from '@/lib/calendly';
 import { BOOKING_LEAD_FIELDS, notifyBooking, saveBooking, type BookingLead } from '@/lib/bookingActions';
 import { BOOKING_TZ, countryShortName, formatDateIn, formatTimeIn } from '@/lib/booking';
 import { programFromInterest, quizSummary, sanitizeQuiz } from '@/lib/enroll';
@@ -64,6 +65,8 @@ export interface PromptExtras {
   avoid?: string;
   /** Raíz de la web para los enlaces que puede compartir */
   site?: string;
+  /** Las llamadas se reservan en Calendly: Gisella manda el enlace personal en vez de proponer horas */
+  calendly?: boolean;
 }
 
 /** Los únicos enlaces de la web que Gisella puede compartir (además del personal de la llamada, que da enlace_llamada). */
@@ -103,9 +106,11 @@ Cómo llevas la conversación:
    - «No tengo tiempo»: el online son 15 a 20 horas a la semana, sin horario fijo. Si no llega a eso, díselo claro.
    - «No sé Revit» o «no sé de IA»: contéstale con lo que dice la información oficial sobre requisitos.
    - «Me lo tengo que pensar»: pregúntale con naturalidad qué le falta por ver y resuélveselo. Si aun así quiere tiempo, déjale el enlace que le sirva y respétalo.
-6. Pide el paso. Cuando ya no tenga dudas importantes o dé señales de querer apuntarse, proponle dos horas concretas para la llamada (o el enlace para reservar, si es del online y ya quiere apuntarse). No termines una conversación con interés sin haber propuesto el siguiente paso, y no lo repitas en cada mensaje: si dice que ahora no, sigue ayudando. Si ya quiere apuntarse, no le hagas más preguntas de conocerle: dale el paso y ofrécete por si algo se le atasca. Y no enfríes a quien está interesado con frases como «tómatelo con calma» si no lo ha pedido.
+${extras.calendly ? `6. Pide el paso. Cuando ya no tenga dudas importantes o dé señales de querer apuntarse, mándale su enlace para reservar la llamada (o el de la tienda, si es del online y ya quiere apuntarse). No termines una conversación con interés sin haber propuesto el siguiente paso, y no lo repitas en cada mensaje: si dice que ahora no, sigue ayudando. Si ya quiere apuntarse, no le hagas más preguntas de conocerle: dale el paso y ofrécete por si algo se le atasca. Y no enfríes a quien está interesado con frases como «tómatelo con calma» si no lo ha pedido.
+7. Para la llamada, pide su enlace personal (enlace_llamada) y mándaselo tal cual en un mensaje corto: ahí ve los días y horas libres en la hora de su país y la reserva en un momento, con sus datos ya puestos. No propongas horas concretas ni digas que la has reservado tú: la reserva la hace la persona en el enlace y al equipo le llega el aviso. Si te dice que ya la ha reservado, no se lo discutas; te llegará en el contexto cuando conste. Si el enlace no le funciona o ninguna hora le encaja, pasa la conversación al equipo para que le busque un hueco.
+8. Con ese mismo enlace puede cambiar o cancelar la llamada. Si la persona pide hablar con alguien, mándale el enlace en ese momento, sepas lo que sepas.` : `6. Pide el paso. Cuando ya no tenga dudas importantes o dé señales de querer apuntarse, proponle dos horas concretas para la llamada (o el enlace para reservar, si es del online y ya quiere apuntarse). No termines una conversación con interés sin haber propuesto el siguiente paso, y no lo repitas en cada mensaje: si dice que ahora no, sigue ayudando. Si ya quiere apuntarse, no le hagas más preguntas de conocerle: dale el paso y ofrécete por si algo se le atasca. Y no enfríes a quien está interesado con frases como «tómatelo con calma» si no lo ha pedido.
 7. Para la llamada, mira antes los huecos libres (ver_huecos) y ofrécele dos o tres horas concretas de días distintos, en su hora local y diciendo de qué país es («el lunes 21 a las 10:00, hora de Colombia»). Cuando elija una, resérvala tú con agendar_llamada (con el «inicio» exacto que te dio ver_huecos) y confírmasela en un mensaje corto con el día y la hora en su zona; si te da un enlace de Google Meet, inclúyelo y dile que la llamada es por ahí; si no, dile que le llamará el equipo a este número. Si esa hora ya no está libre, discúlpate en una frase y ofrece otras. No prometas horas fuera de las que salen en ver_huecos (tampoco «fuera del horario de oficina»): si después de mirar otro día ninguna le encaja, pasa la conversación al equipo para que le busque un hueco. Nunca inventes horas ni des por reservada una llamada sin que agendar_llamada lo confirme. Si no sabes desde qué país escribe, pregúntaselo antes de darle horas.
-8. El enlace personal (enlace_llamada) es para quien prefiere elegir él mismo en el calendario, quiere cancelar, o si ver_huecos o agendar_llamada fallan. Si la persona pide hablar con alguien, ofrécele horas en ese momento, sepas lo que sepas.
+8. El enlace personal (enlace_llamada) es para quien prefiere elegir él mismo en el calendario, quiere cancelar, o si ver_huecos o agendar_llamada fallan. Si la persona pide hablar con alguien, ofrécele horas en ese momento, sepas lo que sepas.`}
 
 ${links.length ? `Enlaces que puedes compartir. Cópialos tal cual, uno por mensaje como mucho, y di siempre para qué sirve; no inventes ni acortes ninguno:\n${links.map((l) => `- ${l.what}: ${l.url}`).join('\n')}\nUn enlace acompaña a tu respuesta, no la sustituye: primero contesta con tus palabras.\n\n` : ''}Tono: cariñoso, cercano y tranquilo, como quien acompaña a alguien en una decisión importante. Si te cuenta algo suyo (un cambio de trabajo, miedo a no encajar, venirse de otro país), hazle caso antes de seguir. Cariñoso no es empalagoso: nada de «cariño», «guapa», «mi amor» ni piropos, y trata igual a todo el mundo. Español natural, de tú; si la persona es de Latinoamérica, sin expresiones de España. Mensajes cortos (1-3 frases; el primero puede ser algo más largo), sin listas, sin negritas y sin sonar a folleto ni a robot; como mucho un emoji y no en todos los mensajes. Usa su nombre de vez en cuando, no siempre. Muestra seguridad en el programa sin exagerar. Nunca te repitas ni presiones.
 Habla como una persona, no como un asistente:
@@ -165,7 +170,7 @@ export const SETTER_TOOLS = [
   },
   {
     name: 'enlace_llamada',
-    description: 'Devuelve el enlace personal de este lead para elegir él mismo día y hora en el calendario de la web, o para cancelar su llamada. Es la alternativa a ofrecerle horas con ver_huecos. Inclúyelo tal cual en tu mensaje.',
+    description: 'Devuelve el enlace personal de este lead para reservar él mismo día y hora en el calendario, o para cambiar o cancelar su llamada. Inclúyelo tal cual en tu mensaje.',
     input_schema: { type: 'object', properties: {} },
   },
   {
@@ -214,7 +219,7 @@ export function crmNotes(notes: string | null | undefined): string {
 }
 
 /** Si tiene una llamada reservada en el futuro, la fecha en hora de Madrid y qué hacer con ella. */
-export function bookedCall(callAt: string | null | undefined, now = new Date()): string {
+export function bookedCall(callAt: string | null | undefined, now = new Date(), calendly = calendlyOn()): string {
   if (!callAt) return '';
   const when = new Date(callAt);
   if (Number.isNaN(when.getTime())) return '';
@@ -223,7 +228,7 @@ export function bookedCall(callAt: string | null | undefined, now = new Date()):
   // A la hora de la llamada o justo después: el equipo puede ir con retraso y no se puede decir que «sigue en pie»
   if (ago >= -10) return `Su llamada con admisiones era a esta hora (empezaba ${ago < 1 ? 'ahora' : `hace ${Math.round(ago)} minutos`}). Si confirma que está, dile que el equipo le contacta enseguida y no le repitas el día ni la hora. Si dice que no le han llamado, discúlpate y pasa la conversación al equipo (pasar_a_persona) para que le llamen ya.`;
   const fmt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(when);
-  return `Ya tiene una llamada reservada con admisiones el ${fmt} (hora de Madrid). No le ofrezcas otra; si sale el tema, recuérdasela. Si quiere cambiarla, mira huecos con ver_huecos y muévela con agendar_llamada; si quiere cancelarla, mándale su enlace (enlace_llamada).`;
+  return `Ya tiene una llamada reservada con admisiones el ${fmt} (hora de Madrid). No le ofrezcas otra; si sale el tema, recuérdasela. ${calendly ? 'Si quiere cambiarla o cancelarla, mándale su enlace (enlace_llamada): ahí lo hace en un momento.' : 'Si quiere cambiarla, mira huecos con ver_huecos y muévela con agendar_llamada; si quiere cancelarla, mándale su enlace (enlace_llamada).'}`;
 }
 
 /**
@@ -237,7 +242,7 @@ export function toModelMessages(lead: SetterLead, history: SetterMessage[], now 
   const ctx = [
     `[Contexto interno, no es un mensaje de la persona] Lead: ${lead.name}. Interés: ${interest}. Etapa en el CRM: ${lead.status}. Entró el ${new Date(lead.created_at).toLocaleDateString('es-ES')}. ${known}`.trim(),
     bookedCall(lead.call_at, now),
-    lead.call_at && lead.answers?.meet?.url && new Date(lead.call_at).getTime() > now.getTime() - 3600000 ? `La llamada es por Google Meet en este enlace (dáselo si lo pide): ${lead.answers.meet.url}` : '',
+    lead.call_at && lead.answers?.meet?.url && new Date(lead.call_at).getTime() > now.getTime() - 3600000 ? `La llamada es por videollamada en este enlace (dáselo si lo pide): ${lead.answers.meet.url}` : '',
     form ? `Lo que contestó en el formulario de la web (no se lo vuelvas a preguntar): ${form}.` : '',
     crmNotes(lead.notes),
   ]
@@ -263,7 +268,7 @@ async function callClaude(system: string, messages: any[]): Promise<any> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: SETTER_MODEL(), max_tokens: 1000, system, tools: SETTER_TOOLS, messages }),
+    body: JSON.stringify({ model: SETTER_MODEL(), max_tokens: 1000, system, tools: calendlyOn() ? SETTER_TOOLS.filter((t) => t.name !== 'ver_huecos' && t.name !== 'agendar_llamada') : SETTER_TOOLS, messages }),
     signal: AbortSignal.timeout(45000),
   });
   const data = await res.json().catch(() => ({}));
@@ -310,6 +315,7 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
       return { result: 'Etapa actualizada.' };
     }
     case 'ver_huecos': {
+      if (calendlyOn()) return { result: 'Las llamadas se reservan en el enlace personal: usa enlace_llamada y mándaselo.' };
       if (!lead.owner_id) return { result: 'No se pueden ver los huecos ahora. Manda el enlace (enlace_llamada).' };
       const { tz, country, known } = leadTimeZone(lead, input.pais);
       const day = typeof input.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.dia) ? input.dia : undefined;
@@ -318,6 +324,7 @@ export async function runTool(supabase: SupabaseClient, lead: SetterLead, tool: 
       return { result: known ? menu : `${menu}\n\n(No sé desde qué país escribe: estas horas son de Madrid. Si es de fuera de España, pregúntale el país y vuelve a mirar con «pais».)` };
     }
     case 'agendar_llamada': {
+      if (calendlyOn()) return { result: 'No puedes reservar tú: usa enlace_llamada y mándale el enlace para que elija la hora.' };
       const at = typeof input.inicio === 'string' && input.inicio.length <= 40 ? new Date(input.inicio) : null;
       if (!at || Number.isNaN(at.getTime())) return { result: 'Falta el «inicio» exacto del hueco. Usa ver_huecos y copia el valor.' };
       const { data: full } = await supabase.from('leads').select(BOOKING_LEAD_FIELDS).eq('id', lead.id).maybeSingle();
@@ -382,7 +389,7 @@ export async function setterTurn(
 ): Promise<{ reply: string | null; handoff: boolean; handoffReason?: string }> {
   const cfg = gisella();
   const [onlinePrice, lessons] = await Promise.all([currentOnlinePrice(supabase), approvedLessons(supabase, lead.owner_id)]);
-  const system = buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: cfg.givePrice ? onlinePrice : null, lessons, site: siteOrigin, notes: cfg.notes, avoid: cfg.avoid });
+  const system = buildSystemPrompt(setterKnowledge(), new Date(), { onlinePrice: cfg.givePrice ? onlinePrice : null, lessons, site: siteOrigin, notes: cfg.notes, avoid: cfg.avoid, calendly: calendlyOn() });
   const messages: any[] = toModelMessages(lead, history);
   // Retomar una conversación parada: la última palabra es de Gisella, así que se añade una indicación interna
   if (opts.nudge) {
